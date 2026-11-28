@@ -626,6 +626,28 @@ export function totalEnVivo(entrada: EntradaGastos | null | undefined): number {
   return total;
 }
 
+/**
+ * `true` si el bloque tiene algún gasto cargado, con el mismo criterio que
+ * `calcularGastos` usa para devolver un detalle (un concepto con valor, o una
+ * fila de "Otros" con concepto o valor). Para la UI de edición, que muestra el
+ * total del detalle solo cuando lo hay y, si no, el gasto guardado del deudor.
+ */
+export function hayGastosEnVivo(
+  entrada: EntradaGastos | null | undefined,
+): boolean {
+  for (const concepto of CONCEPTOS_GASTO) {
+    const lectura = leerPesosEnteros(
+      entrada?.conceptos?.[concepto.clave]?.valor,
+    );
+    if (lectura.tipo === 'valor') return true;
+  }
+  return (entrada?.otros ?? []).some(
+    (fila) =>
+      (fila?.concepto ?? '').trim() !== '' ||
+      leerPesosEnteros(fila?.valor).tipo === 'valor',
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Datos legados
 // ---------------------------------------------------------------------------

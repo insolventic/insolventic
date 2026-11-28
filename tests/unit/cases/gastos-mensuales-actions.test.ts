@@ -273,6 +273,44 @@ describe('updateCase', () => {
     expect(data.totalGastosMensuales).toBeNull();
   });
 
+  // I-2 (revisión 2026-11-28): la edición sincroniza el gasto del deudor con
+  // el total del detalle, igual que el alta; el campo libre que reenvía el
+  // diálogo no gana.
+  it('con detalle, el gasto del deudor pasa a ser el total calculado', async () => {
+    await updateCase({
+      ...payload,
+      monthlyExpenses: '2.000.000',
+      gastosMensuales: { conceptos: { ARRIENDO: { valor: '3.000.000' } } },
+    } as never);
+    expect(mockPrisma.debtor.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'debtor-1', tenantId: 'tenant-1' },
+        data: expect.objectContaining({ monthlyExpenses: 3_000_000 }),
+      }),
+    );
+    expect(datosDe(mockPrisma.case.update).totalGastosMensuales).toBe(
+      3_000_000,
+    );
+  });
+
+  it('sin detalle cargado, el gasto del deudor es el que llega (no se inventa 0)', async () => {
+    await updateCase({
+      ...payload,
+      monthlyExpenses: '2.000.000',
+      gastosMensuales: { conceptos: {}, otros: [] },
+    } as never);
+    expect(mockPrisma.debtor.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ monthlyExpenses: 2_000_000 }),
+      }),
+    );
+  });
+
+  it('una edición sin el bloque ni el gasto no toca al deudor', async () => {
+    await updateCase(payload as never);
+    expect(mockPrisma.debtor.update).not.toHaveBeenCalled();
+  });
+
   it('el diff de auditoría lee las columnas de gastos que escribe', async () => {
     await updateCase({ ...payload, gastosMensuales: GASTOS } as never);
     const select = (

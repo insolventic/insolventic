@@ -305,3 +305,51 @@ describe('caso anterior al detalle (solo las 7 columnas)', () => {
     expect(Number(fila.otrosGastos)).toBe(300000);
   });
 });
+
+describe('edición: el deudor sigue al detalle (I-2, revisión 2026-11-28)', () => {
+  let caseId = '';
+
+  it('crea un caso con 2.000.000 de gastos por concepto', async () => {
+    const r = await crear({
+      gastosMensuales: { conceptos: { ARRIENDO: { valor: '2.000.000' } } },
+    });
+    expect(r.error).toBeUndefined();
+    caseId = r.data!.id;
+    const d = await prisma.debtor.findUniqueOrThrow({
+      where: { id: ctx.debtorId },
+    });
+    expect(Number(d.monthlyExpenses)).toBe(2_000_000);
+  });
+
+  it('subir el detalle a 3.000.000 deja al deudor, al caso y a los documentos en 3.000.000', async () => {
+    const { data } = await getCaseById(caseId);
+    // El diálogo de edición reenvía el gasto del deudor que precargó
+    // (2.000.000): el servidor no lo usa, porque hay detalle.
+    const r = await updateCase(
+      updateCaseFormSchema.parse({
+        id: caseId,
+        version: data!.version,
+        debtorId: ctx.debtorId,
+        type: 'INSOLVENCY',
+        creditors: 1,
+        monthlyExpenses: '2.000.000',
+        gastosMensuales: { conceptos: { ARRIENDO: { valor: '3.000.000' } } },
+      }) as never,
+    );
+    expect(r.error).toBeUndefined();
+
+    const d = await prisma.debtor.findUniqueOrThrow({
+      where: { id: ctx.debtorId },
+    });
+    expect(Number(d.monthlyExpenses)).toBe(3_000_000);
+    const fila = await prisma.case.findUniqueOrThrow({ where: { id: caseId } });
+    expect(Number(fila.totalGastosMensuales)).toBe(3_000_000);
+    const p = await placeholdersDe(caseId);
+    expect(sinNbsp(p.GASTOS_MENSUALES)).toBe('$ 3.000.000');
+
+    // Lo que precarga el diálogo al reabrir: el deudor y el detalle coinciden.
+    const { data: recargado } = await getCaseById(caseId);
+    expect(Number(recargado!.debtor?.monthlyExpenses)).toBe(3_000_000);
+    expect(resolverGastosDelCaso(recargado!).total).toBe(3_000_000);
+  });
+});
