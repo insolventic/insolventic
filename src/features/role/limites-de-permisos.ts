@@ -38,12 +38,42 @@ export const PERMISOS_DE_ADMINISTRACION: readonly string[] = [
   P.ELIMINAR_ROLES,
 ];
 
-/** Los permisos de `pedidos` que no están en `propios`, sin repetir y en orden. */
+/**
+ * Permisos que se tienen sin estar escritos en el rol, porque otro los abarca.
+ * Es el único lugar donde vive una equivalencia entre permisos.
+ *
+ * `Ver casos propios` y `Ver casos como cliente` no son privilegios, sino
+ * alcances más estrechos que `Ver todos los casos`. En todos los call-sites
+ * (`scopeFromPermissions` en `features/case/case-access.ts` y los `if` de
+ * calendario, casos, acreedores y deudores), `Ver todos los casos` se mira
+ * primero y manda. Quien ve todos los casos no le da nada de más a otro cuando
+ * le da ver solo los propios o solo los suyos como cliente.
+ *
+ * Sin esto, el Administrador del seed, que tiene `Ver todos los casos` pero no
+ * esos dos permisos, no podía crear, editar ni borrar cuentas de Abogado,
+ * Asistente Legal o Usuario, ni editar esos roles.
+ *
+ * Va en un solo sentido. Quien solo tiene `Ver casos propios` sigue sin poder
+ * dar `Ver todos los casos`.
+ */
+const PERMISOS_QUE_ABARCA: Readonly<Record<string, readonly string[]>> = {
+  [P.VER_TODOS_CASOS]: [P.VER_CASOS_PROPIOS, P.VER_CASOS_CLIENTE],
+};
+
+/**
+ * Los permisos de `pedidos` que `propios` no cubre, sin repetir y en orden.
+ * `propios` son siempre los de quien actúa; ver `PERMISOS_QUE_ABARCA`.
+ */
 export function permisosQueLeFaltan(
   pedidos: Iterable<string>,
   propios: readonly string[],
 ): string[] {
   const tiene = new Set(propios);
+  for (const permiso of propios) {
+    for (const abarcado of PERMISOS_QUE_ABARCA[permiso] ?? []) {
+      tiene.add(abarcado);
+    }
+  }
   return [...new Set(pedidos)].filter((p) => !tiene.has(p)).sort();
 }
 

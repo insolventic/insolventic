@@ -276,3 +276,58 @@ describe('updateRole y los permisos de administración', () => {
     expect(await permisosDelRol(centro.roleId)).not.toContain(P.VER_CASOS);
   });
 });
+
+// B-1: en el seed, el Administrador tiene `Ver todos los casos` pero no `Ver
+// casos propios`, que sí tiene el Abogado. Contado permiso por permiso, el
+// Abogado tenía «algo que el Administrador no tiene», y el Administrador no
+// podía ni cambiarle el teléfono.
+describe('el Administrador y una cuenta de Abogado', () => {
+  let abogado: string;
+
+  beforeAll(async () => {
+    for (const name of [P.VER_TODOS_CASOS, P.VER_CASOS_PROPIOS]) {
+      await prisma.permission.create({
+        data: { name, category: 'casos', tenantId: centro.tenantId },
+      });
+    }
+    // El Administrador como en el seed: con `Ver casos` (el describe anterior
+    // se lo quitó) y `Ver todos los casos`, sin `Ver casos propios`.
+    const deAdmin = await prisma.permission.findMany({
+      where: {
+        tenantId: centro.tenantId,
+        name: { in: [P.VER_CASOS, P.VER_TODOS_CASOS] },
+      },
+    });
+    await prisma.rolePermission.createMany({
+      data: deAdmin.map((p) => ({
+        roleId: centro.roleId,
+        permissionId: p.id,
+        tenantId: centro.tenantId,
+      })),
+      skipDuplicates: true,
+    });
+
+    const rolAbogado = await crearRol('Abogado', [
+      P.VER_CASOS,
+      P.VER_CASOS_PROPIOS,
+    ]);
+    abogado = await crearUsuario('abogado', rolAbogado);
+  });
+
+  it('el Administrador edita los datos de un Abogado', async () => {
+    mockCookies.setToken('access-token', centro.token);
+    const { user } = await authenticateUser();
+    expect(user.permissions).toContain(P.VER_TODOS_CASOS);
+    expect(user.permissions).not.toContain(P.VER_CASOS_PROPIOS);
+
+    const result = await updateUser({ id: abogado, phone: '3001112233' });
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    const { phone } = await prisma.user.findUniqueOrThrow({
+      where: { id: abogado },
+      select: { phone: true },
+    });
+    expect(phone).toBe('3001112233');
+  });
+});

@@ -47,7 +47,11 @@ jest.mock('@/lib/logger', () => ({
 import { P } from '@/lib/permissions';
 import { createUser, deleteUser, updateUser } from '@/features/user/actions';
 import { createRole, updateRole } from '@/features/role/actions';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
+  permisosQueLeFaltan,
   PERMISOS_DE_ADMINISTRACION,
   PROPIO_ROL,
   ULTIMA_ADMINISTRACION,
@@ -548,5 +552,228 @@ describe('updateRole y createRole — escalada por el rol', () => {
     expect(result.error).toBeUndefined();
     expect(result.success).toBe(true);
     expect(mockPrisma.role.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Los roles tal como los siembra `src/prisma/seed.ts`, leídos del archivo y no
+ * copiados, para que este bloque no se despegue del seed. Igual que
+ * `findPermission` del seed, un nombre que no está en el catálogo se descarta
+ * (`Ver contactos` en el Administrador).
+ */
+function rolesDelSeed(): Record<string, string[]> {
+  const fuente = readFileSync(
+    join(__dirname, '../../../src/prisma/seed.ts'),
+    'utf8',
+  );
+  const literales = (bloque: string) =>
+    [...bloque.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+
+  const datosDePermisos = fuente.match(
+    /const permissionsData = \[([\s\S]*?)\n {2}\];/,
+  );
+  if (!datosDePermisos)
+    throw new Error('No encontré permissionsData en seed.ts');
+  const catalogo = new Set(
+    [...datosDePermisos[1].matchAll(/name: '([^']+)'/g)].map((m) => m[1]),
+  );
+
+  const listas: Record<string, string[]> = {};
+  for (const m of fuente.matchAll(
+    /const (\w+)Permissions = \[([\s\S]*?)\];/g,
+  )) {
+    listas[m[1]] = literales(m[2]).filter((n) => catalogo.has(n));
+  }
+  return {
+    Administrador: listas.admin,
+    'Operadora de Insolvencia': listas.operator,
+    Abogado: listas.lawyer,
+    'Asistente Legal': listas.assistant,
+    Secretaria: listas.secretary,
+    Usuario: listas.user,
+  };
+}
+
+describe('el Administrador del seed y los roles de alcance (B-1)', () => {
+  const SEED = rolesDelSeed();
+  const ID: Record<string, string> = {
+    Administrador: 'rol-admin',
+    'Operadora de Insolvencia': 'rol-operadora',
+    Abogado: 'rol-abogado',
+    'Asistente Legal': 'rol-asistente',
+    Secretaria: 'rol-secretaria',
+    Usuario: 'rol-usuario',
+  };
+  const CUENTA: Record<string, string> = {
+    Abogado: 'abogado',
+    'Asistente Legal': 'asistente',
+    Usuario: 'cliente',
+  };
+  const DE_ALCANCE = ['Abogado', 'Asistente Legal', 'Usuario'];
+
+  beforeEach(() => {
+    roles = Object.entries(SEED).map(([name, permisos]) => ({
+      id: ID[name],
+      name,
+      permisos: [...permisos],
+    }));
+    cuentas = [
+      { id: 'admin', name: 'Beatriz', roleId: 'rol-admin' },
+      { id: 'operadora', name: 'Sofía', roleId: 'rol-operadora' },
+      { id: 'abogado', name: 'Maximiliano', roleId: 'rol-abogado' },
+      { id: 'asistente', name: 'Carlos', roleId: 'rol-asistente' },
+      { id: 'cliente', name: 'María', roleId: 'rol-usuario' },
+    ];
+  });
+
+  // Lo que hace falta para que el resto del bloque pruebe algo: si el seed
+  // cambia y el Administrador pasa a tener estos permisos, el hallazgo deja de
+  // reproducirse aquí.
+  it('en el seed, el Administrador ve todos los casos pero no tiene los alcances', () => {
+    expect(SEED.Administrador).toContain(P.VER_TODOS_CASOS);
+    expect(SEED.Administrador).not.toContain(P.VER_CASOS_PROPIOS);
+    expect(SEED.Administrador).not.toContain(P.VER_CASOS_CLIENTE);
+    expect(SEED.Abogado).toContain(P.VER_CASOS_PROPIOS);
+    expect(SEED['Asistente Legal']).toContain(P.VER_CASOS_PROPIOS);
+    expect(SEED.Usuario).toContain(P.VER_CASOS_CLIENTE);
+  });
+
+  it.each(DE_ALCANCE)('crea una cuenta con el rol %s', async (nombre) => {
+    sesion('admin');
+
+    const result = await createUser({
+      name: 'Cuenta Nueva',
+      email: 'nueva@centroejemplo.test',
+      phone: '3152240078',
+      address: 'Avenida 19 # 104-37',
+      professionalCard: '204417',
+      roleId: ID[nombre],
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+  });
+
+  it.each(DE_ALCANCE)(
+    'edita los datos de una cuenta %s, reenviando su rol',
+    async (nombre) => {
+      sesion('admin');
+
+      const result = await updateUser({
+        id: CUENTA[nombre],
+        roleId: ID[nombre],
+        phone: '3001112233',
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.success).toBe(true);
+    },
+  );
+
+  it.each(DE_ALCANCE)('pasa una cuenta al rol %s', async (nombre) => {
+    sesion('admin');
+
+    const result = await updateUser({ id: 'operadora', roleId: ID[nombre] });
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(rolDe('operadora')).toBe(ID[nombre]);
+  });
+
+  it.each(DE_ALCANCE)('elimina una cuenta %s', async (nombre) => {
+    sesion('admin');
+
+    const result = await deleteUser(CUENTA[nombre]);
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+  });
+
+  it.each(DE_ALCANCE)('edita el rol %s', async (nombre) => {
+    sesion('admin');
+
+    const result = await updateRole({
+      id: ID[nombre],
+      permissions: SEED[nombre].filter((p) => p !== P.VER_NOTIFICACIONES),
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(mockWarn).not.toHaveBeenCalled();
+  });
+
+  describe('la equivalencia va en un solo sentido', () => {
+    // Un Abogado al que un rol a medida le dio administrar cuentas y roles,
+    // pero que sigue viendo solo sus casos.
+    beforeEach(() => {
+      roles
+        .find((r) => r.id === 'rol-abogado')!
+        .permisos.push(
+          P.CREAR_USUARIOS,
+          P.EDITAR_USUARIOS,
+          P.CREAR_ROLES,
+          P.EDITAR_ROLES,
+        );
+    });
+
+    it('quien ve sus casos no asigna un rol que ve todos', async () => {
+      sesion('abogado');
+
+      const result = await updateUser({
+        id: 'asistente',
+        roleId: 'rol-secretaria',
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain(P.VER_TODOS_CASOS);
+      expect(rolDe('asistente')).toBe('rol-asistente');
+      rechazoRegistrado('asigna-permisos-que-no-tiene');
+    });
+
+    it('quien ve sus casos no se agrega ver todos a su rol', async () => {
+      sesion('abogado');
+
+      const result = await updateRole({
+        id: 'rol-abogado',
+        permissions: [...rol('rol-abogado')!.permisos, P.VER_TODOS_CASOS],
+      });
+
+      expect(result).toEqual({
+        success: false,
+        error: `No puede dar a un rol permisos que su rol no tiene (${P.VER_TODOS_CASOS}).`,
+      });
+    });
+
+    it('quien ve sus casos no crea un rol que ve como cliente', async () => {
+      sesion('abogado');
+
+      const result = await createRole({
+        name: 'Clientes',
+        description: 'Ver como cliente',
+        color: '#336699',
+        permissions: [P.VER_CASOS, P.VER_CASOS_CLIENTE],
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain(P.VER_CASOS_CLIENTE);
+    });
+  });
+
+  it('permisosQueLeFaltan: ver todos abarca los dos alcances, y no al revés', () => {
+    expect(
+      permisosQueLeFaltan(
+        [P.VER_CASOS_PROPIOS, P.VER_CASOS_CLIENTE],
+        [P.VER_TODOS_CASOS],
+      ),
+    ).toEqual([]);
+    expect(
+      permisosQueLeFaltan(
+        [P.VER_TODOS_CASOS],
+        [P.VER_CASOS_PROPIOS, P.VER_CASOS_CLIENTE],
+      ),
+    ).toEqual([P.VER_TODOS_CASOS]);
+    expect(
+      permisosQueLeFaltan([P.VER_CASOS_CLIENTE], [P.VER_CASOS_PROPIOS]),
+    ).toEqual([P.VER_CASOS_CLIENTE]);
   });
 });
