@@ -238,7 +238,7 @@ export function CreditorManagement({
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Lista de Acreedores</CardTitle>
                 <CardDescription>
@@ -253,8 +253,8 @@ export function CreditorManagement({
                 Nuevo Acreedor
               </Button>
             </div>
-            <div className="mt-4 flex items-center space-x-2">
-              <div className="relative">
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:w-80">
                 <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
                 <Input
                   placeholder="Buscar acreedores..."
@@ -262,14 +262,14 @@ export function CreditorManagement({
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     setSearchTerm(e.target.value)
                   }
-                  className="w-80 pl-10"
+                  className="w-full pl-10"
                 />
               </div>
               <CreditorTypeSelect
                 value={typeFilter}
                 onValueChange={setTypeFilter}
                 placeholder="Filtrar por tipo"
-                className="w-48"
+                className="w-full sm:w-48"
                 includeAllOption={true}
                 allOptionLabel="Todos los tipos"
               />

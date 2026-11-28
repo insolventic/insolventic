@@ -253,7 +253,7 @@ export function CasesContent({
 
       <main className="container mx-auto px-4 py-6">
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-foreground text-3xl font-bold">
                 Gestión de Casos
@@ -263,7 +263,7 @@ export function CasesContent({
                 apoyo
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {puedeVerPapelera && (
                 <Button
                   type="button"
@@ -313,7 +313,7 @@ export function CasesContent({
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div>
                   <CardTitle>Casos Activos</CardTitle>
                   <CardDescription>
