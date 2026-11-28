@@ -198,7 +198,7 @@ export function DebtorManagement({ debtors }: Readonly<DebtorManagementProps>) {
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Lista de Deudores</CardTitle>
               <CardDescription>
@@ -213,21 +213,21 @@ export function DebtorManagement({ debtors }: Readonly<DebtorManagementProps>) {
               Nuevo Deudor
             </Button>
           </div>
-          <div className="mt-4 flex items-center space-x-2">
-            <div className="relative">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full sm:w-80">
               <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
               <Input
                 placeholder="Buscar deudores..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-80 pl-10"
+                className="w-full pl-10"
               />
             </div>
             <DebtorFilterSelect
               value={occupationFilter}
               onValueChange={setOccupationFilter}
               placeholder="Filtrar por ocupación"
-              className="w-56"
+              className="w-full sm:w-56"
               includeAllOption={true}
               allOptionLabel="Todas las ocupaciones"
               occupations={uniqueOccupations}
