@@ -353,3 +353,35 @@ describe('edición: el deudor sigue al detalle (I-2, revisión 2026-11-28)', () 
     expect(resolverGastosDelCaso(recargado!).total).toBe(3_000_000);
   });
 });
+
+describe('edición de un caso viejo sin detalle (M-1, revisión 2026-11-28)', () => {
+  let caseId = '';
+
+  beforeAll(async () => {
+    const r = await crear();
+    caseId = r.data!.id;
+    // Caso anterior al detalle con el total guardado en la columna de siempre.
+    await prisma.case.update({
+      where: { id: caseId },
+      data: { totalGastosMensuales: 1_234_567 },
+    });
+  });
+
+  it('un bloque de gastos vacío no borra totalGastosMensuales', async () => {
+    const { data } = await getCaseById(caseId);
+    const r = await updateCase(
+      updateCaseFormSchema.parse({
+        id: caseId,
+        version: data!.version,
+        debtorId: ctx.debtorId,
+        type: 'INSOLVENCY',
+        creditors: 1,
+        gastosMensuales: { conceptos: {}, otros: [] },
+      }) as never,
+    );
+    expect(r.error).toBeUndefined();
+    const fila = await prisma.case.findUniqueOrThrow({ where: { id: caseId } });
+    expect(Number(fila.totalGastosMensuales)).toBe(1_234_567);
+    expect(fila.gastosMensualesDetalle).toBeNull();
+  });
+});

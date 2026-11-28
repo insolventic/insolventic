@@ -1139,6 +1139,7 @@ export async function updateCase(
       gastos.enviado && gastos.detalle ? gastos.detalle.total : monthlyExpenses;
     // Columnas de gastos que escribe esta edición, en la forma del diff de
     // auditoría (null, no DbNull). El `update` de abajo traduce el null.
+    // Puede vaciarse dentro de la transacción (ver `escribirGastos`).
     const columnasDeGastos: Record<string, unknown> = gastos.enviado
       ? {
           gastosMensualesDetalle: gastos.detalle,
@@ -1270,6 +1271,22 @@ export async function updateCase(
         }
       }
 
+      // M-1 (revisión 2026-11-28): un bloque de gastos vacío sobre un caso que
+      // nunca tuvo detalle no es "el operador borró los gastos": es la
+      // precarga vacía de un caso viejo (origen MONTO_LEGADO). Escribir ahí
+      // `totalGastosMensuales: null` borraba un dato guardado sin que nadie lo
+      // pidiera, así que en ese caso no se tocan las columnas de gastos. Si el
+      // caso SÍ tenía detalle, vaciarlo sigue dejándolo en NULL.
+      const escribirGastos =
+        gastos.enviado &&
+        (gastos.detalle !== null ||
+          (current as { gastosMensualesDetalle?: unknown })
+            .gastosMensualesDetalle != null);
+      if (!escribirGastos) {
+        delete camposEnviados.gastosMensualesDetalle;
+        delete camposEnviados.totalGastosMensuales;
+      }
+
       // Update debtor income/expense info if provided
       if (
         monthlyIncome !== undefined ||
@@ -1300,10 +1317,11 @@ export async function updateCase(
         where: { id, tenantId },
         data: {
           ...safeRestUpdate,
-          ...(gastos.enviado && {
-            gastosMensualesDetalle: gastos.detalle ?? Prisma.DbNull,
-            totalGastosMensuales: gastos.detalle?.total ?? null,
-          }),
+          ...(gastos.enviado &&
+            escribirGastos && {
+              gastosMensualesDetalle: gastos.detalle ?? Prisma.DbNull,
+              totalGastosMensuales: gastos.detalle?.total ?? null,
+            }),
           version: { increment: 1 },
           // Condicional: el schema declara los dos ids como opcionales, pero el
           // `connect` era incondicional, asi que CUALQUIER updateCase que no los

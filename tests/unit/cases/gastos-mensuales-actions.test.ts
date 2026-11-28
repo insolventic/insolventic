@@ -263,7 +263,22 @@ describe('updateCase', () => {
     expect(data).not.toHaveProperty('totalGastosMensuales');
   });
 
-  it('vaciar el bloque deja el detalle en NULL (vuelve a la cadena legada)', async () => {
+  it('vaciar el bloque de un caso CON detalle lo deja en NULL (vuelve a la cadena legada)', async () => {
+    mockPrisma.case.findUnique.mockResolvedValue({
+      id: 'case-1',
+      tenantId: 'tenant-1',
+      version: 1,
+      phase: 'Inicial',
+      filingDate: null,
+      createdDate: new Date('2026-03-01T12:00:00Z'),
+      gastosMensualesDetalle: {
+        version: 1,
+        conceptos: [],
+        otros: [],
+        total: 0,
+      },
+      totalGastosMensuales: 0,
+    });
     await updateCase({
       ...payload,
       gastosMensuales: { conceptos: {}, otros: [] },
@@ -271,6 +286,44 @@ describe('updateCase', () => {
     const data = datosDe(mockPrisma.case.update);
     expect(data.gastosMensualesDetalle).toBe(Prisma.DbNull);
     expect(data.totalGastosMensuales).toBeNull();
+  });
+
+  // M-1 (revisión 2026-11-28): un caso viejo sin detalle manda el bloque vacío
+  // en cualquier edición; eso no puede borrar `totalGastosMensuales`.
+  it('bloque vacío sobre un caso SIN detalle no escribe las columnas de gastos', async () => {
+    mockPrisma.case.findUnique.mockResolvedValue({
+      id: 'case-1',
+      tenantId: 'tenant-1',
+      version: 1,
+      phase: 'Inicial',
+      filingDate: null,
+      createdDate: new Date('2026-03-01T12:00:00Z'),
+      gastosMensualesDetalle: null,
+      totalGastosMensuales: new Prisma.Decimal(1_234_567),
+    });
+    // (El `parse` final del resumen falla con el mock de `case.update`, como en
+    // el resto de este bloque: lo que importa es lo que se escribió.)
+    await updateCase({
+      ...payload,
+      gastosMensuales: { conceptos: {}, otros: [] },
+    } as never);
+    const data = datosDe(mockPrisma.case.update);
+    expect(data).not.toHaveProperty('gastosMensualesDetalle');
+    expect(data).not.toHaveProperty('totalGastosMensuales');
+
+    // Y la auditoría no registra un cambio que no ocurrió.
+    const { createAuditLog } = jest.requireMock(
+      '@/features/audit-log/actions',
+    ) as { createAuditLog: jest.Mock };
+    const metadata = (
+      createAuditLog.mock.calls.at(-1)?.[0] as {
+        metadata: { changedFields?: string };
+      }
+    ).metadata;
+    expect(metadata.changedFields ?? '').not.toContain('totalGastosMensuales');
+    expect(metadata.changedFields ?? '').not.toContain(
+      'gastosMensualesDetalle',
+    );
   });
 
   // I-2 (revisión 2026-11-28): la edición sincroniza el gasto del deudor con
