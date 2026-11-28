@@ -30,6 +30,7 @@ jest.mock('@/lib/rate-limit', () => ({
 }));
 
 jest.mock('@/features/case/case-access', () => ({
+  ...jest.requireActual('@/features/case/case-access'),
   assertCaseAccess: jest.fn().mockResolvedValue(undefined),
   assertCaseAccessOnRow: jest.fn().mockResolvedValue(undefined),
 }));

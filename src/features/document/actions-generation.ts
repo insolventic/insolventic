@@ -10,6 +10,7 @@ import { P } from '@/lib/permissions';
 import {
   assertCaseAccess,
   assertCaseAccessOnRow,
+  isCaseAccessError,
 } from '@/features/case/case-access';
 import {
   generateDocumentsForNewCase,
@@ -205,14 +206,26 @@ export async function regenerateCaseDocument(input: {
 
     return { success: true, data: result };
   } catch (error) {
-    if (isPlantillasDeOtroTipoError(error)) {
+    // Mismo reparto que planBatchGeneration: el acceso denegado es esperado
+    // (info, no va a Sentry); solo lo inesperado va a error.
+    if (isCaseAccessError(error)) {
+      logger.info('Regeneración de documento denegada', {
+        action: 'regenerate-case-document',
+        caseId: input.caseId,
+        reason: error.reason,
+      });
+    } else if (isPlantillasDeOtroTipoError(error)) {
       logger.warn('Regenerar con una plantilla de otro tipo de caso', {
         action: 'regenerate-case-document',
         caseType: error.caseType,
         templateIds: error.templateIds,
       });
     } else {
-      console.error('Error regenerating document:', error);
+      logger.error('Error regenerando el documento', error, {
+        action: 'regenerate-case-document',
+        caseId: input.caseId,
+        templateId: input.templateId,
+      });
     }
     return {
       success: false,

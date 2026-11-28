@@ -30,10 +30,20 @@ jest.mock('@/lib/rate-limit', () => ({
   RATE_LIMIT_CONFIGS: { documentGeneration: {} },
 }));
 
+const mockAssertCaseAccessOnRow = jest.fn().mockResolvedValue(undefined);
 jest.mock('@/features/case/case-access', () => ({
+  ...jest.requireActual('@/features/case/case-access'),
   assertCaseAccess: jest.fn().mockResolvedValue(undefined),
-  assertCaseAccessOnRow: jest.fn().mockResolvedValue(undefined),
+  assertCaseAccessOnRow: (...a: unknown[]) => mockAssertCaseAccessOnRow(...a),
 }));
+
+const mockLogger = {
+  error: jest.fn(),
+  warn: jest.fn(),
+  info: jest.fn(),
+  debug: jest.fn(),
+};
+jest.mock('@/lib/logger', () => ({ logger: mockLogger }));
 
 const mockFetchCase = jest.fn();
 jest.mock('@/features/document/persistence', () => ({
@@ -69,6 +79,7 @@ jest.mock('@/features/document/case-folder', () => ({
 import { ADMIN_USER } from '../../helpers/fixtures';
 import { P } from '@/lib/permissions';
 import { regenerateCaseDocument } from '@/features/document/actions-generation';
+import { CaseAccessError } from '@/features/case/case-access';
 
 const TENANT_ID = 'tenant-1';
 
@@ -79,6 +90,7 @@ beforeEach(() => {
     user: { ...ADMIN_USER, permissions: Object.values(P) },
     tenantId: TENANT_ID,
   });
+  mockAssertCaseAccessOnRow.mockResolvedValue(undefined);
 });
 
 const casoDeTipo = (type: string) => ({
@@ -165,5 +177,57 @@ describe('regenerateCaseDocument — solo plantillas del tipo del caso', () => {
       error: 'Tipo de caso desconocido: OTRO',
     });
     expect(mockResolveCaseFolder).not.toHaveBeenCalled();
+  });
+});
+
+describe('regenerateCaseDocument — nivel del log al fallar', () => {
+  it('un acceso denegado es esperado: va a info, no a error (Sentry)', async () => {
+    mockFetchCase.mockResolvedValue(casoDeTipo('INSOLVENCY'));
+    mockAssertCaseAccessOnRow.mockRejectedValue(
+      new CaseAccessError('forbidden'),
+    );
+
+    const resultado = await regenerateCaseDocument({
+      caseId: 'caso-1',
+      templateId: 'tramite-audiencia',
+    });
+
+    expect(resultado).toEqual({
+      success: false,
+      error: 'No tienes permisos para acceder a este caso',
+    });
+    expect(mockLogger.error).not.toHaveBeenCalled();
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      'Regeneración de documento denegada',
+      {
+        action: 'regenerate-case-document',
+        caseId: 'caso-1',
+        reason: 'forbidden',
+      },
+    );
+    expect(mockRegenerate).not.toHaveBeenCalled();
+  });
+
+  it('un fallo inesperado va a logger.error con contexto, sin el caso entero', async () => {
+    mockFetchCase.mockResolvedValue(casoDeTipo('INSOLVENCY'));
+    const fallo = new Error('Drive caído');
+    mockResolveCaseFolder.mockRejectedValueOnce(fallo);
+
+    const resultado = await regenerateCaseDocument({
+      caseId: 'caso-1',
+      templateId: 'tramite-audiencia',
+    });
+
+    expect(resultado).toEqual({ success: false, error: 'Drive caído' });
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      'Error regenerando el documento',
+      fallo,
+      {
+        action: 'regenerate-case-document',
+        caseId: 'caso-1',
+        templateId: 'tramite-audiencia',
+      },
+    );
+    expect(mockLogger.info).not.toHaveBeenCalled();
   });
 });
