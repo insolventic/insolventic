@@ -19,6 +19,7 @@ import {
   totalEnVivo,
   type EntradaGastos,
 } from '@/features/case/gastos-mensuales';
+import { parsearMonto } from '@/features/case/monto';
 
 function detalleOk(entrada: EntradaGastos) {
   const r = calcularGastos(entrada);
@@ -133,6 +134,43 @@ describe('leerPesosEnteros', () => {
       mensaje: MENSAJE_VALOR_INVALIDO,
     });
   });
+
+  // M-2 (revisión 2026-11-28): la lectura se compone sobre `parsearMonto`, el
+  // único parser de dinero del proyecto; esto solo exige que sea entero.
+  it.each([
+    '1.500.000',
+    '1.234',
+    '1234567',
+    '$ 2.400.000',
+    '1.234.567,00',
+    '0',
+  ])('%p se lee igual que parsearMonto', (entrada) => {
+    expect(leerPesosEnteros(entrada)).toEqual({
+      tipo: 'valor',
+      valor: parsearMonto(entrada),
+    });
+  });
+
+  it('fija lo pedido: 1.500.000 → 1500000 y 1234,5 se rechaza', () => {
+    expect(leerPesosEnteros('1.500.000')).toEqual({
+      tipo: 'valor',
+      valor: 1_500_000,
+    });
+    expect(leerPesosEnteros('1234,5')).toEqual({
+      tipo: 'error',
+      mensaje: MENSAJE_PESOS_ENTEROS,
+    });
+  });
+
+  it.each(['1e5', '0x10', '.5', '5.', '1,', 'Infinity'])(
+    '%p no es un monto escrito por una persona, aunque Number lo acepte',
+    (entrada) => {
+      expect(leerPesosEnteros(entrada)).toEqual({
+        tipo: 'error',
+        mensaje: MENSAJE_VALOR_INVALIDO,
+      });
+    },
+  );
 
   it('los mensajes de decimales y de inválido hablan de pesos enteros', () => {
     expect(MENSAJE_PESOS_ENTEROS).toMatch(/pesos enteros/);

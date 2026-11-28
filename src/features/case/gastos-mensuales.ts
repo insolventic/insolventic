@@ -23,6 +23,8 @@
  */
 import { z } from 'zod';
 
+import { formatearMonto, parsearMonto } from './monto';
+
 // ---------------------------------------------------------------------------
 // Catálogo
 // ---------------------------------------------------------------------------
@@ -244,73 +246,72 @@ export type LecturaPesos =
   | { tipo: 'valor'; valor: number }
   | { tipo: 'error'; mensaje: string };
 
-const MILES_CON_PUNTO = /^\d{1,3}(\.\d{3})+$/;
-const MILES_CON_COMA = /^\d{1,3}(,\d{3})+$/;
-/** Entero (con o sin puntos de miles) + coma + parte decimal. */
-const DECIMAL_CON_COMA = /^(\d{1,3}(?:\.\d{3})+|\d+),(\d+)$/;
-/** Entero (con o sin comas de miles) + punto + parte decimal. */
-const DECIMAL_CON_PUNTO = /^(\d{1,3}(?:,\d{3})+|\d+)\.(\d+)$/;
-
-function aEntero(digitos: string): LecturaPesos {
-  const n = Number(digitos);
-  if (!Number.isSafeInteger(n)) {
-    return { tipo: 'error', mensaje: MENSAJE_VALOR_INVALIDO };
-  }
-  return { tipo: 'valor', valor: n };
-}
+/**
+ * Dígitos con separadores (`.` o `,`) siempre ENTRE dígitos. Filtra lo que
+ * `Number` aceptaría y no es un monto escrito por una persona (`1e5`, `0x10`,
+ * `.5`, `5.`, `1..000`).
+ */
+const FORMA_DE_MONTO = /^\d+([.,]\d+)*$/;
+/**
+ * Miles con coma, con o sin parte decimal con punto (`1,234,567`,
+ * `1,234,567.00`): la forma que llega al pegar desde fuentes en inglés.
+ */
+const MILES_CON_COMA = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
 
 /**
  * Lee un valor en pesos enteros escrito por una persona.
  *
- * Tolera separadores de miles con punto (`1.234.567`, la forma es-CO que produce
- * el formulario) y con coma (`1,234,567`, la que llega al pegar desde otras
- * fuentes), y el signo `$`. Rechaza solo los decimales REALES: `1.234,50` y
- * `1234.5` dan error; `1.234,00` se acepta como 1234, porque una parte decimal
- * en cero no cambia el monto.
+ * NO es un segundo parser de dinero: la lectura la hace `parsearMonto`
+ * (`monto.ts`), el único del proyecto (regla de `CLAUDE.md`, M-2 de la
+ * revisión 2026-11-28). Esto le agrega lo que pide un monto en pesos enteros:
  *
- * El caso ambiguo `1.234` / `1,234` (un separador seguido de exactamente tres
- * dígitos) se lee como miles: en pesos enteros no hay otra lectura posible.
+ *  1. Antes de leer, la forma en inglés `1,234,567` se pasa a `1234567`.
+ *     `parsearMonto` lee esa coma como decimal (`1234.567`), que es lo correcto
+ *     para un monto con centavos, pero en pesos enteros no hay otra lectura que
+ *     miles, y es lo que llega al pegar desde otras fuentes.
+ *  2. Después de leer, exige que el número sea entero: `1.234,50` y `1234.5`
+ *     dan error en vez de guardarse con centavos. `1.234,00` se acepta como
+ *     1234, porque una parte decimal en cero no cambia el monto.
+ *
+ * El resto lo decide `parsearMonto`: `1.500.000` → 1500000, `1.234` → 1234
+ * (miles), `$` y espacios se ignoran.
  *
  * Vacío devuelve `{ tipo: 'vacio' }`, no 0: "no lo cargué" y "cargué cero" no
  * son lo mismo.
  */
 export function leerPesosEnteros(entrada: unknown): LecturaPesos {
-  if (entrada === null || entrada === undefined) return { tipo: 'vacio' };
+  let texto: unknown = entrada;
 
-  if (typeof entrada === 'number') {
-    if (!Number.isFinite(entrada)) {
+  if (typeof entrada === 'string') {
+    const limpio = entrada.replace(/[\s$]/g, '');
+    if (limpio.startsWith('-')) {
+      return { tipo: 'error', mensaje: MENSAJE_VALOR_NEGATIVO };
+    }
+    if (limpio !== '' && !FORMA_DE_MONTO.test(limpio)) {
       return { tipo: 'error', mensaje: MENSAJE_VALOR_INVALIDO };
     }
-    if (entrada < 0) return { tipo: 'error', mensaje: MENSAJE_VALOR_NEGATIVO };
-    if (!Number.isInteger(entrada)) {
-      return { tipo: 'error', mensaje: MENSAJE_PESOS_ENTEROS };
-    }
-    return aEntero(String(entrada));
-  }
-
-  if (typeof entrada !== 'string') {
+    texto = MILES_CON_COMA.test(limpio) ? limpio.replace(/,/g, '') : limpio;
+  } else if (
+    entrada !== null &&
+    entrada !== undefined &&
+    typeof entrada !== 'number'
+  ) {
     return { tipo: 'error', mensaje: MENSAJE_VALOR_INVALIDO };
   }
 
-  const limpio = entrada.replace(/[\s$]/g, '');
-  if (limpio === '') return { tipo: 'vacio' };
-  if (limpio.startsWith('-')) {
-    return { tipo: 'error', mensaje: MENSAJE_VALOR_NEGATIVO };
+  const n = parsearMonto(texto);
+  if (n === undefined) return { tipo: 'vacio' };
+  if (!Number.isFinite(n)) {
+    return { tipo: 'error', mensaje: MENSAJE_VALOR_INVALIDO };
   }
-
-  if (/^\d+$/.test(limpio)) return aEntero(limpio);
-  if (MILES_CON_PUNTO.test(limpio)) return aEntero(limpio.replace(/\./g, ''));
-  if (MILES_CON_COMA.test(limpio)) return aEntero(limpio.replace(/,/g, ''));
-
-  const decimal =
-    DECIMAL_CON_COMA.exec(limpio) ?? DECIMAL_CON_PUNTO.exec(limpio);
-  if (decimal) {
-    const [, entero, fraccion] = decimal;
-    if (/^0+$/.test(fraccion)) return aEntero(entero.replace(/[.,]/g, ''));
+  if (n < 0) return { tipo: 'error', mensaje: MENSAJE_VALOR_NEGATIVO };
+  if (!Number.isInteger(n)) {
     return { tipo: 'error', mensaje: MENSAJE_PESOS_ENTEROS };
   }
-
-  return { tipo: 'error', mensaje: MENSAJE_VALOR_INVALIDO };
+  if (!Number.isSafeInteger(n)) {
+    return { tipo: 'error', mensaje: MENSAJE_VALOR_INVALIDO };
+  }
+  return { tipo: 'valor', valor: n };
 }
 
 /** El valor leído, o `undefined` si está vacío o no es válido. Para el total en vivo. */
@@ -319,12 +320,9 @@ export function pesosOIndefinido(entrada: unknown): number | undefined {
   return lectura.tipo === 'valor' ? lectura.valor : undefined;
 }
 
-/** `1234567` → `"1.234.567"`, sin signo de moneda. */
+/** `1234567` → `"1.234.567"`, sin signo de moneda (`formatearMonto` sin centavos). */
 export function formatearPesos(valor: number): string {
-  return Math.trunc(valor).toLocaleString('es-CO', {
-    useGrouping: true,
-    maximumFractionDigits: 0,
-  });
+  return formatearMonto(Math.trunc(valor));
 }
 
 /** `true` si el texto es exactamente como lo dejaría `formatearPesos` (o vacío). */
