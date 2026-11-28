@@ -1127,8 +1127,16 @@ export async function updateCase(
 
     const safeRestUpdate = sanitizeJsonFields(rest);
     const gastos = gastosParaGuardar(gastosMensuales);
+    // Gasto mensual del deudor (dato maestro): con detalle cargado manda su
+    // total calculado, igual que en `createCase` (I-2, revisión 2026-11-28).
+    // Antes la edición escribía el campo libre de la pestaña Ingresos, así que
+    // los documentos y las reglas usaban el detalle y el deudor quedaba con el
+    // valor viejo, que heredaban sus otros casos por la cadena legada.
+    const gastoDelDeudor =
+      gastos.enviado && gastos.detalle ? gastos.detalle.total : monthlyExpenses;
     // Columnas de gastos que escribe esta edición, en la forma del diff de
     // auditoría (null, no DbNull). El `update` de abajo traduce el null.
+    // Puede vaciarse dentro de la transacción (ver `escribirGastos`).
     const columnasDeGastos: Record<string, unknown> = gastos.enviado
       ? {
           gastosMensualesDetalle: gastos.detalle,
@@ -1259,7 +1267,7 @@ export async function updateCase(
         {
           ...validatedInput,
           ...(gastos.enviado && gastos.detalle
-            ? { monthlyExpenses: gastos.detalle.total }
+            ? { monthlyExpenses: gastoDelDeudor }
             : {}),
           // Con procesos en la edición, `hasLegalProcesses` se deriva de lo
           // que queda (abajo): la regla de coherencia no aplica.
@@ -1299,10 +1307,26 @@ export async function updateCase(
         }
       }
 
+      // M-1 (revisión 2026-11-28): un bloque de gastos vacío sobre un caso que
+      // nunca tuvo detalle no es "el operador borró los gastos": es la
+      // precarga vacía de un caso viejo (origen MONTO_LEGADO). Escribir ahí
+      // `totalGastosMensuales: null` borraba un dato guardado sin que nadie lo
+      // pidiera, así que en ese caso no se tocan las columnas de gastos. Si el
+      // caso SÍ tenía detalle, vaciarlo sigue dejándolo en NULL.
+      const escribirGastos =
+        gastos.enviado &&
+        (gastos.detalle !== null ||
+          (current as { gastosMensualesDetalle?: unknown })
+            .gastosMensualesDetalle != null);
+      if (!escribirGastos) {
+        delete camposEnviados.gastosMensualesDetalle;
+        delete camposEnviados.totalGastosMensuales;
+      }
+
       // Update debtor income/expense info if provided
       if (
         monthlyIncome !== undefined ||
-        monthlyExpenses !== undefined ||
+        gastoDelDeudor !== undefined ||
         otherIncomeDescription !== undefined ||
         otherIncomeAmount !== undefined ||
         hasEmployerCertification !== undefined
@@ -1311,7 +1335,9 @@ export async function updateCase(
           where: { id: debtorId, tenantId },
           data: {
             ...(monthlyIncome !== undefined && { monthlyIncome }),
-            ...(monthlyExpenses !== undefined && { monthlyExpenses }),
+            ...(gastoDelDeudor !== undefined && {
+              monthlyExpenses: gastoDelDeudor,
+            }),
             ...(otherIncomeDescription !== undefined && {
               otherIncomeDescription,
             }),
@@ -1359,10 +1385,11 @@ export async function updateCase(
           ...(planProcesos
             ? { hasLegalProcesses: planProcesos.totalFinal > 0 }
             : {}),
-          ...(gastos.enviado && {
-            gastosMensualesDetalle: gastos.detalle ?? Prisma.DbNull,
-            totalGastosMensuales: gastos.detalle?.total ?? null,
-          }),
+          ...(gastos.enviado &&
+            escribirGastos && {
+              gastosMensualesDetalle: gastos.detalle ?? Prisma.DbNull,
+              totalGastosMensuales: gastos.detalle?.total ?? null,
+            }),
           version: { increment: 1 },
           // Condicional: el schema declara los dos ids como opcionales, pero el
           // `connect` era incondicional, asi que CUALQUIER updateCase que no los

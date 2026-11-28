@@ -12,6 +12,11 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { FormField, FormItem, FormControl } from '@/components/ui/form';
 import { MoneyInput } from '@/components/ui/money-input';
 import { formatearMonto, parsearMonto } from '@/features/case/monto';
+import {
+  hayGastosEnVivo,
+  totalEnVivo,
+  type EntradaGastos,
+} from '@/features/case/gastos-mensuales';
 
 export function IncomeSection() {
   const form = useFormContext();
@@ -24,18 +29,35 @@ export function IncomeSection() {
     useWatch({ control: form.control, name: 'otherIncomeAmount' }) || 0;
   const monthlyExpenses =
     useWatch({ control: form.control, name: 'monthlyExpenses' }) || 0;
+  const gastosMensuales = useWatch({
+    control: form.control,
+    name: 'gastosMensuales',
+  }) as EntradaGastos | undefined;
+
+  // El gasto mensual NO se escribe acá: sale del detalle por concepto de la
+  // pestaña Situación, que es lo que usan los documentos, las reglas del
+  // trámite y lo que el servidor guarda en el deudor (I-2, revisión
+  // 2026-11-28). Antes este era un campo libre que podía contradecir al
+  // detalle. Sin ningún gasto por concepto cargado (caso viejo), se muestra el
+  // gasto ya guardado del deudor, también como solo lectura.
+  const conDetalle = hayGastosEnVivo(gastosMensuales);
+  const gastoMensual = conDetalle
+    ? totalEnVivo(gastosMensuales)
+    : parsearMonto(monthlyExpenses) || 0;
 
   // Valores calculados con useMemo - NO usar setValue para valores derivados.
   // Los 3 campos vienen de MoneyInput como texto con separador de miles y/o
   // coma decimal: `parsearMonto` es el parseo correcto; `|| 0` cubre
   // vacío/parcial/inválido, que nunca debe filtrarse como NaN a la UI.
   const totalIncome = useMemo(
-    () => (parsearMonto(monthlyIncome) || 0) + (parsearMonto(otherIncomeAmount) || 0),
+    () =>
+      (parsearMonto(monthlyIncome) || 0) +
+      (parsearMonto(otherIncomeAmount) || 0),
     [monthlyIncome, otherIncomeAmount],
   );
   const availableIncome = useMemo(
-    () => totalIncome - (parsearMonto(monthlyExpenses) || 0),
-    [totalIncome, monthlyExpenses],
+    () => totalIncome - gastoMensual,
+    [totalIncome, gastoMensual],
   );
 
   return (
@@ -48,7 +70,11 @@ export function IncomeSection() {
             <Label htmlFor="monthlyIncome">
               Declaro bajo juramento que mi ingreso es:
             </Label>
-            <MoneyInput name="monthlyIncome" control={form.control} id="monthlyIncome" />
+            <MoneyInput
+              name="monthlyIncome"
+              control={form.control}
+              id="monthlyIncome"
+            />
           </div>
 
           <div className="space-y-2">
@@ -64,7 +90,11 @@ export function IncomeSection() {
 
           <div className="space-y-2">
             <Label htmlFor="otherIncomeAmount">Valor Otros Ingresos</Label>
-            <MoneyInput name="otherIncomeAmount" control={form.control} id="otherIncomeAmount" />
+            <MoneyInput
+              name="otherIncomeAmount"
+              control={form.control}
+              id="otherIncomeAmount"
+            />
           </div>
 
           <div className="space-y-2">
@@ -137,7 +167,22 @@ export function IncomeSection() {
           <Label htmlFor="monthlyExpenses">
             Valor Total de Gastos Mensuales
           </Label>
-          <MoneyInput name="monthlyExpenses" control={form.control} id="monthlyExpenses" />
+          <Input
+            id="monthlyExpenses"
+            type="text"
+            readOnly
+            className="bg-muted"
+            aria-describedby="monthlyExpenses-ayuda"
+            value={formatearMonto(gastoMensual)}
+          />
+          <p
+            id="monthlyExpenses-ayuda"
+            className="text-muted-foreground text-xs"
+          >
+            {conDetalle
+              ? 'Se calcula con los gastos por concepto de la pestaña «2. Situación». Para cambiarlo, edite esos gastos.'
+              : 'Es el gasto registrado del deudor. Para cambiarlo, cargue los gastos por concepto en la pestaña «2. Situación».'}
+          </p>
         </div>
       </div>
 
@@ -159,7 +204,7 @@ export function IncomeSection() {
               type="text"
               readOnly
               className="bg-muted"
-              value={formatearMonto(monthlyExpenses)}
+              value={formatearMonto(gastoMensual)}
             />
           </div>
           <div className="space-y-2">

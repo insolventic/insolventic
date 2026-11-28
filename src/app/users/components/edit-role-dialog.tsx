@@ -19,11 +19,6 @@ import {
   DialogBlindado,
   DialogContentBlindado,
 } from '@/components/form-guard/dialogo-blindado';
-import {
-  AvisoBorrador,
-  BotonDescartarBorrador,
-} from '@/components/form-guard/aviso-borrador';
-import { useBorradorFormulario } from '@/hooks/use-borrador-formulario';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -39,9 +34,6 @@ interface EditRoleDialogProps {
   onOpenChange: (open: boolean) => void;
   role: Role;
 }
-
-/** Versión del borrador de este formulario (ver useBorradorFormulario). */
-const VERSION_BORRADOR_ROL_EDICION = 1;
 
 export function EditRoleDialog({
   open,
@@ -70,14 +62,13 @@ export function EditRoleDialog({
     control,
   } = form;
 
-  // Borrador en el navegador y blindaje del cierre (form-guard).
-  const borrador = useBorradorFormulario({
-    form,
-    formulario: 'rol-edicion',
-    entidadId: role.id,
-    version: VERSION_BORRADOR_ROL_EDICION,
-    activo: open,
-  });
+  // Sin borrador en el navegador, a propósito (M-3, revisión 2026-11-28).
+  // Los otros diálogos de edición descartan el borrador si el registro cambió
+  // desde que se guardó (`versionEntidad`: `case.version`, `lastUpdate`), pero
+  // `Role` no tiene versión ni fecha de modificación. Sin eso, un borrador
+  // viejo se restauraría sobre un rol que otra persona cambió después, y
+  // guardarlo revertiría ese cambio en silencio. El cierre sigue protegido:
+  // `DialogBlindado` pide confirmación si hay cambios sin guardar.
 
   const [isPending, startTransition] = useTransition();
   const [availablePermissions, setAvailablePermissions] = useState<
@@ -98,7 +89,6 @@ export function EditRoleDialog({
         toast.success('Rol actualizado exitosamente', {
           description: `El rol ${updatedRole.name} ha sido actualizado correctamente`,
         });
-        borrador.limpiar();
         onOpenChange(false);
       } else {
         toast.error(error || 'Error al actualizar el rol');
@@ -186,8 +176,6 @@ export function EditRoleDialog({
             Modifique la configuración del rol seleccionado
           </DialogDescription>
         </DialogHeader>
-
-        <AvisoBorrador borrador={borrador} />
 
         <form
           onSubmit={handleSubmit(handleUpdateRole)}
@@ -494,7 +482,6 @@ export function EditRoleDialog({
           </div>
 
           <DialogFooter className="shrink-0 border-t pt-4">
-            <BotonDescartarBorrador borrador={borrador} />
             <DialogClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>
                 Cancelar
