@@ -10,6 +10,7 @@ import { resumirCambios, valoresAuditables } from '@/features/case/audit-diff';
 import {
   assertCaseAccessOnRow,
   findUserIdsWhoCanSeeCase,
+  isCaseAccessError,
 } from '@/features/case/case-access';
 import { createNotificationForAction } from '@/features/notification/actions';
 import {
@@ -364,9 +365,20 @@ export async function programarAudiencia(input: {
     });
     return { success: true };
   } catch (error) {
-    logger.error('No se pudo programar la audiencia', error, {
-      action: 'programarAudiencia',
-    });
+    // Un acceso denegado (assertCaseAccessOnRow) es esperado: info, no va a
+    // Sentry. Mismo reparto que planBatchGeneration.
+    if (isCaseAccessError(error)) {
+      logger.info('Programación de audiencia denegada', {
+        action: 'programarAudiencia',
+        caseId: input.caseId,
+        reason: error.reason,
+      });
+    } else {
+      logger.error('No se pudo programar la audiencia', error, {
+        action: 'programarAudiencia',
+        caseId: input.caseId,
+      });
+    }
     return {
       success: false,
       error:
@@ -455,9 +467,20 @@ export async function cancelarAudiencia(input: {
       ? { success: true, faseNueva: PHASE_AFTER_HEARING_CANCELLED }
       : { success: true };
   } catch (error) {
-    logger.error('No se pudo cancelar la audiencia', error, {
-      action: 'cancelarAudiencia',
-    });
+    // Un acceso denegado (assertCaseAccessOnRow) es esperado: info, no va a
+    // Sentry. Mismo reparto que planBatchGeneration.
+    if (isCaseAccessError(error)) {
+      logger.info('Cancelación de audiencia denegada', {
+        action: 'cancelarAudiencia',
+        caseId: input.caseId,
+        reason: error.reason,
+      });
+    } else {
+      logger.error('No se pudo cancelar la audiencia', error, {
+        action: 'cancelarAudiencia',
+        caseId: input.caseId,
+      });
+    }
     return {
       success: false,
       error:
