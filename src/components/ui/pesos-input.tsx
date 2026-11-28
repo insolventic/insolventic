@@ -17,11 +17,15 @@ type PropsBase = Omit<
 /**
  * Campo de pesos ENTEROS (gastos mensuales), con separador de miles.
  *
- * Diferencia con `MoneyInput`: aquel interpreta la coma como decimal mientras
- * se escribe, así que `1,234,567` pegado se volvía `1,23`. Acá se aceptan los
- * dos separadores de miles y solo los decimales reales dan error; la regla
- * vive en `leerPesosEnteros` y es la misma que aplica el servidor. Lo que
- * viaja al formulario es el texto, igual que en `MoneyInput`.
+ * No es otro parser: lee con `leerPesosEnteros`, que se compone sobre
+ * `parsearMonto`, y muestra con `formatearPesos` (`formatearMonto` sin
+ * centavos). Lo que lo separa de `MoneyInput` es cómo trata lo que se escribe:
+ * aquel reformatea en cada tecla tomando la coma como decimal y descartando el
+ * resto, así que `1,234,567` pegado se volvía `1,23`. Acá solo se reformatean
+ * dígitos; cualquier otra cosa espera a salir del campo, donde se normaliza o
+ * se muestra el error. La regla es la misma que aplica el servidor. Lo que
+ * viaja al formulario es el texto, igual que en `MoneyInput`. Por qué no se
+ * unieron: `docs/DECISIONES.md` §2026-11-28.
  *
  * Accesibilidad: se marca `aria-invalid` y se enlaza el mensaje de error con
  * `aria-describedby` (el `<p>` lo renderiza quien usa el campo, con el id
