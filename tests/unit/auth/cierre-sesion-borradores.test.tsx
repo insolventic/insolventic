@@ -50,6 +50,12 @@ jest.mock('@/features/notification/actions', () => ({
   getUnreadCount: jest.fn().mockResolvedValue({ success: true, data: 0 }),
 }));
 jest.mock('@/components/global-search', () => ({ GlobalSearch: () => null }));
+// El encabezado monta la puerta de aceptación de términos (#204), que llega
+// hasta `jose` por sus server actions y no corre en jsdom (`TextEncoder is not
+// defined`). Este test es sobre el cierre de sesión, no sobre los términos.
+jest.mock('@/components/legal/aceptacion-terminos', () => ({
+  AceptacionTerminosGate: () => null,
+}));
 jest.mock('@/components/auth/change-password-dialog', () => ({
   ChangePasswordDialog: () => null,
 }));
