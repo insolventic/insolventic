@@ -306,19 +306,19 @@ export function DocumentFileTree({
     <>
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Documentos Generados</CardTitle>
               <CardDescription>Documentos organizados por caso</CardDescription>
             </div>
-            <div className="flex items-center space-x-2">
-              <div className="relative">
+            <div className="flex w-full items-center sm:w-auto">
+              <div className="relative w-full sm:w-80">
                 <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
                 <Input
                   placeholder="Buscar documentos..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-80 pl-10"
+                  className="w-full pl-10"
                 />
               </div>
             </div>

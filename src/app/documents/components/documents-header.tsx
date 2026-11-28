@@ -61,7 +61,7 @@ export function DocumentsHeader({
   };
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 className="text-foreground text-3xl font-bold">
           Gestión de Documentos
@@ -71,7 +71,7 @@ export function DocumentsHeader({
           Drive
         </p>
       </div>
-      <div className="flex space-x-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           onClick={handleSyncAll}

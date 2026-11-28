@@ -82,7 +82,7 @@ export function UsersTable({
     <>
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Lista de Usuarios</CardTitle>
               <CardDescription>
@@ -91,18 +91,18 @@ export function UsersTable({
             </div>
             <CreateUserButton roles={roles} />
           </div>
-          <div className="mt-4 flex items-center space-x-2">
-            <div className="relative">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full sm:w-80">
               <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
               <Input
                 placeholder="Buscar usuarios..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-80 pl-10"
+                className="w-full pl-10"
               />
             </div>
             <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full sm:w-48">
                 <Filter className="mr-2 h-4 w-4" />
                 <SelectValue placeholder="Filtrar por rol" />
               </SelectTrigger>
