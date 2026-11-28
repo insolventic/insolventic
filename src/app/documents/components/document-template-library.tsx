@@ -264,21 +264,21 @@ export function DocumentTemplateLibrary({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Biblioteca de Plantillas</CardTitle>
               <CardDescription>
                 Plantillas de documentos legales disponibles en el sistema
               </CardDescription>
             </div>
-            <div className="flex items-center space-x-2">
-              <div className="relative">
+            <div className="flex w-full items-center sm:w-auto">
+              <div className="relative w-full sm:w-80">
                 <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
                 <Input
                   placeholder="Buscar plantillas..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-80 pl-10"
+                  className="w-full pl-10"
                 />
               </div>
             </div>
