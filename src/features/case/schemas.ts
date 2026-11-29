@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CASE_PHASE_VALUES } from '@/lib/case-phases';
 import { requiresOtherDetail } from '@/features/case/proceso-judicial-tipos';
 import { parsearMonto } from './monto';
+import { gastosMensualesEntradaSchema } from './gastos-mensuales';
 
 /**
  * Fase del expediente restringida a las fases conocidas (C-1).
@@ -896,6 +897,12 @@ export const caseSchema = z.object({
     .optional()
     .nullable(),
 
+  // Detalle de gastos mensuales (forma `DetalleGastos`). Se tipa `unknown` a
+  // propósito: quien lo lee pasa por `resolverGastosDelCaso` /
+  // `leerDetalleGuardado`, que validan la forma y caen a los campos legados si
+  // está corrupto, en vez de romper la carga del caso.
+  gastosMensualesDetalle: z.unknown().optional(),
+
   // ============================================================
   // FORMULARIO DEFINITIVO - Sección IX: Propuesta Inicial de Pago
   // ============================================================
@@ -1238,17 +1245,12 @@ export const createCaseSchema = z.object({
   totalIngresosMensuales: montoOpcional(),
   ingresosVariablesPromedio: montoOpcional(),
   ingresosNoOperacionales: montoOpcional(),
-  gastosVivienda: montoOpcional(),
-  gastosAlimentacion: montoOpcional(),
-  // Desglose interno de servicios de manutencion (gas, agua, luz y "+ Otros").
-  // Solo lo ve el operador: no se lleva a los documentos generados.
-  serviciosManutencion: z.array(servicioManutencionSchema).optional(),
-  gastosServiciosPublicos: montoOpcional(),
-  gastosTransporte: montoOpcional(),
-  gastosEducacion: montoOpcional(),
-  gastosSalud: montoOpcional(),
-  otrosGastos: montoOpcional(),
-  totalGastosMensuales: montoOpcional(),
+  // Gastos mensuales por concepto. El servidor calcula equivalentes y total
+  // (`calcularGastos`) y escribe `gastosMensualesDetalle` y
+  // `totalGastosMensuales`; las 7 columnas agregadas viejas y el desglose
+  // `serviciosManutencion` ya no se aceptan como entrada (se conservan en la
+  // base). Ver src/features/case/gastos-mensuales.ts.
+  gastosMensuales: gastosMensualesEntradaSchema.optional(),
   capacidadPagoEstimada: montoOpcional(),
   patrimonioTotalEstimado: montoOpcional(),
   pasivoTotalEstimado: montoOpcional(),
@@ -1655,17 +1657,12 @@ export const updateCaseSchema = z.object({
   totalIngresosMensuales: montoOpcional(),
   ingresosVariablesPromedio: montoOpcional(),
   ingresosNoOperacionales: montoOpcional(),
-  gastosVivienda: montoOpcional(),
-  gastosAlimentacion: montoOpcional(),
-  // Desglose interno de servicios de manutencion (gas, agua, luz y "+ Otros").
-  // Solo lo ve el operador: no se lleva a los documentos generados.
-  serviciosManutencion: z.array(servicioManutencionSchema).optional(),
-  gastosServiciosPublicos: montoOpcional(),
-  gastosTransporte: montoOpcional(),
-  gastosEducacion: montoOpcional(),
-  gastosSalud: montoOpcional(),
-  otrosGastos: montoOpcional(),
-  totalGastosMensuales: montoOpcional(),
+  // Gastos mensuales por concepto. El servidor calcula equivalentes y total
+  // (`calcularGastos`) y escribe `gastosMensualesDetalle` y
+  // `totalGastosMensuales`; las 7 columnas agregadas viejas y el desglose
+  // `serviciosManutencion` ya no se aceptan como entrada (se conservan en la
+  // base). Ver src/features/case/gastos-mensuales.ts.
+  gastosMensuales: gastosMensualesEntradaSchema.optional(),
   capacidadPagoEstimada: montoOpcional(),
   patrimonioTotalEstimado: montoOpcional(),
   pasivoTotalEstimado: montoOpcional(),
