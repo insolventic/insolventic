@@ -574,7 +574,7 @@ El sistema:
 - ❌ _Error leyendo plantilla:_ significa que la plantilla base tiene un problema — contacta a soporte.
 - ⚠️ _No se generó por datos incompletos:_ el documento se salta (no cuenta como error) porque al caso le falta un dato obligatorio para esa plantilla — complétalo y vuelve a generar.
 - ❌ _Falta la firma del operador para <centro>. Contacta al administrador._ (o la firma del director, o el sello). Las firmas y el sello de cada centro los carga el administrador del sistema. Mientras falte una, ese centro no genera documentos, y en un lote no se genera ninguno.
-- ⚠️ _Falta el cargo del director de <centro>. Contacta al administrador._ Lo que falta es un dato del centro, no del caso. Lo corrige el administrador del sistema, y no se resuelve editando el expediente.
+- ⚠️ _Falta la cuenta de consignación de <centro>. Contacta al administrador._ (u otro dato del centro, como el nombre o el cargo del director). Lo que falta es un dato del centro, no del caso. Lo corrige el administrador del sistema, y no se resuelve editando el expediente. Hoy le pasa a Armonía con el Auto por Incumplimiento y el Auto de Reforma, mientras no esté cargada su cuenta de consignación: no es un error del caso.
 
 ---
 
