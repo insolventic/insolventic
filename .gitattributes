@@ -2,3 +2,9 @@
 # Windows) cada comando fallaria con "\r: command not found". Fin de linea LF
 # siempre, en cualquier plataforma.
 .husky/* text eol=lf
+
+# Prisma guarda en _prisma_migrations el sha256 de cada migration.sql. Con
+# core.autocrlf=true el working copy de Windows tiene CRLF, y migrar desde ahi
+# dejaria checksums distintos a los del build de produccion (Linux, LF). LF
+# siempre, para que el archivo en disco sea byte a byte el del repositorio.
+src/prisma/migrations/** text eol=lf
