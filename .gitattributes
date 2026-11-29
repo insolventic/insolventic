@@ -8,3 +8,9 @@
 # dejaria checksums distintos a los del build de produccion (Linux, LF). LF
 # siempre, para que el archivo en disco sea byte a byte el del repositorio.
 src/prisma/migrations/** text eol=lf
+
+# Los scripts de shell los ejecuta bash, tambien en Windows (Git Bash): con CRLF
+# fallan con "\r: command not found". La configuracion del script de release se
+# carga con `source`, y un \r al final de cada valor rompe las comparaciones.
+*.sh text eol=lf
+scripts/release/* text eol=lf
