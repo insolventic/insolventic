@@ -84,6 +84,13 @@ Historial de decisiones técnicas por iteración de trabajo. Material de consult
 - Google Drive: es donde se suben los documentos generados, con permisos pensados para los operadores; mezclar ahí las firmas las expone a quien navega la carpeta, y suma una llamada de red con reintentos a cada generación.
 - Leer cada firma por documento con una caché global por instancia: una caché que sobrevive entre peticiones y centros es un punto más donde un centro podría recibir la imagen de otro, y una sola consulta por generación ya es barata.
 - Una imagen de ejemplo en desarrollo cuando falta la real: evita cargar firmas en local, pero deja un camino por el que un documento puede salir con una firma falsa.
+- **Informar en `/api/health` (con token) qué firmas tiene cada centro** (#217, cerrado el 2026-11-29 tras una segunda opinión). Como información era inocuo: solo presencia, nunca el contenido. Pero habría sido la primera ruta de `src/app/` en consultar la tabla y en importar el módulo, a cambio de poco:
+  - las firmas no forman parte del deploy, así que revisarlas después de desplegar no detecta nada que la verificación previa no haya visto;
+  - quien puede corregir una faltante necesita las credenciales de la base de todas formas;
+  - `verificar.ts` es más fuerte, porque además valida el contenido y el membrete;
+  - la versión «completa», con `motivoImagenInvalida`, traería los bytes a una ruta HTTP.
+
+  La verificación es `scripts/release/release.sh <entorno> <sha> verificar` antes del deploy y generar un documento por centro después (`docs/RUNBOOK.md` §8). El guardián es una frontera de módulo, no una lista que se va ampliando: agregar un importador o una consulta exige una entrada aquí.
 
 **Consecuencias:** cada entorno (local, Preview, producción) necesita sus firmas cargadas antes de generar documentos; el checklist de despliegue suma migración → carga → verificación antes del deploy. Las firmas siguen en el historial de git hasta que se reescriba, que es una operación aparte.
 
