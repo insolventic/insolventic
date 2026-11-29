@@ -2,6 +2,24 @@
 
 Historial de decisiones técnicas por iteración de trabajo. Material de consulta, separado de `CLAUDE.md`, que apunta aquí.
 
+## 2026-11-28 — Gastos mensuales: pesos enteros sobre `parsearMonto`, con su propio campo
+
+**Contexto:** el bloque de gastos por concepto (`feat/gastos-mensuales-detallados`) trajo su propio lector de montos (`leerPesosEnteros`) y su propio input (`PesosInput`), contra la trampa de dinero de `CLAUDE.md` ("reusar `parsearMonto` y `MoneyInput`, no reescribirlos"). Lo marcó la revisión independiente del 2026-11-28 (M-2).
+
+**Decisión:**
+
+- **El lector se compone sobre `parsearMonto`.** `leerPesosEnteros` (`src/features/case/gastos-mensuales.ts`) ya no tiene reglas propias de puntos y comas: llama a `parsearMonto` y después exige que el número sea entero, finito, no negativo y seguro. Le agrega dos cosas, las dos propias de un monto **sin centavos**:
+  - Antes de leer, `1,234,567` (miles con coma, como llega al pegar desde fuentes en inglés) se pasa a `1234567`. `parsearMonto` lee esa coma como decimal, que es lo correcto para un monto con centavos; en pesos enteros no hay otra lectura que miles.
+  - Rechaza lo que no tiene forma de monto escrito por una persona (`1e5`, `0x10`, `.5`), que `Number` aceptaría.
+  - El comportamiento no cambió: `1.500.000` → 1500000, `1.234,00` → 1234, y `1234,5` o `1.234,50` se rechazan con "Escriba el valor en pesos enteros, sin decimales".
+- **`formatearPesos` es `formatearMonto` sin centavos.**
+- **`PesosInput` sigue separado de `MoneyInput`, a propósito.** No es otro parser: muestra y lee con las funciones de arriba. La diferencia es cómo trata lo que se escribe:
+  - `MoneyInput` reformatea en cada tecla con `formatearMientrasEscribe`, que toma la coma como decimal y **descarta** el resto de lo pegado. `1,234,567` pegado queda `1,23`, y `1500.50` escrito a mano se vuelve `150.050` sin aviso. Para un monto con centavos es lo esperado; para pesos enteros convierte un error de tipeo en un monto equivocado y silencioso.
+  - `PesosInput` solo reformatea mientras se escriben dígitos. Ante cualquier otro carácter deja el texto como está hasta salir del campo, y ahí lo normaliza o muestra el error (con `aria-invalid` y `aria-describedby`). El servidor aplica la misma regla, así que lo que la UI acepta y lo que se guarda coinciden.
+  - Unirlos exigiría un modo "enteros" en `MoneyInput` que cambia su comportamiento al escribir, y `MoneyInput` lo usan los demás campos de dinero, que sí llevan centavos.
+
+**Consecuencias:** sigue habiendo un solo parser de dinero (`parsearMonto`). Hay dos campos de dinero: `MoneyInput` para montos con centavos, y `PesosInput` solo para el bloque de gastos por concepto. Un campo nuevo de dinero usa `MoneyInput`, salvo que el requisito sea explícitamente "pesos enteros, rechazar decimales".
+
 ## 2026-11-26 — Aceptación de términos: bloquea, falla abierto y no guarda IP
 
 **Problema (N-G-07 del diagnóstico del 2026-11-12):** los términos de uso existían, pero nada probaba que un usuario los hubiera aceptado ni qué versión. Sin ese registro, sus cláusulas valen poco como prueba.

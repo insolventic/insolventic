@@ -82,9 +82,16 @@ import {
 import { generatePaymentSchedule } from '@/features/payment/actions';
 import { parsearMonto } from './monto';
 import {
-  requiresOtherDetail,
-  tipoProcesoLabel,
-} from '@/features/case/proceso-judicial-tipos';
+  columnasDeProceso,
+  documentoCitaProcesos,
+  planificarCambiosDeProcesos,
+  type PlanDeProcesos,
+} from './procesos-judiciales';
+import {
+  calcularGastos,
+  type DetalleGastos,
+  type gastosMensualesEntradaSchema,
+} from './gastos-mensuales';
 import {
   buildApoderadosCreate,
   mirrorPrincipalApoderado,
@@ -149,6 +156,29 @@ const JSON_ARRAY_FIELDS = [
   'apoyoClausulas',
   'serviciosManutencion',
 ] as const;
+
+/**
+ * Lo que el servidor escribe a partir del bloque "Gastos mensuales".
+ *
+ * El total y los equivalentes mensuales los calcula el servidor con
+ * `calcularGastos` (regla del proyecto: reglas de negocio en el backend); lo
+ * que el cliente mande como total no se lee. `gastosMensuales` ausente del
+ * payload = no tocar las columnas. Bloque enviado sin ningún valor = detalle
+ * NULL, así el caso sigue resolviendo su gasto por la cadena legada.
+ */
+function gastosParaGuardar(
+  entrada: z.infer<typeof gastosMensualesEntradaSchema> | undefined,
+): { enviado: false } | { enviado: true; detalle: DetalleGastos | null } {
+  if (entrada === undefined) return { enviado: false };
+  const r = calcularGastos(entrada);
+  if (!r.ok) {
+    // Inalcanzable tras `parse`: el schema de borde valida con la misma función.
+    throw new Error(
+      `Gastos mensuales inválidos: ${r.errores.map((e) => e.mensaje).join('; ')}`,
+    );
+  }
+  return { enviado: true, detalle: r.detalle };
+}
 
 function sanitizeJsonFields<T extends Record<string, unknown>>(data: T): T {
   const copy = { ...data } as Record<string, unknown>;
@@ -540,8 +570,15 @@ export async function createCase(
       fechaCesacionPagos,
       propuestaFechaInicioPago,
       fechaRadicacion,
+      gastosMensuales,
       ...rest
     } = validatedInput;
+
+    const gastos = gastosParaGuardar(gastosMensuales);
+    // El gasto del deudor (dato maestro) se sincroniza con el total calculado
+    // aquí; antes lo hacía el cliente con un total que la UI nunca escribía.
+    const gastoDelDeudor =
+      gastos.enviado && gastos.detalle ? gastos.detalle.total : monthlyExpenses;
 
     let finalCaseNumber = caseNumber;
     if (!finalCaseNumber) {
@@ -596,11 +633,14 @@ export async function createCase(
     // reloj: es la que fija qué salario mínimo rige para la mínima cuantía.
     // Sin ella, `smmlvYearForCase` cae al año en curso, que para un caso que
     // se está creando es su propia fecha de creación.
-    const rulesCheck = validateCaseBusinessRules(validatedInput, {
-      mode: 'create',
-      debtorMaritalStatus: debtor.maritalStatus,
-      year: smmlvYearForCase({ filingDate: validatedInput.filingDate }),
-    });
+    const rulesCheck = validateCaseBusinessRules(
+      { ...validatedInput, monthlyExpenses: gastoDelDeudor },
+      {
+        mode: 'create',
+        debtorMaritalStatus: debtor.maritalStatus,
+        year: smmlvYearForCase({ filingDate: validatedInput.filingDate }),
+      },
+    );
 
     if (!rulesCheck.isValid) {
       return {
@@ -620,7 +660,7 @@ export async function createCase(
     // Update debtor income/expense info if provided
     if (
       monthlyIncome !== undefined ||
-      monthlyExpenses !== undefined ||
+      gastoDelDeudor !== undefined ||
       otherIncomeDescription !== undefined ||
       otherIncomeAmount !== undefined ||
       hasEmployerCertification !== undefined
@@ -632,7 +672,9 @@ export async function createCase(
         },
         data: {
           ...(monthlyIncome !== undefined && { monthlyIncome }),
-          ...(monthlyExpenses !== undefined && { monthlyExpenses }),
+          ...(gastoDelDeudor !== undefined && {
+            monthlyExpenses: gastoDelDeudor,
+          }),
           ...(otherIncomeDescription !== undefined && {
             otherIncomeDescription,
           }),
@@ -711,6 +753,11 @@ export async function createCase(
             fechaCesacionPagos: parseDateOnly(fechaCesacionPagos),
             propuestaFechaInicioPago: parseDateOnly(propuestaFechaInicioPago),
             fechaRadicacion: parseDateOnly(fechaRadicacion),
+            ...(gastos.enviado &&
+              gastos.detalle && {
+                gastosMensualesDetalle: gastos.detalle,
+                totalGastosMensuales: gastos.detalle.total,
+              }),
             // Note: debts, assets, and other relations are created separately after case creation
             assets:
               assets && assets.length > 0
@@ -791,23 +838,9 @@ export async function createCase(
             legalProcesses:
               legalProcesses && legalProcesses.length > 0
                 ? {
+                    // Mismas columnas que la edición (procesos-judiciales.ts).
                     create: legalProcesses.map((process: LegalProcessData) => ({
-                      // La descripción es el resumen que se muestra en listados: en
-                      // "Otros" el valor crudo no dice nada, así que se usa el texto
-                      // que escribió el usuario.
-                      description: `${tipoProcesoLabel(
-                        process.processType,
-                        process.processTypeOther,
-                      )} - ${process.plaintiff}`,
-                      processType: process.processType,
-                      processTypeOther: requiresOtherDetail(process.processType)
-                        ? process.processTypeOther
-                        : null,
-                      plaintiff: process.plaintiff,
-                      court: process.court,
-                      courtEmail: process.courtEmail || null,
-                      fileNumber: process.fileNumber,
-                      precautionaryMeasure: process.precautionaryMeasure,
+                      ...columnasDeProceso(process),
                       tenantId,
                     })),
                   }
@@ -1085,10 +1118,37 @@ export async function updateCase(
       otherIncomeDescription,
       otherIncomeAmount,
       hasEmployerCertification,
+      gastosMensuales,
+      // Procesos judiciales: se aplican aparte, dentro de la transacción.
+      legalProcesses,
+      legalProcessesEliminados,
+      legalProcessesEliminacionConfirmada,
       ...rest
     } = validatedInput;
 
+    const idsEliminados = legalProcessesEliminados ?? [];
+    const idsConfirmados = legalProcessesEliminacionConfirmada ?? [];
+    const tocaProcesos =
+      legalProcesses !== undefined || idsEliminados.length > 0;
+
     const safeRestUpdate = sanitizeJsonFields(rest);
+    const gastos = gastosParaGuardar(gastosMensuales);
+    // Gasto mensual del deudor (dato maestro): con detalle cargado manda su
+    // total calculado, igual que en `createCase` (I-2, revisión 2026-11-28).
+    // Antes la edición escribía el campo libre de la pestaña Ingresos, así que
+    // los documentos y las reglas usaban el detalle y el deudor quedaba con el
+    // valor viejo, que heredaban sus otros casos por la cadena legada.
+    const gastoDelDeudor =
+      gastos.enviado && gastos.detalle ? gastos.detalle.total : monthlyExpenses;
+    // Columnas de gastos que escribe esta edición, en la forma del diff de
+    // auditoría (null, no DbNull). El `update` de abajo traduce el null.
+    // Puede vaciarse dentro de la transacción (ver `escribirGastos`).
+    const columnasDeGastos: Record<string, unknown> = gastos.enviado
+      ? {
+          gastosMensualesDetalle: gastos.detalle,
+          totalGastosMensuales: gastos.detalle?.total ?? null,
+        }
+      : {};
 
     // GC-M4 — las fechas se destructuran fuera de `rest`, así que no están en
     // `safeRestUpdate`. Para poder diffearlas hay que volverlas a parsear con
@@ -1122,6 +1182,7 @@ export async function updateCase(
     /** Exactamente lo que esta edición escribe en `Case`. */
     const camposEnviados: Record<string, unknown> = {
       ...safeRestUpdate,
+      ...columnasDeGastos,
       ...Object.fromEntries(
         Object.entries(fechasEnviadas).filter(([, v]) => v !== undefined),
       ),
@@ -1134,7 +1195,12 @@ export async function updateCase(
     );
 
     // Wrap debtor + case update in a transaction with optimistic locking
-    const { updatedCase, antes } = await prisma.$transaction(async (tx) => {
+    const {
+      updatedCase,
+      antes,
+      procesosEliminados,
+      procesosCitadosEnDocumentos,
+    } = await prisma.$transaction(async (tx) => {
       // Se lee siempre (no solo cuando llega `version`): la fase persistida es
       // el punto de partida obligatorio del guard de transición (C-1).
       // Se añaden las columnas del diff de GC-M4 al select que ya existía, en
@@ -1167,6 +1233,34 @@ export async function updateCase(
         );
       }
 
+      // Procesos judiciales: plan de cambios (crear / actualizar / eliminar)
+      // sobre los procesos de ESTE caso y centro. Va después del chequeo de
+      // versión, en la misma transacción que el resto de la edición.
+      let planProcesos: Extract<PlanDeProcesos, { ok: true }> | null = null;
+      let procesosCitadosEnDocumentos = false;
+      if (tocaProcesos) {
+        const existentes = await tx.legalProcess.findMany({
+          where: { caseId: id, tenantId },
+          select: { id: true, court: true, processType: true },
+        });
+        if (idsEliminados.length > 0) {
+          const generados = await tx.document.findMany({
+            where: { caseId: id, tenantId, isGenerated: true },
+            select: { name: true, isGenerated: true },
+          });
+          procesosCitadosEnDocumentos = generados.some(documentoCitaProcesos);
+        }
+        const plan = planificarCambiosDeProcesos({
+          existentes,
+          entrada: legalProcesses,
+          eliminados: idsEliminados,
+          confirmados: idsConfirmados,
+          hayDocumentosQueCitan: procesosCitadosEnDocumentos,
+        });
+        if (!plan.ok) throw new Error(plan.error);
+        planProcesos = plan;
+      }
+
       // C-2: mismas reglas de negocio que en creación, en modo 'update' (solo
       // se evalúa lo que trae el payload; una edición parcial no debe fallar
       // por campos que ni siquiera toca).
@@ -1175,13 +1269,24 @@ export async function updateCase(
       // del 2 de enero reevaluaba la mínima cuantía contra un SMMLV distinto
       // del que regía al radicar. Si la edición cambia la fecha de radicación,
       // manda la nueva.
-      const rulesCheck = validateCaseBusinessRules(validatedInput, {
-        mode: 'update',
-        year: smmlvYearForCase({
-          filingDate: validatedInput.filingDate ?? current.filingDate,
-          createdDate: current.createdDate,
-        }),
-      });
+      const rulesCheck = validateCaseBusinessRules(
+        {
+          ...validatedInput,
+          ...(gastos.enviado && gastos.detalle
+            ? { monthlyExpenses: gastoDelDeudor }
+            : {}),
+          // Con procesos en la edición, `hasLegalProcesses` se deriva de lo
+          // que queda (abajo): la regla de coherencia no aplica.
+          ...(planProcesos ? { hasLegalProcesses: undefined } : {}),
+        },
+        {
+          mode: 'update',
+          year: smmlvYearForCase({
+            filingDate: validatedInput.filingDate ?? current.filingDate,
+            createdDate: current.createdDate,
+          }),
+        },
+      );
       if (!rulesCheck.isValid) {
         throw new Error(
           `El expediente no cumple las reglas del trámite: ${formatValidationErrors(rulesCheck)}`,
@@ -1208,10 +1313,26 @@ export async function updateCase(
         }
       }
 
+      // M-1 (revisión 2026-11-28): un bloque de gastos vacío sobre un caso que
+      // nunca tuvo detalle no es "el operador borró los gastos": es la
+      // precarga vacía de un caso viejo (origen MONTO_LEGADO). Escribir ahí
+      // `totalGastosMensuales: null` borraba un dato guardado sin que nadie lo
+      // pidiera, así que en ese caso no se tocan las columnas de gastos. Si el
+      // caso SÍ tenía detalle, vaciarlo sigue dejándolo en NULL.
+      const escribirGastos =
+        gastos.enviado &&
+        (gastos.detalle !== null ||
+          (current as { gastosMensualesDetalle?: unknown })
+            .gastosMensualesDetalle != null);
+      if (!escribirGastos) {
+        delete camposEnviados.gastosMensualesDetalle;
+        delete camposEnviados.totalGastosMensuales;
+      }
+
       // Update debtor income/expense info if provided
       if (
         monthlyIncome !== undefined ||
-        monthlyExpenses !== undefined ||
+        gastoDelDeudor !== undefined ||
         otherIncomeDescription !== undefined ||
         otherIncomeAmount !== undefined ||
         hasEmployerCertification !== undefined
@@ -1220,7 +1341,9 @@ export async function updateCase(
           where: { id: debtorId, tenantId },
           data: {
             ...(monthlyIncome !== undefined && { monthlyIncome }),
-            ...(monthlyExpenses !== undefined && { monthlyExpenses }),
+            ...(gastoDelDeudor !== undefined && {
+              monthlyExpenses: gastoDelDeudor,
+            }),
             ...(otherIncomeDescription !== undefined && {
               otherIncomeDescription,
             }),
@@ -1232,10 +1355,47 @@ export async function updateCase(
         });
       }
 
+      if (planProcesos) {
+        if (planProcesos.eliminar.length > 0) {
+          await tx.legalProcess.deleteMany({
+            where: {
+              id: { in: planProcesos.eliminar.map((e) => e.id) },
+              caseId: id,
+              tenantId,
+            },
+          });
+        }
+        for (const p of planProcesos.actualizar) {
+          await tx.legalProcess.updateMany({
+            where: { id: p.id, caseId: id, tenantId },
+            data: columnasDeProceso(p),
+          });
+        }
+        if (planProcesos.crear.length > 0) {
+          await tx.legalProcess.createMany({
+            data: planProcesos.crear.map((p) => ({
+              ...columnasDeProceso(p),
+              caseId: id,
+              tenantId,
+            })),
+          });
+        }
+      }
+
       const actualizado = await tx.case.update({
         where: { id, tenantId },
         data: {
           ...safeRestUpdate,
+          // Sin interruptor en la interfaz: la bandera refleja si quedan
+          // procesos después de la edición.
+          ...(planProcesos
+            ? { hasLegalProcesses: planProcesos.totalFinal > 0 }
+            : {}),
+          ...(gastos.enviado &&
+            escribirGastos && {
+              gastosMensualesDetalle: gastos.detalle ?? Prisma.DbNull,
+              totalGastosMensuales: gastos.detalle?.total ?? null,
+            }),
           version: { increment: 1 },
           // Condicional: el schema declara los dos ids como opcionales, pero el
           // `connect` era incondicional, asi que CUALQUIER updateCase que no los
@@ -1272,7 +1432,12 @@ export async function updateCase(
 
       // GC-M4: `current` es el "antes" del diff; se devuelve junto con la fila
       // actualizada porque el audit log se escribe fuera de la transacción.
-      return { updatedCase: actualizado, antes: current };
+      return {
+        updatedCase: actualizado,
+        antes: current,
+        procesosEliminados: planProcesos?.eliminar ?? [],
+        procesosCitadosEnDocumentos,
+      };
     });
 
     revalidateTag('cases');
@@ -1317,6 +1482,31 @@ export async function updateCase(
         ...valoresAuditables(antes, camposEnviados, camposCambiados),
       },
     });
+
+    // Una entrada por proceso judicial eliminado: proceso, tipo y juzgado
+    // (el demandante no: puede ser un dato personal). Usuario y fecha los
+    // registra el propio audit log.
+    for (const proceso of procesosEliminados) {
+      await createAuditLog({
+        action: 'updated',
+        entityType: 'case',
+        entityId: updatedCase.id,
+        entityName: `${updatedCase.caseNumber} - ${updatedCase.debtorName}`,
+        actor: {
+          userId: user.id,
+          userName: user.name,
+          userCedula: user.professionalCard,
+        },
+        tenantId,
+        metadata: {
+          evento: 'proceso_judicial_eliminado',
+          procesoId: proceso.id,
+          tipoProceso: proceso.processType,
+          juzgado: proceso.court,
+          conDocumentosGenerados: procesosCitadosEnDocumentos,
+        },
+      });
+    }
 
     const result = caseSummarySchema.parse(updatedCase);
     return { success: true, data: result };

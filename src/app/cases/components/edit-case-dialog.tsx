@@ -1,5 +1,7 @@
 'use client';
 
+import { documentoCitaProcesos } from '@/features/case/procesos-judiciales';
+import { casePoderOtorgado } from '@/features/case/validation-rules';
 import { useState, useEffect, useRef, useTransition } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,14 +10,21 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DialogBlindado,
+  DialogContentBlindado,
+} from '@/components/form-guard/dialogo-blindado';
+import {
+  AvisoBorrador,
+  BotonDescartarBorrador,
+} from '@/components/form-guard/aviso-borrador';
+import { useBorradorFormulario } from '@/hooks/use-borrador-formulario';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { normalizeCausas } from '@/features/case/causas-insolvencia';
 import { normalizeAssetType } from '@/features/case/asset-category-types';
@@ -70,6 +79,7 @@ import { LegalFoundationsSection } from './create-case-dialog/legal-foundations-
 import { NotificationsSection } from './create-case-dialog/notifications-section';
 import { SignatureSection } from './create-case-dialog/signature-section';
 import { ConyugeDefinitivoSection } from './create-case-dialog/conyuge-definitivo-section';
+import { entradaGastosDesdeCaso } from '@/features/case/gastos-mensuales';
 import { InfoLaboralSection } from './create-case-dialog/info-laboral-section';
 import { CesacionPagosSection } from './create-case-dialog/cesacion-pagos-section';
 import { DeclaracionesSection } from './create-case-dialog/declaraciones-section';
@@ -81,6 +91,9 @@ interface EditCaseDialogProps {
   case: CaseListItem;
   onCaseUpdated: () => void;
 }
+
+/** Versión del borrador de la edición de caso (ver useBorradorFormulario). */
+const VERSION_BORRADOR_CASO_EDICION = 1;
 
 export function EditCaseDialog({
   open,
@@ -122,6 +135,8 @@ export function EditCaseDialog({
       debts: [],
       assets: [],
       legalProcesses: [],
+      legalProcessesEliminados: [],
+      legalProcessesEliminacionConfirmada: [],
       phase: caseData.phase ?? 'Inicial',
       hearingDate: caseData.hearingDate
         ? caseData.hearingDate.toISOString().split('T')[0]
@@ -130,6 +145,34 @@ export function EditCaseDialog({
   });
 
   const [isPending, startTransition] = useTransition();
+  const [documentosDelCaso, setDocumentosDelCaso] = useState<
+    Array<{ name: string; url?: string | null }>
+  >([]);
+  const [poderDelCaso, setPoderDelCaso] = useState(false);
+  // ¿El caso ya tiene documentos generados que citan sus procesos judiciales?
+  // Entonces quitar un proceso pide confirmación (y el servidor la exige).
+  const [procesosCitados, setProcesosCitados] = useState(false);
+
+  // Persistencia del formulario. El borrador se ofrece cuando el caso terminó
+  // de cargar (si no, la carga pisaría lo restaurado) y se descarta si el caso
+  // cambió de versión desde que se guardó.
+  const [hayAdjuntos, setHayAdjuntos] = useState(false);
+  const casoCargado = !dataLoading && initializedCaseId === caseData.id;
+  const borrador = useBorradorFormulario({
+    form,
+    formulario: 'caso-edicion',
+    entidadId: caseData.id,
+    version: VERSION_BORRADOR_CASO_EDICION,
+    activo: open && casoCargado,
+    versionEntidad: casoCargado
+      ? String(form.getValues('version') ?? '')
+      : null,
+    extra: () => ({
+      adjuntos: documentsToUploadRef.current.flatMap((d) =>
+        d.files.map((f) => `${d.docName}: ${f.name}`),
+      ),
+    }),
+  });
 
   // Cancelar y reabrir no debe subir lo que se eligió antes: el diálogo no se
   // desmonta al cerrar, y el ref sobrevive.
@@ -175,6 +218,25 @@ export function EditCaseDialog({
           const fullCase = caseResult.data;
           if (fullCase) {
             setSelectedDebtorId(fullCase.debtorId);
+            // Anexos ya subidos (no generados): el bloque del Poder los
+            // cuenta, incluido un poder cargado como anexo único anterior.
+            setDocumentosDelCaso(
+              (fullCase.documents ?? []).filter((d) => !d.isGenerated),
+            );
+            setProcesosCitados(
+              (fullCase.documents ?? []).some(documentoCitaProcesos),
+            );
+            setPoderDelCaso(
+              casePoderOtorgado({
+                apoderados: (fullCase.apoderados ?? []).map((a) => ({
+                  nombreCompleto: a.nombreCompleto,
+                  existePoderOtorgado: a.existePoderOtorgado,
+                })),
+                apoderadoNombreCompleto:
+                  fullCase.apoderadoNombreCompleto ?? undefined,
+                existePoderOtorgado: fullCase.existePoderOtorgado ?? undefined,
+              } as Parameters<typeof casePoderOtorgado>[0]),
+            );
 
             let caseTypeValue = '';
             if (fullCase.type === 'Insolvencia') caseTypeValue = 'INSOLVENCY';
@@ -259,6 +321,10 @@ export function EditCaseDialog({
               hasEmployerCertification:
                 fullCase.debtor?.hasEmployerCertification ?? false,
 
+              // Gastos mensuales: el detalle guardado o, en un caso anterior
+              // al detalle, el derivado de las 7 columnas viejas.
+              gastosMensuales: entradaGastosDesdeCaso(fullCase),
+
               // Libranzas
               libranzas: (fullCase.libranzas ?? []).map((libranza) => ({
                 id: libranza.id,
@@ -299,6 +365,7 @@ export function EditCaseDialog({
                   processTypeOther: process.processTypeOther ?? '',
                   plaintiff: process.plaintiff ?? '',
                   court: process.court ?? '',
+                  originCourt: process.originCourt ?? '',
                   courtEmail: process.courtEmail ?? '',
                   fileNumber: process.fileNumber ?? '',
                   precautionaryMeasure: process.precautionaryMeasure ?? '',
@@ -407,6 +474,9 @@ export function EditCaseDialog({
         otherIncomeAmount: data.otherIncomeAmount,
         hasEmployerCertification: data.hasEmployerCertification,
 
+        // Gastos mensuales: el servidor recalcula equivalentes y total.
+        gastosMensuales: data.gastosMensuales,
+
         // Libranzas
         libranzas: data.libranzas,
 
@@ -415,6 +485,11 @@ export function EditCaseDialog({
 
         // Dependientes
         dependents: data.dependents,
+
+        // Procesos judiciales: crear / actualizar (los ids quitados viajan
+        // con los campos generales). El servidor aplica el plan y exige la
+        // confirmación si hay documentos que los citan.
+        legalProcesses: data.legalProcesses,
 
         // Todo lo demás del caso (propuesta de pago, cónyuge, info laboral,
         // cesación de pagos, declaraciones, apoderado legacy, tarifa,
@@ -446,6 +521,7 @@ export function EditCaseDialog({
         } else {
           toast.success('Caso actualizado exitosamente');
         }
+        borrador.limpiar();
         onCaseUpdated();
         onOpenChange(false);
         form.reset();
@@ -531,6 +607,7 @@ export function EditCaseDialog({
 
   useEffect(() => {
     if (!open) {
+      setHayAdjuntos(false);
       setSelectedDebtorId('');
       setSelectedDebtor(null);
       form.reset();
@@ -548,8 +625,12 @@ export function EditCaseDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
+      <DialogBlindado
+        open={open}
+        onOpenChange={onOpenChange}
+        hayCambios={form.formState.isDirty || hayAdjuntos}
+      >
+        <DialogContentBlindado className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
           <DialogHeader>
             <DialogTitle>Editar Caso {caseData.caseNumber}</DialogTitle>
             <DialogDescription>
@@ -557,6 +638,8 @@ export function EditCaseDialog({
               cambios se aplicarán inmediatamente.
             </DialogDescription>
           </DialogHeader>
+
+          <AvisoBorrador borrador={borrador} />
 
           <FormProvider {...form}>
             <form onSubmit={form.handleSubmit(handleSubmit)}>
@@ -651,7 +734,7 @@ export function EditCaseDialog({
                     <CesacionPagosSection />
                   </div>
                   <div className="border-t pt-6">
-                    <LegalProcessSection />
+                    <LegalProcessSection confirmarAlQuitar={procesosCitados} />
                   </div>
                 </TabsContent>
 
@@ -704,14 +787,18 @@ export function EditCaseDialog({
                 {/* Tab 8: Documentos — DocumentsSection (file upload) */}
                 <TabsContent value="documents" className="space-y-6">
                   <DocumentsSection
+                    documentosCargados={documentosDelCaso}
+                    poderRequerido={poderDelCaso}
                     onFilesSelected={(sel) => {
                       documentsToUploadRef.current = sel;
+                      setHayAdjuntos(sel.some((d) => d.files.length > 0));
                     }}
                   />
                 </TabsContent>
               </Tabs>
 
               <DialogFooter>
+                <BotonDescartarBorrador borrador={borrador} />
                 <DialogClose asChild>
                   <Button variant="outline">Cancelar</Button>
                 </DialogClose>
@@ -728,8 +815,8 @@ export function EditCaseDialog({
               </DialogFooter>
             </form>
           </FormProvider>
-        </DialogContent>
-      </Dialog>
+        </DialogContentBlindado>
+      </DialogBlindado>
 
       <CreateDebtorDialog
         open={showCreateDebtorDialog}

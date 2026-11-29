@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CASE_PHASE_VALUES } from '@/lib/case-phases';
 import { requiresOtherDetail } from '@/features/case/proceso-judicial-tipos';
 import { parsearMonto } from './monto';
+import { gastosMensualesEntradaSchema } from './gastos-mensuales';
 
 /**
  * Fase del expediente restringida a las fases conocidas (C-1).
@@ -505,7 +506,14 @@ export const legalProcessSchema = z
     processType: z.string().min(1, 'El tipo de proceso es requerido'),
     processTypeOther: z.string().optional(),
     plaintiff: z.string().min(1, 'El demandante es requerido'),
-    court: z.string().min(1, 'El juzgado es requerido'),
+    // Juzgado ACTUAL (el que recibe los oficios). Sigue siendo obligatorio,
+    // como antes; el de origen es opcional.
+    court: z.string().min(1, 'El juzgado actual es requerido'),
+    originCourt: z
+      .string()
+      .max(200, 'Máximo 200 caracteres')
+      .optional()
+      .nullable(),
     courtEmail: z
       .string()
       .email('Correo del juzgado inválido')
@@ -549,6 +557,7 @@ const legalProcessForCaseSchema = z.object({
   processTypeOther: z.string().nullable(),
   plaintiff: z.string().nullable(),
   court: z.string().nullable(),
+  originCourt: z.string().nullable().optional(),
   courtEmail: z.string().nullable(),
   fileNumber: z.string().nullable(),
   precautionaryMeasure: z.string().nullable(),
@@ -896,6 +905,12 @@ export const caseSchema = z.object({
     .optional()
     .nullable(),
 
+  // Detalle de gastos mensuales (forma `DetalleGastos`). Se tipa `unknown` a
+  // propósito: quien lo lee pasa por `resolverGastosDelCaso` /
+  // `leerDetalleGuardado`, que validan la forma y caen a los campos legados si
+  // está corrupto, en vez de romper la carga del caso.
+  gastosMensualesDetalle: z.unknown().optional(),
+
   // ============================================================
   // FORMULARIO DEFINITIVO - Sección IX: Propuesta Inicial de Pago
   // ============================================================
@@ -1238,17 +1253,12 @@ export const createCaseSchema = z.object({
   totalIngresosMensuales: montoOpcional(),
   ingresosVariablesPromedio: montoOpcional(),
   ingresosNoOperacionales: montoOpcional(),
-  gastosVivienda: montoOpcional(),
-  gastosAlimentacion: montoOpcional(),
-  // Desglose interno de servicios de manutencion (gas, agua, luz y "+ Otros").
-  // Solo lo ve el operador: no se lleva a los documentos generados.
-  serviciosManutencion: z.array(servicioManutencionSchema).optional(),
-  gastosServiciosPublicos: montoOpcional(),
-  gastosTransporte: montoOpcional(),
-  gastosEducacion: montoOpcional(),
-  gastosSalud: montoOpcional(),
-  otrosGastos: montoOpcional(),
-  totalGastosMensuales: montoOpcional(),
+  // Gastos mensuales por concepto. El servidor calcula equivalentes y total
+  // (`calcularGastos`) y escribe `gastosMensualesDetalle` y
+  // `totalGastosMensuales`; las 7 columnas agregadas viejas y el desglose
+  // `serviciosManutencion` ya no se aceptan como entrada (se conservan en la
+  // base). Ver src/features/case/gastos-mensuales.ts.
+  gastosMensuales: gastosMensualesEntradaSchema.optional(),
   capacidadPagoEstimada: montoOpcional(),
   patrimonioTotalEstimado: montoOpcional(),
   pasivoTotalEstimado: montoOpcional(),
@@ -1517,6 +1527,16 @@ export const updateCaseSchema = z.object({
   firstHearingDate: z.string().optional(),
   firstHearingTime: z.string().optional(),
   hasLegalProcesses: z.boolean().optional(),
+  // Procesos judiciales en la edición (ver procesos-judiciales.ts): filas a
+  // crear (sin id) o actualizar (con id), ids que la persona quitó en la
+  // interfaz, y de esos, los que confirmó quitar aunque el caso ya tenga
+  // documentos generados que los citan. Ausentes = no se tocan.
+  legalProcesses: z.array(legalProcessSchema).max(50).optional(),
+  legalProcessesEliminados: z.array(z.string().min(1)).max(50).optional(),
+  legalProcessesEliminacionConfirmada: z
+    .array(z.string().min(1))
+    .max(50)
+    .optional(),
   courtNumber: z.string().optional(),
   city: z.string().optional(),
   processType: z.string().optional(),
@@ -1655,17 +1675,12 @@ export const updateCaseSchema = z.object({
   totalIngresosMensuales: montoOpcional(),
   ingresosVariablesPromedio: montoOpcional(),
   ingresosNoOperacionales: montoOpcional(),
-  gastosVivienda: montoOpcional(),
-  gastosAlimentacion: montoOpcional(),
-  // Desglose interno de servicios de manutencion (gas, agua, luz y "+ Otros").
-  // Solo lo ve el operador: no se lleva a los documentos generados.
-  serviciosManutencion: z.array(servicioManutencionSchema).optional(),
-  gastosServiciosPublicos: montoOpcional(),
-  gastosTransporte: montoOpcional(),
-  gastosEducacion: montoOpcional(),
-  gastosSalud: montoOpcional(),
-  otrosGastos: montoOpcional(),
-  totalGastosMensuales: montoOpcional(),
+  // Gastos mensuales por concepto. El servidor calcula equivalentes y total
+  // (`calcularGastos`) y escribe `gastosMensualesDetalle` y
+  // `totalGastosMensuales`; las 7 columnas agregadas viejas y el desglose
+  // `serviciosManutencion` ya no se aceptan como entrada (se conservan en la
+  // base). Ver src/features/case/gastos-mensuales.ts.
+  gastosMensuales: gastosMensualesEntradaSchema.optional(),
   capacidadPagoEstimada: montoOpcional(),
   patrimonioTotalEstimado: montoOpcional(),
   pasivoTotalEstimado: montoOpcional(),
