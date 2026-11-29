@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3).
+Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3), siguiendo el procedimiento de release del §8.
 
 ### Added
 
@@ -28,7 +28,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 
   (#207)
 
-- **Borradores en los formularios largos**: el alta y la edición de casos, deudores, acreedores y roles guardan un borrador en el navegador, y piden confirmación antes de cerrarse con cambios sin guardar. Cerrar sesión borra los borradores de esa persona. (#208)
+- **Borradores en los formularios largos**: el alta y la edición de casos, deudores y acreedores, y el alta de roles, guardan un borrador en el navegador, y piden confirmación antes de cerrarse con cambios sin guardar. Cerrar sesión borra los borradores de esa persona. (#208)
 - **Juzgado de origen** de cada proceso judicial, además del juzgado actual, en el formulario, el detalle del caso y la Solicitud. Migración aditiva: `LegalProcess.originCourt`. (#208)
 - **Poder en dos piezas**: el correo con el que se otorgó y el poder firmado, con un indicador de Completo/Incompleto. El contenido real de cada anexo se comprueba en el navegador y en el servidor, no solo su extensión. (#208)
 - **Papelera de casos.** Eliminar un caso ya no lo borra: lo manda a una papelera, desde donde se puede restaurar tal como estaba. Mientras está en la papelera no aparece en listados, búsquedas, reportes, alertas, pagos ni documentos, y no se puede modificar. La papelera la ve quien puede eliminar casos. (#185)
@@ -117,6 +117,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 
 ### Interno
 
+- Organización del repositorio para la entrega: índice de `docs/`, scripts SQL de diagnóstico de solo lectura en `scripts/diagnostico/` y variables de seed, E2E y CI documentadas en `.env.example`. (#192)
 - El runner de Playwright queda fijado en `ubuntu-24.04`. (#210)
 - Las migraciones de Prisma se escriben en disco siempre en LF, para que su checksum sea el mismo en Windows que en el build de producción. (#211)
 
