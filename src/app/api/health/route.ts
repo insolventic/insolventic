@@ -20,6 +20,13 @@
  * desplegado contra el repositorio y sus vulnerabilidades conocidas), así
  * que va detrás de un secreto compartido. Sin la env var configurada, el
  * bloque nunca se emite (fail closed).
+ *
+ * Con el mismo token sale también `firmas`: por centro, si tiene cargadas
+ * todas las imágenes privadas que necesita para generar documentos
+ * (`tiposRequeridos`) y cuáles faltan. Sirve para verificar un deploy sin
+ * credenciales de la base (docs/RUNBOOK.md §8). Solo lee centro y tipo, nunca
+ * el contenido de las imágenes, y no cambia `status`: un centro sin firmas no
+ * es una caída de la app.
  */
 
 import { timingSafeEqual } from 'node:crypto';
@@ -27,6 +34,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 
 import prisma from '@/lib/prisma';
+import { tiposRequeridos } from '@/lib/imagenes-privadas';
 import { logger } from '@/lib/logger';
 import pkg from '../../../../package.json';
 
@@ -73,6 +81,38 @@ function getDeploymentDetails(): Record<string, string> {
   };
 }
 
+type FirmasPorCentro =
+  | Record<string, { completo: boolean; faltan: string[] }>
+  | 'error';
+
+/** Qué imágenes privadas le faltan a cada centro para generar documentos. */
+async function getFirmasPorCentro(): Promise<FirmasPorCentro> {
+  try {
+    const [centros, imagenes] = await Promise.all([
+      prisma.tenant.findMany({ select: { id: true, slug: true } }),
+      prisma.imagenPrivada.findMany({ select: { tenantId: true, tipo: true } }),
+    ]);
+    const resultado: Record<string, { completo: boolean; faltan: string[] }> =
+      {};
+    for (const centro of centros) {
+      const cargadas = new Set(
+        imagenes.filter((i) => i.tenantId === centro.id).map((i) => i.tipo),
+      );
+      const faltan = tiposRequeridos(centro.slug).filter(
+        (tipo) => !cargadas.has(tipo),
+      );
+      resultado[centro.slug] = { completo: faltan.length === 0, faltan };
+    }
+    return resultado;
+  } catch (error) {
+    logger.warn('Health check: no se pudo leer el estado de las firmas', {
+      action: 'health.firmas',
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return 'error';
+  }
+}
+
 async function checkDatabase(): Promise<{
   status: CheckStatus;
   latencyMs: number;
@@ -106,9 +146,10 @@ async function checkDatabase(): Promise<{
 export async function GET(request: Request): Promise<NextResponse> {
   const database = await checkDatabase();
   const healthy = database.status === 'ok';
-  const showDetails = hasValidDetailsToken(
-    request.headers.get(DETAILS_HEADER),
-  );
+  const showDetails = hasValidDetailsToken(request.headers.get(DETAILS_HEADER));
+  // Sin base no hay qué consultar: `firmas` sale solo si la base respondió.
+  const firmas =
+    showDetails && healthy ? await getFirmasPorCentro() : undefined;
 
   return NextResponse.json(
     {
@@ -118,6 +159,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       timestamp: new Date().toISOString(),
       checks: { database },
       ...(showDetails ? { deployment: getDeploymentDetails() } : {}),
+      ...(firmas !== undefined ? { firmas } : {}),
     },
     {
       status: healthy ? 200 : 503,

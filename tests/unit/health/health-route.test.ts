@@ -19,9 +19,17 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 const mockQueryRaw = jest.fn();
+const mockTenantFindMany = jest.fn();
+const mockImagenFindMany = jest.fn();
 jest.mock('@/lib/prisma', () => ({
   __esModule: true,
-  default: { $queryRaw: (...args: unknown[]) => mockQueryRaw(...args) },
+  default: {
+    $queryRaw: (...args: unknown[]) => mockQueryRaw(...args),
+    tenant: { findMany: (...args: unknown[]) => mockTenantFindMany(...args) },
+    imagenPrivada: {
+      findMany: (...args: unknown[]) => mockImagenFindMany(...args),
+    },
+  },
 }));
 
 import { GET, HEAD } from '@/app/api/health/route';
@@ -186,6 +194,88 @@ describe('GET /api/health — detalle del deploy (gateado por header)', () => {
 
     expect(body.deployment.commit).toBe('unknown');
     expect(body.deployment.branch).toBe('unknown');
+  });
+});
+
+describe('GET /api/health — firmas por centro (gateado por header)', () => {
+  const TOKEN = 'secreto-de-health-para-tests';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockQueryRaw.mockResolvedValue([{ '?column?': 1 }]);
+    process.env.HEALTH_DETAILS_TOKEN = TOKEN;
+    mockTenantFindMany.mockResolvedValue([
+      { id: 't-arm', slug: 'armonia' },
+      { id: 't-cdp', slug: 'constructores-paz' },
+    ]);
+  });
+
+  afterEach(() => {
+    delete process.env.HEALTH_DETAILS_TOKEN;
+  });
+
+  it('dice por centro si están todas las imágenes y cuáles faltan', async () => {
+    mockImagenFindMany.mockResolvedValue([
+      { tenantId: 't-arm', tipo: 'firma-operador' },
+      { tenantId: 't-arm', tipo: 'firma-director' },
+      { tenantId: 't-cdp', tipo: 'firma-operador' },
+      { tenantId: 't-cdp', tipo: 'firma-director' },
+    ]);
+
+    const body = await (await GET(requestWithToken(TOKEN))).json();
+
+    expect(body.firmas).toEqual({
+      armonia: { completo: true, faltan: [] },
+      // Constructores de Paz además lleva sello (CENTROS_CON_SELLO).
+      'constructores-paz': { completo: false, faltan: ['sello'] },
+    });
+    // Un centro sin firmas no es una caída: el contrato del smoke no cambia.
+    expect(body.status).toBe('ok');
+  });
+
+  it('nunca lee el contenido de las imágenes', async () => {
+    mockImagenFindMany.mockResolvedValue([]);
+
+    await GET(requestWithToken(TOKEN));
+
+    expect(mockImagenFindMany).toHaveBeenCalledWith({
+      select: { tenantId: true, tipo: true },
+    });
+  });
+
+  it('no sale sin token', async () => {
+    mockImagenFindMany.mockResolvedValue([]);
+
+    const body = await (await GET(publicRequest())).json();
+
+    expect(body.firmas).toBeUndefined();
+    expect(mockTenantFindMany).not.toHaveBeenCalled();
+    expect(mockImagenFindMany).not.toHaveBeenCalled();
+  });
+
+  it('no consulta si la base no respondió', async () => {
+    mockQueryRaw.mockRejectedValue(new Error('down'));
+
+    const response = await GET(requestWithToken(TOKEN));
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.firmas).toBeUndefined();
+    expect(mockImagenFindMany).not.toHaveBeenCalled();
+  });
+
+  it('si la lectura falla, informa "error" sin romper el health check', async () => {
+    mockImagenFindMany.mockRejectedValue(new Error('relation does not exist'));
+
+    const response = await GET(requestWithToken(TOKEN));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.firmas).toBe('error');
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Health check: no se pudo leer el estado de las firmas',
+      expect.objectContaining({ action: 'health.firmas' }),
+    );
   });
 });
 
