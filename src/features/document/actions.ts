@@ -22,6 +22,8 @@ import { canGenerateDocument } from '../case/validation-rules';
 import {
   assertCaseAccessOnRow,
   caseWhereOrNothing,
+  CaseAccessError,
+  isCaseAccessError,
   resolveCaseVisibility,
 } from '../case/case-access';
 import {
@@ -54,6 +56,7 @@ import { asCaseWithRelations, fetchCaseForGeneration } from './persistence';
 import { templateVariants, jobKey } from './template-variants';
 import { prepareTemplate, variantDisplayName } from './prepare-template';
 import { mensajeDeDatosFaltantes } from './datos-faltantes';
+import { isCaseType, isPlantillasDeOtroTipoError } from './tipo-de-caso';
 import { resolveCaseFolder } from './case-folder';
 import type { ArbolDeCarpeta } from '@/lib/google-drive';
 
@@ -1004,11 +1007,16 @@ function collectMissingData(
  * GD-A1 (issue #3) — el plan de tandas para un lote.
  *
  * Solo resuelve qué plantillas corresponden a la selección (ids explícitos,
- * paquete, o todas) y las parte en tandas de `TANDA_TEMPLATE_COUNT` — no toca
- * Prisma más allá del permiso, no genera nada. El cliente (`/documents`) la
- * llama una vez antes de arrancar, y después invoca `batchGenerateDocuments`
- * una vez por tanda, en orden, encadenando el `requestId` que devuelve la
- * primera.
+ * paquete, o todas) y las parte en tandas de `TANDA_TEMPLATE_COUNT` — no
+ * genera nada. El cliente (`/documents`) la llama una vez antes de arrancar,
+ * y después invoca `batchGenerateDocuments` una vez por tanda, en orden,
+ * encadenando el `requestId` que devuelve la primera.
+ *
+ * Lee el caso, acotado por `tenantId` y con la visibilidad por rol de
+ * `assertCaseAccessOnRow`, igual que `batchGenerateDocuments`: el plan depende
+ * de su tipo. Antes recibía el `caseId` sin leerlo, así que el plan era el
+ * mismo para cualquier id (no exponía datos de ningún caso, pero tampoco
+ * rechazaba uno ajeno o inexistente).
  */
 export async function planBatchGeneration(input: {
   caseId: string;
@@ -1020,7 +1028,7 @@ export async function planBatchGeneration(input: {
   data: { tandas: string[][] } | null;
 }> {
   try {
-    const { user } = await authenticateUser();
+    const { user, tenantId } = await authenticateUser();
 
     if (!user.permissions.includes(P.GENERAR_DOCUMENTOS)) {
       return {
@@ -1030,11 +1038,24 @@ export async function planBatchGeneration(input: {
       };
     }
 
-    const { templateIds, packageNumber } =
+    const { caseId, templateIds, packageNumber } =
       planBatchGenerationInputSchema.parse(input);
+
+    const caseRow = await prisma.case.findUnique({
+      where: { id: caseId, tenantId },
+      select: { id: true, operatorId: true, debtorId: true, type: true },
+    });
+    if (!caseRow) {
+      throw new CaseAccessError('not-found');
+    }
+    await assertCaseAccessOnRow({ caseRow, user, tenantId });
+    if (!isCaseType(caseRow.type)) {
+      throw new Error(`Tipo de caso desconocido: ${caseRow.type}`);
+    }
 
     const { resolveTemplatesToProcess } = await import('./templates-config');
     const templatesToProcess = resolveTemplatesToProcess({
+      caseType: caseRow.type,
       templateIds,
       packageNumber,
     });
@@ -1046,9 +1067,22 @@ export async function planBatchGeneration(input: {
 
     return { success: true, message: 'Plan generado', data: { tandas } };
   } catch (error) {
-    logger.error('Error planificando la generación por lotes', error, {
-      action: 'plan-batch-generation',
-    });
+    if (isCaseAccessError(error)) {
+      logger.info('Plan de generación denegado', {
+        action: 'plan-batch-generation',
+        reason: error.reason,
+      });
+    } else if (isPlantillasDeOtroTipoError(error)) {
+      logger.warn('Plan con plantillas de otro tipo de caso', {
+        action: 'plan-batch-generation',
+        caseType: error.caseType,
+        templateIds: error.templateIds,
+      });
+    } else {
+      logger.error('Error planificando la generación por lotes', error, {
+        action: 'plan-batch-generation',
+      });
+    }
     return {
       success: false,
       message:
@@ -1123,6 +1157,28 @@ export async function batchGenerateDocuments(input: {
     // de "...para generar documentos para este caso" al genérico del guard.
     await assertCaseAccessOnRow({ caseRow: caseData, user, tenantId });
 
+    // Las plantillas se resuelven dentro del tipo del caso y ANTES del lock:
+    // un pedido con ids de otro tipo (PlantillasDeOtroTipoError) o sin
+    // plantillas se rechaza sin crear una fila de lock.
+    if (!isCaseType(caseData.type)) {
+      throw new Error(`Tipo de caso desconocido: ${caseData.type}`);
+    }
+    const {
+      getTemplatePath,
+      getTemplateAssetsBaseDir,
+      resolveTemplatesToProcess,
+    } = await import('./templates-config');
+
+    const templatesToProcess: DocumentTemplate[] = resolveTemplatesToProcess({
+      caseType: caseData.type,
+      templateIds,
+      packageNumber,
+    });
+
+    if (templatesToProcess.length === 0) {
+      throw new Error('No se encontraron plantillas para procesar');
+    }
+
     // C-4: esta era la única ruta de generación sin el lock anti-duplicados
     // (solo tenía rate limit). Dos operadores generando el mismo paquete a la
     // vez —o un doble click— duplicaban archivos en Drive y filas en BD.
@@ -1163,22 +1219,6 @@ export async function batchGenerateDocuments(input: {
 
       generationRequestId = claim.request.id;
       await markGenerationProcessing(generationRequestId);
-    }
-
-    // Get HTML templates to process
-    const {
-      getTemplatePath,
-      getTemplateAssetsBaseDir,
-      resolveTemplatesToProcess,
-    } = await import('./templates-config');
-
-    const templatesToProcess: DocumentTemplate[] = resolveTemplatesToProcess({
-      templateIds,
-      packageNumber,
-    });
-
-    if (templatesToProcess.length === 0) {
-      throw new Error('No se encontraron plantillas para procesar');
     }
 
     // Map case data to placeholders
@@ -1838,7 +1878,13 @@ export async function batchGenerateDocuments(input: {
   } catch (error) {
     // La falta de una firma ya dejó su evento, con el centro y la firma, en
     // `resolverImagenesPrivadas`; repetirlo acá solo duplica la alerta.
-    if (!(error instanceof ImagenPrivadaFaltanteError)) {
+    if (isPlantillasDeOtroTipoError(error)) {
+      logger.warn('Lote con plantillas de otro tipo de caso', {
+        action: 'batch-generate-documents',
+        caseType: error.caseType,
+        templateIds: error.templateIds,
+      });
+    } else if (!(error instanceof ImagenPrivadaFaltanteError)) {
       logger.error('Error in batch document generation', error, {
         action: 'batch-generate-documents',
       });

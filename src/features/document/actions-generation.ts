@@ -10,6 +10,7 @@ import { P } from '@/lib/permissions';
 import {
   assertCaseAccess,
   assertCaseAccessOnRow,
+  isCaseAccessError,
 } from '@/features/case/case-access';
 import {
   generateDocumentsForNewCase,
@@ -19,7 +20,9 @@ import {
   regenerateDocument,
   type GeneratedDocument,
 } from './generate-documents';
-import { getAllTemplates } from './templates-config';
+import { getAllTemplates, resolveTemplatesToProcess } from './templates-config';
+import { isCaseType, isPlantillasDeOtroTipoError } from './tipo-de-caso';
+import { logger } from '@/lib/logger';
 import { resolveCaseFolder } from './case-folder';
 import {
   asCaseWithRelations,
@@ -133,6 +136,22 @@ export async function regenerateCaseDocument(input: {
     // una segunda consulta.
     await assertCaseAccessOnRow({ caseRow: caseData, user, tenantId });
 
+    // La plantilla tiene que ser del tipo del caso, como en la generación
+    // manual (`resolveTemplatesToProcess`). Se comprueba antes de
+    // resolveCaseFolder, que puede crear la carpeta en Drive. Un id que no
+    // existe sigue llegando a regenerateDocument, que responde "Plantilla no
+    // encontrada".
+    if (!isCaseType(caseData.type)) {
+      return {
+        success: false,
+        error: `Tipo de caso desconocido: ${caseData.type}`,
+      };
+    }
+    resolveTemplatesToProcess({
+      caseType: caseData.type,
+      templateIds: [templateId],
+    });
+
     // Sin carpeta, se crea (resolveCaseFolder) en vez de rechazar la
     // generación. El layout guardado decide si se anida en 01-Generados.
     const carpeta = await resolveCaseFolder(caseId, tenantId);
@@ -187,7 +206,27 @@ export async function regenerateCaseDocument(input: {
 
     return { success: true, data: result };
   } catch (error) {
-    console.error('Error regenerating document:', error);
+    // Mismo reparto que planBatchGeneration: el acceso denegado es esperado
+    // (info, no va a Sentry); solo lo inesperado va a error.
+    if (isCaseAccessError(error)) {
+      logger.info('Regeneración de documento denegada', {
+        action: 'regenerate-case-document',
+        caseId: input.caseId,
+        reason: error.reason,
+      });
+    } else if (isPlantillasDeOtroTipoError(error)) {
+      logger.warn('Regenerar con una plantilla de otro tipo de caso', {
+        action: 'regenerate-case-document',
+        caseType: error.caseType,
+        templateIds: error.templateIds,
+      });
+    } else {
+      logger.error('Error regenerando el documento', error, {
+        action: 'regenerate-case-document',
+        caseId: input.caseId,
+        templateId: input.templateId,
+      });
+    }
     return {
       success: false,
       error:

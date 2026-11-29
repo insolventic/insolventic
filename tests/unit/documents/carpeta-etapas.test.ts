@@ -30,6 +30,7 @@ jest.mock('@/lib/rate-limit', () => ({
 }));
 
 jest.mock('@/features/case/case-access', () => ({
+  ...jest.requireActual('@/features/case/case-access'),
   assertCaseAccess: jest.fn().mockResolvedValue(undefined),
   assertCaseAccessOnRow: jest.fn().mockResolvedValue(undefined),
 }));
@@ -115,6 +116,7 @@ describe.each(acciones)(
     it('sin carpeta guardada, la crea con resolveCaseFolder y genera en ella (antes respondía error)', async () => {
       mockFetchCase.mockResolvedValue({
         id: 'caso-1',
+        type: 'INSOLVENCY',
         driveFolderId: null,
         layoutVersion: 0,
       });
@@ -137,6 +139,7 @@ describe.each(acciones)(
     it('caso v0 con carpeta guardada: genera en ella y conserva el layout 0', async () => {
       mockFetchCase.mockResolvedValue({
         id: 'caso-1',
+        type: 'INSOLVENCY',
         driveFolderId: 'carpeta-v0',
         layoutVersion: 0,
       });
