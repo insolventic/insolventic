@@ -57,6 +57,16 @@ _Figura 1-5. Formulario de recuperación de contraseña._
 - ① Correo electrónico de la cuenta.
 - ② Botón **Enviar Instrucciones**.
 
+### 1.1 Términos de uso y política de privacidad
+
+La primera vez que entras, y cada vez que cambia la versión de alguno de los dos documentos, el sistema muestra el diálogo **Términos de uso y política de privacidad** antes de dejarte trabajar:
+
+1. Cada documento aparece con su versión y un enlace que lo abre en otra pestaña: **Términos de uso para operadores** y **Política de tratamiento de datos personales**.
+2. Marca las dos casillas: _«Leí y acepto los términos de uso.»_ y _«Declaro que leí la política de tratamiento de datos personales.»_ La política no se acepta, porque los datos que trata son de deudores y acreedores, no tuyos: lo que declaras es que la leíste.
+3. Pulsa **Aceptar y continuar**. Si falta una casilla, el diálogo pide _«Marque las casillas para continuar.»_
+
+El diálogo no se cierra con Esc ni con un clic afuera. La única forma de salir sin aceptar es **Cerrar sesión**. Queda registrado tu usuario, la versión de cada documento y la fecha. Ese registro no se puede modificar y lo ves en **Mi Perfil → Términos y privacidad**: cada versión aceptada, con la marca **Vigente** o **Versión anterior**.
+
 ---
 
 ## 2. Roles y permisos
@@ -184,6 +194,11 @@ _Figura 4.1-3. Errores de validación al intentar crear el caso sin los datos ob
    - ② Operador del caso; recibe las alertas de audiencia y de pago vencido del expediente.
 
 2. **Situación** — cónyuge o compañero(a) permanente (sociedad conyugal vigente/disuelta), información laboral y económica (ingresos, gastos, recursos disponibles, obligaciones alimentarias), cesación de pagos y procesos judiciales en curso (ver [Figura 4.1-6](#figura-4-1-6)).
+   - **Gastos mensuales**, por concepto y agrupados: Vivienda y servicios, Alimentación y hogar, Salud y seguros, Educación, Familia, Transporte e Impuestos. Cada concepto pide el valor en su periodicidad: los impuestos y los uniformes se escriben como **valor anual**, y la matrícula como valor anual (colegio) o semestral (universidad). El sistema los lleva a un valor mensual.
+   - **Otros gastos**, con **Agregar otro gasto**: un concepto libre (por ejemplo, «Gas») y su valor. Cada fila se quita con su botón.
+   - El **Total gastos mensuales** se calcula mientras escribes. Es el que usan los documentos y los reportes, y la Solicitud imprime la tabla por concepto.
+   - **Cesación de pagos**: el pasivo en mora y los demás valores se calculan solos, a partir de los días de mora de cada acreedor. Se muestran como información, no como campos para escribir.
+   - **Procesos judiciales**: de cada proceso se registra el **Juzgado actual** (obligatorio) y, si el proceso empezó en otro despacho, el **Juzgado de origen**. La Solicitud imprime los dos.
 
    <a id="figura-4-1-6"></a>
    <img src="manual-usuario/img/04-casos/04-casos-crear-caso-06-ingresos-gastos.png" alt="Pestaña Situación con el ingreso principal de 4.200.000 pesos, los gastos del mes que suman 3.100.000 y el recuadro Recursos disponibles con 1.100.000 pesos." width="1152">
@@ -219,6 +234,15 @@ _Figura 4.1-3. Errores de validación al intentar crear el caso sin los datos ob
 7. **Documentos** — carga de los documentos del caso (ver el párrafo siguiente).
 
 **Documentos del caso:** PDF, JPG o PNG, máx. 4 MB por archivo, en la pestaña de documentos del formulario, al crear o al editar el caso. No hay límite para el total. Un archivo más pesado se rechaza al elegirlo; un PDF comprimido o una foto en menor resolución suelen caber. Si alguno no se puede subir al guardar, los demás quedan guardados y un aviso dice cuál falló y por qué; se vuelve a adjuntar desde **Editar caso → Documentos**.
+
+El sistema comprueba el contenido real de cada archivo, no solo su extensión: un archivo renombrado a `.pdf` que no es un PDF se rechaza.
+
+**El Poder se carga en dos piezas** cuando el deudor actúa por medio de apoderado:
+
+- **Poder: captura del correo enviado al centro de conciliación.** Debe verse quién lo envió, a quién y en qué fecha.
+- **Poder firmado con requisitos notariales.**
+
+El Poder figura como **Completo** cuando están las dos piezas, y como **Incompleto** si falta alguna. Se ve así en el formulario y en el detalle del caso.
 
 La [Figura 4.1-9](#figura-4-1-9) muestra la pestaña con un archivo rechazado por tamaño.
 
@@ -270,10 +294,17 @@ _Figura 4.1-12. Conciliación: pestaña Solicitud._
 - ② Fechas reales del trámite.
 - ③ Audiencia virtual (Zoom).
 
-Si cierra el diálogo antes de pulsar **Crear Caso** (con **Cancelar**, la X,
-la tecla Esc o un clic fuera del diálogo), los datos ingresados no se
-conservan: el sistema no pide confirmación y el formulario vuelve a abrirse
-vacío.
+**Borrador y cierre protegido.** Mientras llenas el formulario, el sistema guarda un borrador en este navegador. La tecla Esc y un clic fuera del diálogo no lo cierran. Si lo cierras con cambios sin guardar (con **Cancelar** o la X), pregunta _«¿Salir sin guardar?»_. Cerrar o recargar la pestaña del navegador también pide confirmación.
+
+- **Seguir editando** vuelve al formulario.
+- **Salir** lo cierra, y el borrador se conserva durante 48 horas.
+
+Al volver a abrir el formulario aparece el aviso _«Tienes un borrador sin guardar de…»_, con dos opciones:
+
+- **Restaurar** continúa donde lo dejaste. Los archivos adjuntos no se guardan en el borrador y hay que volver a cargarlos.
+- **Empezar de cero** abre el formulario vacío.
+
+El borrador funciona igual en la edición de casos, en el alta y la edición de deudores y acreedores, y en el alta de roles. Vive solo en ese navegador: no se comparte con otros equipos ni con otros usuarios, y **Cerrar sesión** lo borra.
 
 **Montos en pesos:** todo campo de dinero (ingresos, gastos, deudas,
 cuantía) muestra el separador de miles mientras se escribe —`1.500.000`, no
@@ -320,6 +351,13 @@ El diálogo **Editar Caso** reparte los datos en pestañas numeradas (ver [Figur
 _Figura 4.3-1. Diálogo de edición de un caso de insolvencia._
 
 - ① Pestañas con los datos del caso.
+
+**Procesos judiciales en la edición.** Se pueden agregar, corregir y quitar, y se guardan con el resto del caso:
+
+- Una fila nueva se quita sin más.
+- Para quitar un proceso ya guardado, el sistema pide confirmación (_«¿Quitar este proceso judicial?»_). Si el caso ya tiene documentos generados que lo citan (la Solicitud o el oficio de Suspensión), esos documentos no cambian. Si ya se entregaron, hay que regenerarlos y reenviarlos.
+
+La edición también guarda un borrador y pide confirmación antes de cerrar sin guardar (ver 4.1).
 
 ### 4.3.1 Eliminar y restaurar un caso (papelera)
 
@@ -415,6 +453,25 @@ Cada transición queda registrada en la **Auditoría** (ver 11).
 > para un caso en una de esas 4 fases, el sistema usa el Paquete 1 por
 > defecto.
 
+Para pasar un caso a **Audiencia programada**, primero hay que programar la audiencia con una fecha de hoy en adelante (ver 4.5). Si no, el sistema responde: _«Para pasar a "Audiencia programada" primero programe la audiencia, con una fecha de hoy en adelante.»_
+
+### 4.5 Programar, reprogramar o cancelar una audiencia
+
+Requiere el permiso **Editar casos**, y solo se puede hacer en casos de tu centro que ya puedes ver.
+
+- **Desde el listado de casos:** acción **Programar audiencia** (ícono de calendario con reloj) en la fila del caso.
+- **Desde el Calendario:** botón **Reprogramar** en la tarjeta de la audiencia.
+
+El diálogo muestra el número del caso y, si ya tiene una audiencia, la fecha y la hora actuales. Hay que escribir **Fecha** y **Hora**, y pulsar **Guardar**. Si la fecha ya pasó, el sistema avisa: _«Esta fecha ya pasó. Se guardará como registro, pero no generará alertas.»_
+
+La audiencia que se guarda es la vigente: la que muestran el calendario, las alertas, el listado, los reportes y los documentos. La primera audiencia que se fijó en el caso se conserva aparte, y es la que cita el Auto de Admisión.
+
+**Cancelar una audiencia:** en el mismo diálogo, **Cancelar audiencia** y después **Sí, cancelar audiencia**. La audiencia deja de aparecer en el calendario y en las alertas. Si el caso estaba en **Audiencia programada**, vuelve a **En negociación**, y el aviso lo dice.
+
+> Que cancelar la audiencia devuelva el caso a «En negociación» también en los casos de conciliación está pendiente de confirmación con la abogada. Mientras tanto, conviene no cancelar audiencias de conciliación en esa fase sin consultarlo.
+
+Un caso cerrado no admite audiencias nuevas, y sus audiencias futuras salen del calendario y de las alertas.
+
 ---
 
 ## 5. Deudores, acreedores, apoderados
@@ -459,9 +516,12 @@ _Figura 5-3. Lista de acreedores._
 Módulo **Documentos**, tarjeta **Generación de Documentos**:
 
 1. **Seleccionar caso.**
-2. **Seleccionar paquete** — el número de documentos de cada opción se
-   calcula en vivo contra las plantillas reales, así que puede variar si se
-   agrega o quita una plantilla:
+2. **Seleccionar paquete.** Se ofrecen solo los paquetes y las plantillas del
+   tipo del caso (insolvencia, conciliación o acuerdo de apoyo): los números
+   de paquete se repiten entre tipos con contenidos distintos. El número de
+   documentos de cada opción se calcula en vivo contra las plantillas
+   reales, así que puede variar si se agrega o quita una plantilla. Para un
+   caso de insolvencia, las opciones son:
    - Todos los paquetes
    - Paquete 1 — Solicitud
    - Paquete 2 — Admisión y Apertura
@@ -513,6 +573,8 @@ El sistema:
 - ⚠️ _Este caso ya tiene N documentos generados. Al generar nuevamente se crearán adicionales sin reemplazar los existentes._ (ver [Figura 6-2](#figura-6-2))
 - ❌ _Error leyendo plantilla:_ significa que la plantilla base tiene un problema — contacta a soporte.
 - ⚠️ _No se generó por datos incompletos:_ el documento se salta (no cuenta como error) porque al caso le falta un dato obligatorio para esa plantilla — complétalo y vuelve a generar.
+- ❌ _Falta la firma del operador para <centro>. Contacta al administrador._ (o la firma del director, o el sello). Las firmas y el sello de cada centro los carga el administrador del sistema. Mientras falte una, ese centro no genera documentos, y en un lote no se genera ninguno.
+- ⚠️ _Falta el cargo del director de <centro>. Contacta al administrador._ Lo que falta es un dato del centro, no del caso. Lo corrige el administrador del sistema, y no se resuelve editando el expediente.
 
 ---
 
@@ -664,6 +726,14 @@ _Figura 9-1. Reporte Estado de Casos._
 
 - Crear usuario: nombre completo, correo electrónico, teléfono, tarjeta profesional, dirección y rol (obligatorios: nombre, correo y rol). El sistema le envía al usuario un correo con un enlace de activación, válido por 48 horas, para que fije su contraseña.
 - Asignar rol.
+- **Columna Términos:** muestra si cada usuario aceptó la versión vigente de los términos y de la política (ver 1.1). Dice **Al día** o **Pendiente**, y debajo, por documento, si la aceptó, si la que aceptó es una versión anterior o si está pendiente, con la versión y la fecha.
+- **Cambio de correo:** si se cambia el correo de un usuario, la dirección anterior recibe un aviso, y la auditoría registra el correo anterior y el nuevo.
+
+**Límites al asignar roles y permisos.** Nadie puede usar la gestión de usuarios o de roles para darse más acceso:
+
+- No puedes cambiar tu propio rol.
+- Solo puedes asignar roles, o agregar a un rol permisos, que tú mismo tienes.
+- Al último Administrador de un centro no se le puede quitar el rol ni eliminar.
 
 <a id="figura-10-1"></a>
 <img src="manual-usuario/img/10-usuarios/10-usuarios-01-lista.png" alt="Pantalla Gestión de usuarios y permisos con las pestañas Usuarios y Roles y Permisos, el botón Nuevo Usuario, el filtro por rol y la tabla de usuarios con sus acciones." width="1440">
@@ -778,6 +848,15 @@ Contacta a soporte. La plantilla HTML base puede estar dañada o faltar.
 
 **Subí un comprobante pero no aparece el link:**
 Google Drive puede tardar unos segundos en propagar permisos. Recarga la pestaña.
+
+**Al entrar me pide aceptar los términos otra vez:**
+Cambió la versión de los términos de uso o de la política de privacidad. Cada versión se acepta una vez (ver 1.1).
+
+**Cerré el formulario sin querer:**
+Ábrelo de nuevo y elige **Restaurar** en el aviso del borrador. El borrador dura 48 horas en el mismo navegador; los archivos adjuntos hay que volver a cargarlos (ver 4.1).
+
+**Un documento no se generó y dice «Falta la firma… Contacta al administrador»:**
+Al centro le falta cargar una firma o el sello. No se resuelve desde el caso: avisa al administrador del sistema (ver 6).
 
 **¿Puedo recuperar un caso eliminado?**
 Sí, mientras esté en la papelera: botón **Papelera** en Gestión de Casos → **Restaurar** (ver 4.3.1). Un caso eliminado definitivamente ya no se puede recuperar desde la aplicación; contacta a un administrador — la auditoría conserva evidencia.
