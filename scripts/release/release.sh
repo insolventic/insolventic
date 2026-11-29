@@ -20,8 +20,12 @@
 #   probar-restauracion <archivo.dump>
 #
 # Guardas:
-# - Las credenciales se cargan del archivo del entorno sin imprimirse, y solo
-#   DATABASE_URL y DIRECT_URL. Aborta si alguna no tiene el host del entorno.
+# - Hacen falta los dos prefijos de host (>= 8 caracteres, sin solaparse).
+# - Del archivo del entorno se leen solo DATABASE_URL y DIRECT_URL, sin
+#   ejecutarlo ni imprimirlas. Aborta si alguna no tiene el host del entorno o
+#   si tiene el del otro.
+# - respaldo solo deja el dump si pg_restore lo lee y tiene datos; migrar lo
+#   vuelve a validar.
 # - Prisma y tsx corren desde un worktree limpio en <sha> (nunca el working
 #   copy), sin .env, con npm ci. Cada migration.sql en disco tiene que ser byte
 #   a byte su blob (checksums de Prisma iguales a los del build de Vercel).
@@ -49,14 +53,21 @@ TS="$(date +%Y%m%d-%H%M%S)"; HOY="$(date +%Y%m%d)"
 LOGS="$RAIZ/.release/logs"; RESPALDOS="$RAIZ/.release/respaldos"
 mkdir -p "$LOGS" "$RESPALDOS"
 
+# Los dos prefijos hacen falta siempre, también para trabajar solo en preview:
+# con uno vacío o corto ("ep-"), la comparación de host acepta cualquier base,
+# incluida la del otro entorno.
+MIN_PREFIJO=8
+for p in PREFIJO_HOST_PREVIEW PREFIJO_HOST_PROD; do
+  valor="${!p:-}"
+  [[ -n "$valor" ]] || abortar "falta $p en scripts/release/release.conf (hacen falta los dos prefijos)."
+  ((${#valor} >= MIN_PREFIJO)) || abortar "$p es demasiado corto (mínimo $MIN_PREFIJO caracteres): coincidiría con otros hosts."
+done
+[[ "$PREFIJO_HOST_PROD" != "$PREFIJO_HOST_PREVIEW"* && "$PREFIJO_HOST_PREVIEW" != "$PREFIJO_HOST_PROD"* ]] \
+  || abortar "los prefijos de host de prod y preview se solapan."
+
 case "$ENTORNO" in
-  preview) PREFIJO="$PREFIJO_HOST_PREVIEW"; ENV_FILE="$RAIZ/$ENV_PREVIEW" ;;
-  prod)
-    PREFIJO="$PREFIJO_HOST_PROD"; ENV_FILE="$RAIZ/$ENV_PROD"
-    [[ -n "$PREFIJO" ]] || abortar "falta PREFIJO_HOST_PROD en scripts/release/release.conf."
-    [[ "$PREFIJO" != "$PREFIJO_HOST_PREVIEW"* && "$PREFIJO_HOST_PREVIEW" != "$PREFIJO"* ]] \
-      || abortar "los prefijos de host de prod y preview se solapan."
-    ;;
+  preview) PREFIJO="$PREFIJO_HOST_PREVIEW"; OTRO_PREFIJO="$PREFIJO_HOST_PROD"; ENV_FILE="$RAIZ/$ENV_PREVIEW" ;;
+  prod) PREFIJO="$PREFIJO_HOST_PROD"; OTRO_PREFIJO="$PREFIJO_HOST_PREVIEW"; ENV_FILE="$RAIZ/$ENV_PROD" ;;
   *) uso ;;
 esac
 
@@ -116,15 +127,21 @@ cargar_credenciales() {
   [[ -f "$ENV_FILE" ]] || abortar "falta ${ENV_FILE#"$RAIZ"/}."
   local v
   for v in $(compgen -e | grep -E '^(DATABASE_URL|DIRECT_URL)' || true); do unset "$v"; done
-  eval "$(bash -c 'set -a; . "$1" >/dev/null 2>&1; d="${DATABASE_URL:-}"; i="${DIRECT_URL:-}"; printf "export DATABASE_URL=%q\nexport DIRECT_URL=%q\n" "${d%[[:cntrl:]]}" "${i%[[:cntrl:]]}"' _ "$ENV_FILE")"
-  local var host
+  # Se leen solo las dos claves, sin ejecutar el archivo: un `source` correría
+  # cualquier comando que tuviera y expandiría los `$` de los valores.
+  local var host linea
   for var in DATABASE_URL DIRECT_URL; do
-    [[ -n "${!var}" ]] || abortar "$var está vacía en ${ENV_FILE#"$RAIZ"/}."
+    linea="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$var[[:space:]]*=" "$ENV_FILE" | tail -1 || true)"
+    linea="${linea#*=}"; linea="${linea%$'\r'}"
+    linea="$(printf '%s' "$linea" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    if [[ "$linea" =~ ^\"(.*)\"$ || "$linea" =~ ^\'(.*)\'$ ]]; then linea="${BASH_REMATCH[1]}"; fi
+    export "$var=$linea"
+  done
+  for var in DATABASE_URL DIRECT_URL; do
+    [[ -n "${!var}" ]] || abortar "$var está vacía o falta en ${ENV_FILE#"$RAIZ"/}."
     host="$(printf '%s' "${!var}" | sed -E 's#^[a-z]+://[^@]+@([^/:?]+).*#\1#')"
     [[ "$host" == "$PREFIJO"* ]] || abortar "$var no apunta a $ENTORNO ($PREFIJO…)."
-    if [[ "$ENTORNO" == prod && "$host" == "$PREFIJO_HOST_PREVIEW"* ]]; then
-      abortar "$var de prod apunta al host de preview."
-    fi
+    [[ "$host" != "$OTRO_PREFIJO"* ]] || abortar "$var de $ENTORNO apunta al host del otro entorno."
   done
   export PGCLIENTENCODING=UTF8 PGCONNECT_TIMEOUT=20
   echo "Host verificado: $PREFIJO… ($ENTORNO), DATABASE_URL y DIRECT_URL."
@@ -292,6 +309,13 @@ precheck() {
   echo "PRECHECK OK"
 }
 
+# Tablas con datos de un dump; 0 si pg_restore no lo puede leer.
+contar_tablas_con_datos() {
+  local n
+  n="$( (pg_restore -l "$1" 2>/dev/null || true) | grep -c 'TABLE DATA' || true)"
+  printf '%s' "${n:-0}"
+}
+
 carpeta_firmas() {
   [[ -n "$ARG" && -d "$ARG" ]] || abortar "falta la carpeta de firmas (4.º argumento)."
   local abs raiz wt
@@ -299,6 +323,15 @@ carpeta_firmas() {
   case "$abs" in
     "$wt"*|"$raiz"/src*|"$raiz"/templates*|"$raiz"/scripts*|"$raiz"/public*)
       abortar "la carpeta de firmas no puede estar en una ruta versionada." ;;
+    "$raiz"/*)
+      # Dentro del repo solo vale una carpeta ignorada (p. ej. privado/): un
+      # `git add -A` publicaría las firmas en el repositorio público. Se
+      # pregunta por un archivo neutro dentro de la carpeta y no por
+      # "carpeta/": git 2.55 (Windows) da por ignorada una carpeta vacía
+      # consultada con la barra. Un nombre de firma no sirve de sonda, porque
+      # [Ff]irma*.png está ignorado en todo el repo.
+      git -C "$RAIZ" check-ignore -q "${abs#"$raiz"/}/sonda-release.txt" \
+        || abortar "la carpeta de firmas está dentro del repo y git no la ignora." ;;
   esac
   printf '%s' "$abs"
 }
@@ -313,18 +346,26 @@ case "$MODO" in
     cargar_credenciales
     archivo="$RESPALDOS/neon-$ENTORNO-$TS.dump"
     echo "pg_dump $(pg_dump --version | tr -d '\r') → .release/respaldos/$(basename "$archivo")"
-    pg_dump "$DIRECT_URL" -Fc --no-owner --no-privileges -f "$archivo" 2>&1 | ocultar
-    echo "Tablas con datos: $(pg_restore -l "$archivo" | grep -c 'TABLE DATA')"
+    # Se escribe aparte y solo toma el nombre final si se puede leer y tiene
+    # datos: un dump cortado a mitad no debe contar como el respaldo del día.
+    pg_dump "$DIRECT_URL" -Fc --no-owner --no-privileges -f "$archivo.parcial" 2>&1 | ocultar
+    tablas="$(contar_tablas_con_datos "$archivo.parcial")"
+    ((tablas > 0)) || { rm -f "$archivo.parcial"; abortar "el dump no se puede leer o no tiene datos; no se guardó."; }
+    mv "$archivo.parcial" "$archivo"
+    echo "Tablas con datos: $tablas"
     echo "Tamaño: $(wc -c < "$archivo") bytes; sha256: $(sha256sum "$archivo" | cut -c1-16)…"
     echo "Contiene datos personales de expedientes: queda en .release/ (ignorado por git) y se borra tras el release."
     ;;
   migrar)
     confirmar
-    ls "$RESPALDOS"/neon-"$ENTORNO"-"$HOY"-*.dump >/dev/null 2>&1 \
-      || abortar "no hay respaldo de hoy de $ENTORNO. Corré primero: respaldo"
+    ultimo="$(ls -1 "$RESPALDOS"/neon-"$ENTORNO"-"$HOY"-*.dump 2>/dev/null | sort | tail -1 || true)"
+    [[ -n "$ultimo" ]] || abortar "no hay respaldo de hoy de $ENTORNO. Corré primero: respaldo"
+    tablas="$(contar_tablas_con_datos "$ultimo")"
+    ((tablas > 0)) || abortar "el respaldo de hoy ($(basename "$ultimo")) no se puede leer o no tiene datos."
+    echo "Respaldo de hoy validado: $(basename "$ultimo"), $tablas tablas con datos."
     if [[ "$ENTORNO" == prod ]]; then
       [[ -n "${RAMA_NEON_RESPALDO:-}" ]] || abortar "falta RAMA_NEON_RESPALDO (la rama de backup creada en la consola de Neon)."
-      echo "Rama de backup en Neon declarada: $RAMA_NEON_RESPALDO"
+      echo "Rama de backup en Neon declarada: $RAMA_NEON_RESPALDO (el script no puede comprobarla: se verifica en la consola)."
     fi
     preparar_worktree "$SHA"; cargar_credenciales
     precheck

@@ -31,6 +31,10 @@ const eslintConfig = [
       // los recorre todos: con 20 worktrees se quedo sin memoria (exit 134)
       // y, con mas heap, reporto 86.985 problemas que no son de este arbol.
       '.claude/**',
+      // .release/ (ignorado en git) guarda los worktrees por SHA de
+      // scripts/release/release.sh, cada uno con su node_modules: mismo
+      // problema que .claude/.
+      '.release/**',
     ],
   },
   {

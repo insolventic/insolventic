@@ -373,6 +373,12 @@ git commit --allow-empty --author='Insolventic <insolvenic@gmail.com>' -m "chore
 git push origin ⟨RAMA⟩
 ```
 
+Si el commit vacío fue sobre `main`, `main` queda con un commit que `dev` no
+tiene, y el próximo fast-forward del §8 se rechaza. Llevarlo a `dev` antes del
+próximo release (`git switch dev && git merge --ff-only origin/main && git push
+origin dev`, o un PR de sincronización mergeado con _merge commit_, nunca con
+squash).
+
 **No usar `--amend` + `push --force` sobre `main` ni `dev`**: reescribe lo que ya
 está en producción y lo que otros tienen descargado. `--amend` solo sirve para
 corregir el autor **antes** del primer push (ver la regla de autoría en
@@ -573,9 +579,12 @@ Todo lo que toca una base pasa por `scripts/release/release.sh`, que usa el
 mismo comando para el ensayo en preview y para producción:
 
 ```bash
-cp scripts/release/release.conf.example scripts/release/release.conf   # una vez; completar prefijos
+cp scripts/release/release.conf.example scripts/release/release.conf   # una vez; completar los dos prefijos
 bash scripts/release/release.sh <preview|prod> <sha> <modo> [arg]
 ```
+
+El script corre en Git Bash (Windows) y usa `psql`, `pg_dump` y `pg_restore`
+locales.
 
 | Modo                         | Qué hace                                                                                                                                                                                                                                                                                                                        | Escribe en la base                |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -591,9 +600,16 @@ bash scripts/release/release.sh <preview|prod> <sha> <modo> [arg]
 
 **Guardas del script:**
 
-- Las credenciales se cargan del archivo del entorno (`ENV_PREVIEW` /
-  `ENV_PROD`) sin imprimirse. Aborta si `DATABASE_URL` o `DIRECT_URL` no tienen
-  el host del entorno pedido.
+- Hacen falta los **dos** prefijos de host (preview y producción), de al menos 8
+  caracteres y sin solaparse, también para trabajar solo en preview.
+- De cada archivo de entorno (`ENV_PREVIEW` / `ENV_PROD`) se leen solo
+  `DATABASE_URL` y `DIRECT_URL`, sin ejecutar el archivo ni imprimirlas. Aborta
+  si alguna no tiene el host del entorno pedido o si tiene el del otro.
+- `respaldo` guarda el dump con su nombre final solo si `pg_restore` lo puede
+  leer y tiene tablas con datos. `migrar` vuelve a validar el último dump del
+  día antes de migrar.
+- La carpeta de firmas no puede estar en una ruta versionada. Si está dentro
+  del repo, git tiene que ignorarla.
 - Prisma y `tsx` corren desde un worktree limpio en el SHA, con `npm ci` y sin
   `.env`. Cada `migration.sql` en disco tiene que ser idéntico a su blob, para
   que el checksum que guarda Prisma sea el del build de Vercel.
@@ -606,12 +622,18 @@ bash scripts/release/release.sh <preview|prod> <sha> <modo> [arg]
 **Orden:**
 
 1. **Preparación**, sin tocar producción:
-   - el commit de release (`CHANGELOG` y `package.json`) sobre `dev`, hecho en
-     local con autor `Insolventic <insolvenic@gmail.com>` (§4.1). Ese SHA es el
-     que llega a `main`;
-   - `dev` congelado en ese SHA, con CI, Vercel y `gh workflow run e2e.yml
---ref dev` en `success` sobre él. Confirmar que **corrieron**, no solo que
-     no están en rojo.
+   - el commit de release sobre `dev`, hecho en local con autor
+     `Insolventic <insolvenic@gmail.com>` (§4.1): el `CHANGELOG` con el
+     encabezado `## [x.y.z] - <fecha>` y `package.json` con esa versión. Ese SHA
+     es el que llega a `main`;
+   - `dev` congelado en ese SHA, con CI, Vercel y
+     `gh workflow run e2e.yml --ref dev` en `success` sobre él. Confirmar que
+     **corrieron**, no solo que no están en rojo;
+   - en Vercel → Settings → Environment Variables (Production): que **no**
+     existan `E2E_DISABLE_RATE_LIMIT` ni `CI_SKIP_BUILD_TYPECHECK`, y que **sí**
+     exista `HEALTH_DETAILS_TOKEN`, que hace falta para la verificación;
+   - aviso a los centros, con la hora de la ventana. Durante las primeras horas
+     no deben usar la papelera ni la eliminación definitiva (ver el paso 5).
 2. **Ensayo en preview**, con el mismo script y el mismo SHA:
    - `precheck`, `respaldo`, `migrar`, `firmas-simular`, `firmas-cargar` y
      `verificar`;
@@ -619,28 +641,54 @@ bash scripts/release/release.sh <preview|prod> <sha> <modo> [arg]
    - en el Preview del SHA, generar documentos de cada tipo en cada centro.
 3. **Ventana en producción**, a la hora de menos uso y con los centros
    avisados:
-   1. rama de backup en Neon y `respaldo`;
+   1. rama de backup en Neon (confirmarla a ojo en la consola: el script no
+      puede comprobarla) y `respaldo`;
    2. tag del commit que corre hoy: `prod-<fecha>-<sha7>`;
    3. `precheck`;
    4. `migrar`. Las migraciones son aditivas (§2.2), así que el código que
-      todavía corre tolera el esquema nuevo;
+      todavía corre tolera el esquema nuevo. **Si `migrar` falla:**
+      - no pushear a `main` (producción sigue en el código viejo);
+      - guardar el log de `.release/logs/`;
+      - si la migración se revirtió entera (Prisma aplica cada una como un
+        solo script), marcarla desde el worktree del SHA
+        (`.release/worktrees/<sha7>/`) con
+        `npx prisma migrate resolve --rolled-back <nombre>`, corregir y
+        repetir;
+      - si quedó a medias, restaurar desde la rama de Neon (§3.1) **antes** de
+        cualquier otra cosa. Mientras quede una migración sin terminar, todo
+        `migrate deploy`, incluido el del build de Vercel, falla con P3009;
    5. `firmas-cargar`, si el release lo pide, y `verificar`;
-   6. `git push origin <sha>:main`: fast-forward del mismo SHA que pasó el
-      CI. El build de Vercel corre `migrate deploy` y no encuentra nada
-      pendiente;
+   6. comprobar el autor del SHA, que tiene que ser Insolventic (§4.1), con
+      `git log -1 --format='%an <%ae>' <sha>`. Después,
+      `git push origin <sha>:main`: fast-forward del mismo SHA que pasó el CI.
+      El build de Vercel corre `migrate deploy` y no encuentra nada pendiente;
    7. esperar el deploy de **Production** del SHA: en Hobby llega minutos
       después del Preview.
 4. **Verificación:**
    - `smoke.yml` en `success` y `npm run test:smoke`;
    - `/api/health` con el token, que debe informar `version` y `commit`;
-   - entrar, generar un documento por centro sobre un caso de prueba y
-     después limpiarlo;
+   - entrar y generar un documento por centro sobre un caso de prueba: es lo
+     que confirma que la app desplegada ve las firmas (`verificar` del paso
+     3.5 las revisó en la base). Después, limpiar el caso y su carpeta de
+     Drive;
    - Sentry sin errores nuevos;
+   - el tag de versión, que dispara el GitHub Release de `release.yml`:
+     `git tag v<x.y.z> <sha> && git push origin v<x.y.z>`;
    - al día siguiente, la corrida del cron de alertas.
 5. **Si algo sale mal en las primeras horas** (no se puede entrar, ningún
-   centro genera documentos, 5xx sostenido): Instant Rollback (§2.1). La base
-   queda migrada, lo cual es aceptable porque las migraciones son aditivas. Pasado
-   ese plazo, se corrige hacia adelante.
+   centro genera documentos, 5xx sostenido): Instant Rollback (§2.1). El
+   esquema es compatible con el código anterior, pero **lo que se escribió con
+   el código nuevo no siempre se lee igual con el viejo**:
+   - los casos enviados a la papelera vuelven a aparecer como activos
+     (listados, alertas, reportes y documentos), y el código viejo los puede
+     borrar en cascada. Antes del rollback, contarlos con
+     `SELECT count(*) FROM "Case" WHERE deleted_at IS NOT NULL` y, si hay,
+     avisar a los centros de que esos casos se van a ver y no se deben borrar;
+   - los gastos por concepto no se ven en el código viejo, y lo que se edite
+     durante el rollback no actualiza ese detalle;
+   - la hora de una audiencia reprogramada se pierde.
+
+   Pasadas las primeras horas, se corrige hacia adelante.
 
 ---
 
