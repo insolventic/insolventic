@@ -36,6 +36,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { TablePagination } from '@/components/ui/table-pagination';
+import {
+  audienciaVigente,
+  tieneAudienciaPendiente,
+} from '@/features/calendar/audiencia';
+import { HearingDialog } from '@/components/hearings/hearing-dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { P } from '@/lib/permissions';
 
@@ -101,6 +106,7 @@ export function CasesContent({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [showPhaseDialog, setShowPhaseDialog] = useState(false);
+  const [showHearingDialog, setShowHearingDialog] = useState(false);
   // El input es local para que escribir no espere al servidor; lo que viaja a
   // la URL va con debounce. `filtros.search` es lo último que el servidor
   // aplicó, así que comparar contra eso evita navegar al montar y después de
@@ -201,6 +207,11 @@ export function CasesContent({
     setShowPhaseDialog(true);
   };
 
+  const scheduleHearing = (caseItem: CaseListItem) => {
+    setSelectedCase(caseItem);
+    setShowHearingDialog(true);
+  };
+
   const handleCreateDialogChange = (open: boolean) => {
     setShowCreateDialog(open);
     if (!open) {
@@ -242,7 +253,7 @@ export function CasesContent({
 
       <main className="container mx-auto px-4 py-6">
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-foreground text-3xl font-bold">
                 Gestión de Casos
@@ -252,7 +263,7 @@ export function CasesContent({
                 apoyo
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {puedeVerPapelera && (
                 <Button
                   type="button"
@@ -302,7 +313,7 @@ export function CasesContent({
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div>
                   <CardTitle>Casos Activos</CardTitle>
                   <CardDescription>
@@ -334,6 +345,7 @@ export function CasesContent({
                   onEdit={editCase}
                   onDelete={deleteCase}
                   onChangePhase={changePhase}
+                  onScheduleHearing={scheduleHearing}
                 />
               </div>
               <TablePagination
@@ -401,6 +413,18 @@ export function CasesContent({
           caseId={selectedCase.id}
           caseNumber={selectedCase.caseNumber}
           currentPhase={selectedCase.phase}
+          audienciaPendiente={tieneAudienciaPendiente(selectedCase)}
+        />
+      )}
+
+      {selectedCase && (
+        <HearingDialog
+          open={showHearingDialog}
+          onOpenChange={setShowHearingDialog}
+          caseId={selectedCase.id}
+          caseNumber={selectedCase.caseNumber}
+          version={selectedCase.version}
+          audiencia={audienciaVigente(selectedCase)}
         />
       )}
 
