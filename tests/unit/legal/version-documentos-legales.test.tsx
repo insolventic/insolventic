@@ -8,9 +8,12 @@
  * el hash y obliga a tocar `documentos.ts`, donde está la instrucción de subir
  * también la versión.
  *
- * Se hashea el texto del `<article>` (el cuerpo), normalizado: sin etiquetas y
- * con los espacios colapsados, para que reindentar el JSX no cuente como un
- * cambio de texto.
+ * Se hashea el texto del `<article>`, normalizado: sin etiquetas y con los
+ * espacios colapsados, para que reindentar el JSX no cuente como un cambio de
+ * texto. El `<article>` lleva todo lo que el usuario lee como documento: el
+ * aviso, el título, la fecha y el cuerpo. Fuera queda solo el enlace para
+ * volver al login, y el último test lo comprueba. Antes, el aviso de borrador
+ * estaba fuera del hash y se podía quitar sin que nadie volviera a aceptar.
  */
 
 import { createHash } from 'crypto';
@@ -35,15 +38,22 @@ const ENTIDADES: Record<string, string> = {
   '&nbsp;': ' ',
 };
 
-function textoNormalizadoDelCuerpo(html: string): string {
-  const cuerpo = html.match(/<article[^>]*>([\s\S]*)<\/article>/);
-  if (!cuerpo) throw new Error('La página no tiene <article>');
-  return cuerpo[1]
+function textoNormalizado(html: string): string {
+  return html
     .replace(/<[^>]+>/g, ' ')
     .replace(/&[#\w]+;/g, (e) => ENTIDADES[e] ?? e)
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+function textoNormalizadoDelCuerpo(html: string): string {
+  const cuerpo = html.match(/<article[^>]*>([\s\S]*)<\/article>/);
+  if (!cuerpo) throw new Error('La página no tiene <article>');
+  return textoNormalizado(cuerpo[1]);
+}
+
+/** Lo único que la página muestra fuera del documento hasheado. */
+const NAVEGACION = '← Volver al inicio de sesión';
 
 function hashDe(Pagina: () => React.ReactElement): string {
   const texto = textoNormalizadoDelCuerpo(renderToStaticMarkup(<Pagina />));
@@ -69,6 +79,19 @@ describe.each<[string, () => React.ReactElement, VersionDocumentoLegal]>([
   it('la página muestra la versión vigente como "Última actualización"', () => {
     const html = renderToStaticMarkup(<Pagina />);
     expect(html).toContain(`Última actualización: ${vigente.version}`);
+  });
+
+  it('todo lo que se lee en la página, salvo la navegación, entra en el hash', () => {
+    const html = renderToStaticMarkup(<Pagina />);
+    expect(textoNormalizado(html)).toBe(
+      `${NAVEGACION} ${textoNormalizadoDelCuerpo(html)}`,
+    );
+  });
+
+  it('el aviso de borrador y el título están dentro del texto hasheado', () => {
+    const cuerpo = textoNormalizadoDelCuerpo(renderToStaticMarkup(<Pagina />));
+    expect(cuerpo).toContain('BORRADOR PENDIENTE DE REVISIÓN LEGAL.');
+    expect(cuerpo).toContain(vigente.titulo);
   });
 });
 
