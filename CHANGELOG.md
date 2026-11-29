@@ -7,48 +7,118 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3).
+
 ### Added
 
-- **Programar, reprogramar y cancelar audiencias**: botón de calendario en cada fila de `/cases` y "Reprogramar" en las
-  tarjetas de `/calendar`, con el permiso `Editar casos` y el alcance del caso. Desde el 29 de marzo de 2026 ningún
-  formulario escribía esa fecha. Migración aditiva: `Case.hearingTime`.
-- **Papelera de casos.** Eliminar un caso ya no lo borra: lo manda a una papelera, desde donde se puede restaurar tal como estaba. Mientras está en la papelera no aparece en listados, búsquedas, reportes, alertas, pagos ni documentos, y no se puede modificar. La papelera la ve quien puede eliminar casos.
-- **Eliminación definitiva** desde la papelera, con un permiso nuevo ("Eliminar casos definitivamente") que se asigna solo al rol Administrador. Pide escribir el número del caso y queda en la auditoría. Existe para poder cumplir una solicitud de supresión de datos.
+- **Aceptación de los términos de uso y lectura de la política de privacidad.** Cada usuario acepta la versión vigente de los términos y declara que leyó la política la primera vez que entra, y otra vez cada vez que cambia la versión de alguno de los dos. Queda registrada la versión, el hash del texto y la fecha.
+  - El registro propio se ve en `/profile`, y el de cada usuario en la columna "Términos" de `/users`.
+  - El diálogo no se puede saltar, salvo que falle la consulta de lo pendiente: en ese caso no aparece y el error queda registrado.
+  - El hash cubre todo lo que se lee como documento, incluido el aviso de borrador.
+  - Migración aditiva: `aceptaciones_documentos_legales`.
+
+  (#204, #212)
+
+- **Programar, reprogramar y cancelar audiencias**: botón de calendario en cada fila de `/cases` y "Reprogramar" en las tarjetas de `/calendar`, con el permiso `Editar casos` y el alcance del caso. Desde el 29 de marzo de 2026 ningún formulario escribía esa fecha. Migración aditiva: `Case.hearingTime`. (#171)
+- **Gastos mensuales por concepto** en la Sección III del formulario de insolvencia: 20 conceptos agrupados y "Otros gastos" con filas libres. Las cifras anuales y semestrales se prorratean (impuestos, uniformes, matrícula) y el total se ve mientras se escribe.
+  - El servidor recalcula el total; el que manda el navegador no se usa.
+  - La Solicitud muestra la tabla por concepto, y el Excel usa el mismo total que los documentos.
+  - Los casos anteriores se siguen leyendo de sus montos de siempre.
+  - Migración aditiva: `Case.gastos_mensuales_detalle`.
+
+  (#207)
+
+- **Borradores en los formularios largos**: el alta y la edición de casos, deudores, acreedores y roles guardan un borrador en el navegador, y piden confirmación antes de cerrarse con cambios sin guardar. Cerrar sesión borra los borradores de esa persona. (#208)
+- **Juzgado de origen** de cada proceso judicial, además del juzgado actual, en el formulario, el detalle del caso y la Solicitud. Migración aditiva: `LegalProcess.originCourt`. (#208)
+- **Poder en dos piezas**: el correo con el que se otorgó y el poder firmado, con un indicador de Completo/Incompleto. El contenido real de cada anexo se comprueba en el navegador y en el servidor, no solo su extensión. (#208)
+- **Papelera de casos.** Eliminar un caso ya no lo borra: lo manda a una papelera, desde donde se puede restaurar tal como estaba. Mientras está en la papelera no aparece en listados, búsquedas, reportes, alertas, pagos ni documentos, y no se puede modificar. La papelera la ve quien puede eliminar casos. (#185)
+- **Eliminación definitiva** desde la papelera, con un permiso nuevo ("Eliminar casos definitivamente") que se asigna solo al rol Administrador. Pide escribir el número del caso y queda en la auditoría. Existe para poder cumplir una solicitud de supresión de datos. (#185)
+- **Cambio de correo de un usuario**: la auditoría registra qué campos cambiaron, y el correo anterior recibe un aviso. (#174)
 
 ### Changed
 
-- **Eliminar un deudor ya no borra sus casos.** Antes se llevaba todos sus expedientes sin la confirmación ni la auditoría de eliminar un caso; ahora se niega si el deudor tiene casos, incluidos los de la papelera.
-- La auditoría distingue "Restauración" y "Eliminación definitiva".
+- **Eliminar un deudor ya no borra sus casos.** Antes se llevaba todos sus expedientes sin la confirmación ni la auditoría de eliminar un caso; ahora se niega si el deudor tiene casos, incluidos los de la papelera. (#185)
+- La auditoría distingue "Restauración" y "Eliminación definitiva". (#185)
+- **La Designación del Conciliador y los demás datos del centro salen del membrete de cada centro**: el director y su cargo, la operadora y el teléfono. Antes estaban escritos en la plantilla con los de Constructores de Paz. Si falta un dato del centro, el documento dice cuál y de qué centro. (#200)
+- **La cesación de pagos** muestra sus tres valores calculados como información, no como campos. (#208)
+- **La generación manual solo ofrece y usa plantillas del tipo del caso.** `/documents` ofrecía paquetes de insolvencia a casos de conciliación o de acuerdo de apoyo, y al revés, porque los números de paquete se repiten entre tipos. (#206)
 
 ### Seguridad
 
-- **Las firmas de los documentos salen del repositorio.** Se guardan en la base, una por centro y tipo (firma del operador y firma del director), y se cargan con `scripts/imagenes-privadas/cargar.ts`. Un centro nunca usa la firma de otro. Si a un centro le falta una firma, sus documentos no se generan y el usuario ve qué firma falta y para qué centro; en un lote, falla todo antes de empezar. La Designación del Conciliador pasa a usar la firma del director de cada centro. Un paso nuevo de la CI rechaza cualquier imagen de firma o sello que se intente versionar. Requiere la migración `20261120000000_imagenes_privadas` y cargar las firmas antes del deploy (`docs/RUNBOOK.md` §7.3).
-- **El sello de Constructores de Paz también sale del repositorio.** El logo que acompaña la firma en los documentos de ese centro es un sello: se carga en la base junto con sus firmas y sin él el centro no genera documentos.
-- Dependencias al día dentro de sus versiones: `next` 15.5.29 y `@sentry/nextjs` 10.78, que cierran las dos vulnerabilidades críticas de `npm audit`. Las que quedan piden un cambio de versión mayor (`prisma` 7, `puppeteer-core` 25, `next` 16, `nodemailer` 10) y van aparte.
+- **Las firmas y el sello de los documentos se guardan en la base**, una fila por centro y tipo, y se cargan con `scripts/imagenes-privadas/cargar.ts`.
+  - Un centro nunca usa la firma de otro.
+  - Si a un centro le falta una firma, sus documentos no se generan y el usuario ve cuál falta; en un lote, falla todo antes de empezar.
+  - La Designación del Conciliador usa la firma del director de cada centro.
+  - La CI rechaza cualquier imagen de firma o sello que se intente versionar, por su huella.
+  - Requiere la migración `20261120000000_imagenes_privadas`.
+
+  (#193, #195)
+
+- **Editar usuarios o roles ya no sirve para subirse de rol.** Nadie puede cambiar su propio rol ni dar permisos que no tiene, ni por usuarios ni por roles. Al último Administrador de un centro no se le puede quitar el rol. (#202)
+- **Se elimina el alta de usuarios por registro** (`registerUser`). Tomaba el centro de la petición y permitía crear cuentas en otro centro. La auditoría de deudores registra qué campos cambiaron, y el correo anterior y el nuevo. (#190)
+- **La generación de PDF y DOCX queda aislada.** El navegador que arma los PDF no ejecuta JavaScript ni sale a la red. Los DOCX solo llevan imágenes incrustadas, y las plantillas solo leen recursos dentro de `templates/`. Se escapan los datos del oficio de suspensión a juzgados. (#188)
+- **Pagos por expediente**: las acciones de pagos aplican el mismo alcance por caso que el resto de la app. Antes, un usuario cliente veía los pagos de todo el centro. (#189)
+- **El seed ya no crea usuarios con una contraseña conocida**, y solo corre contra una base de prueba local. (#184)
+- Dependencias al día dentro de sus versiones: `next` 15.5.29 y `@sentry/nextjs` 10.78, que cierran las dos vulnerabilidades críticas de `npm audit`. Las que quedan piden un cambio de versión mayor (`prisma` 7, `puppeteer-core` 25, `next` 16, `nodemailer` 10) y van aparte. (#186)
 - `zod` queda fijado en 4.1.12 exacto: 4.6 cambia cómo se validan los campos opcionales con preprocess y `updateCase` empieza a rechazar ediciones válidas (58 tests en rojo). Subirlo es un cambio propio, no una actualización de rutina.
 
 ### Fixed
 
-- **Un caso con una fase antigua ya no queda sin salida.** Se mostraba como «Inicial» y a la vez decía «No hay transiciones disponibles»; ahora ofrece las mismas transiciones que «Inicial», que son las que el servidor ya aceptaba.
-- El detalle del caso se titula con el número del expediente y no con su identificador interno.
-- **Una sola fecha de audiencia en todas las pantallas** (`src/features/calendar/audiencia.ts`): manda `hearingDate`, y
-  `firstHearingDate` queda como la primera que se fijó. Calendario, alertas, listado, reporte y documentos elegían cada
-  uno la suya. El Auto de Admisión cita la primera (`FECHA_PRIMERA_AUDIENCIA`).
-- **Los casos cerrados con audiencia futura salen del calendario, de las alertas y del dashboard.** Las audiencias que ya
-  pasaron siguen en el calendario como registro.
-- **La fase "Audiencia programada" exige una audiencia de hoy en adelante** al entrar a ella, en el servidor. Cancelar la
-  audiencia devuelve el caso a "En negociación". Los casos que ya estaban en esa fase sin fecha no se tocan.
-- **Quien puede editar casos puede abrir el calendario**, limitado a su centro y a los casos que ya ve.
-- **El calendario ya no muestra una audiencia en el mes equivocado**, ni las fechas viejas un día antes.
-- **La alerta de audiencia imprime la hora guardada**: antes imprimía la hora del instante interno (12:00 o 00:00).
-- **Un expediente ya no queda con documentos repartidos en dos carpetas de Google Drive.** `/documents` subía siempre a la carpeta antigua (`documentos-generados/{centro}/{N°}`) aunque el caso tuviera otra guardada, y en el alta los adjuntos creaban esa carpeta antigua antes de que la generación guardara la nueva encima. Ahora todo lo que se genera o se adjunta a un caso, desde cualquier módulo, va a la carpeta guardada del caso; si no tiene, se crea una sola vez. Los casos antiguos conservan su carpeta: no se mueve ni se borra nada en Drive. Los comprobantes de pago también: antes, en un caso sin carpeta, creaban una en la raíz de Drive con el número del caso, y como los números se repiten entre centros, dos casos de centros distintos podían terminar compartiéndola.
-- **La pestaña Drive de `/documents` muestra los archivos de los casos actuales.** La sincronización solo recorría la carpeta antigua de cada centro, así que lo de los casos nuevos no entraba nunca, y la lectura asociaba cada archivo a su caso con un formato de número (`INS-2026-001`) que los números actuales (`INSOL-000007`) no tienen. Ahora la sincronización recorre la carpeta guardada de cada caso y la pestaña muestra solo lo de los casos que el usuario puede ver, con el mismo alcance que el resto de la app. Lo de los casos en la papelera ya no aparece.
-- **La sincronización con Drive no se queda a medias en silencio.** Los listados de Drive leían solo la primera página, así que una carpeta con más de 100 elementos se indexaba incompleta. Ahora recorren todas las páginas, y la sincronización de `/documents` lee las carpetas de muchos casos a la vez, por niveles, en lugar de dos consultas por carpeta. Si la lectura se acerca al tiempo máximo de la página, guarda lo que leyó completo, avisa cuántas carpetas faltan y la próxima sincronización empieza por los casos que todavía no están en el índice y, entre los demás, por los que hace más tiempo que no se leen, así ninguno queda sin leerse.
-- Regenerar un documento y generar los de admisión, acuerdo o fracaso ya no fallan con «El caso no tiene una carpeta de Google Drive asociada»: la carpeta se crea. El cambio de fase tampoco se salta la generación por esa causa.
+- **La edición de un caso guarda y quita procesos judiciales.** Antes los mostraba, pero los descartaba al guardar. Si al quitar uno ya hay documentos generados que lo citan, se pide confirmación. (#209)
+- **Las reglas de 40 y 150 SMMLV leen bien los montos con separador** en el servidor: `"80.000.000"` se leía como 80. Los montos de los pagos también aceptan separador. (#189)
+- **La firma y el pie del centro ya no se separan entre páginas** en 9 plantillas, entre ellas la Designación del Conciliador. (#201)
+- **Los logos del DOCX se limitan como en el PDF.** El de Armonía ocupaba 18,6 × 18,6 cm. (#197)
+- **Los errores al crear o editar un deudor son legibles y aparecen bajo su campo**, nunca con el texto crudo del validador o de la base. (#198)
+- **Un error de carga ya no se muestra como "0 casos"** en `/cases` ni en el dashboard: aparece un aviso con "Reintentar". (#203)
+- **Los listados ya no se desbordan en teléfono ni en tablet.** (#205)
+- **Un caso con una fase antigua ya no queda sin salida.** Se mostraba como «Inicial» y a la vez decía «No hay transiciones disponibles»; ahora ofrece las mismas transiciones que «Inicial», que son las que el servidor ya aceptaba. (#186)
+- El detalle del caso se titula con el número del expediente y no con su identificador interno. (#186)
+- **Una sola fecha de audiencia en todas las pantallas** (`src/features/calendar/audiencia.ts`). Manda `hearingDate`, y `firstHearingDate` queda como la primera que se fijó. Antes, calendario, alertas, listado, reporte y documentos elegían cada uno la suya. El Auto de Admisión cita la primera (`FECHA_PRIMERA_AUDIENCIA`). (#171)
+- **Los casos cerrados con audiencia futura salen del calendario, de las alertas y del dashboard.** Las audiencias que ya pasaron siguen en el calendario como registro. (#171)
+- **La fase "Audiencia programada" exige, al entrar en ella, una audiencia de hoy en adelante.** Lo controla el servidor. Cancelar la audiencia devuelve el caso a "En negociación", un comportamiento que todavía falta confirmar con la abogada para los casos de conciliación. Los casos que ya estaban en esa fase sin fecha no se tocan. (#171)
+- **Quien puede editar casos puede abrir el calendario**, limitado a su centro y a los casos que ya ve. (#171)
+- **El calendario ya no muestra una audiencia en el mes equivocado**, ni las fechas viejas un día antes. (#171)
+- **La alerta de audiencia imprime la hora guardada**: antes imprimía la hora del instante interno (12:00 o 00:00). (#171)
+- **Un expediente ya no queda con documentos repartidos en dos carpetas de Google Drive.**
+  - Antes, `/documents` subía siempre a la carpeta antigua (`documentos-generados/{centro}/{N°}`), aunque el caso tuviera otra guardada. En el alta, los adjuntos creaban esa carpeta antigua antes de que la generación guardara la nueva.
+  - Ahora todo lo que se genera o se adjunta a un caso, desde cualquier módulo, va a la carpeta guardada del caso. Si no tiene, se crea una sola vez.
+  - Los casos antiguos conservan su carpeta: no se mueve ni se borra nada en Drive.
+  - Los comprobantes de pago también. Antes, en un caso sin carpeta, creaban una en la raíz de Drive con el número del caso; como los números se repiten entre centros, dos casos de centros distintos podían terminar compartiéndola.
+
+  (#196)
+
+- **La pestaña Drive de `/documents` muestra los archivos de los casos actuales.**
+  - Antes, la sincronización solo recorría la carpeta antigua de cada centro, así que lo de los casos nuevos nunca entraba. Además, asociaba cada archivo a su caso con un formato de número (`INS-2026-001`) que los números actuales (`INSOL-000007`) no tienen.
+  - Ahora recorre la carpeta guardada de cada caso, y la pestaña muestra solo lo de los casos que el usuario puede ver, con el mismo alcance que el resto de la app.
+  - Lo de los casos en la papelera ya no aparece.
+
+  (#196)
+
+- **La sincronización con Drive no se queda a medias en silencio.**
+  - Antes, los listados de Drive leían solo la primera página, y una carpeta con más de 100 elementos quedaba indexada a medias. Ahora recorren todas las páginas.
+  - La sincronización de `/documents` lee las carpetas de muchos casos a la vez, por niveles, en lugar de hacer dos consultas por carpeta.
+  - Si se acerca al tiempo máximo de la página, guarda lo que leyó completo y avisa cuántas carpetas faltan. La próxima empieza por los casos que todavía no están en el índice y, entre los demás, por los que hace más tiempo que no se leen; así ninguno queda sin leerse.
+
+  (#199)
+
+- Regenerar un documento y generar los de admisión, acuerdo o fracaso ya no fallan con «El caso no tiene una carpeta de Google Drive asociada»: la carpeta se crea. El cambio de fase tampoco se salta la generación por esa causa. (#196)
 - **La generación de documentos fallaba en producción con "No se pudo leer la plantilla".** Las plantillas, sus estilos, imágenes y membretes no viajaban al servidor de Vercel; ahora se incluyen en el despliegue. En local funcionaba porque el repositorio está en disco. (#191)
 - Un fallo al leer una plantilla registra el código del error, la ruta, la plantilla y el expediente, y la pantalla dice qué plantilla falló y por qué. (#191)
-- **Un documento que no llega a Google Drive ya no aparece como generado.** Si falla la carpeta del caso o la subida, el documento queda como error con su motivo. Gestión de Casos y Gestión de Documentos cuentan generados y fallidos por separado, nombran los que no se generaron, y "Generación Completada" solo aparece si se generó todo. (#191)
-- **El logo del membrete se limita por alto.** El logo cuadrado de Armonía ocupaba más de media primera hoja y agregaba una página en varias plantillas; ahora queda en 100 px de alto respetando la proporción, en las 63 plantillas y para los dos centros. El de Constructores de Paz no cambia. Restablecimiento de Servicios imprimía el logo a tamaño natural y reducía la página entera; también queda corregido. (#191)
+- **Un documento que no llega a Google Drive ya no aparece como generado.** Si falla la carpeta del caso o la subida, el documento queda como error con su motivo. Gestión de Casos y Gestión de Documentos cuentan generados y fallidos por separado y nombran los que no se generaron. "Generación Completada" solo aparece si se generó todo. (#191)
+- **El logo del membrete se limita por alto.**
+  - El logo cuadrado de Armonía ocupaba más de media primera hoja y agregaba una página en varias plantillas. Ahora queda en 100 px de alto, respetando la proporción, en las 63 plantillas y para los dos centros. El de Constructores de Paz no cambia.
+  - Restablecimiento de Servicios imprimía el logo a tamaño natural y achicaba la página entera; también queda corregido.
+
+  (#191)
+
+### Observabilidad
+
+- Cada archivo rechazado por tamaño queda registrado, sin datos del expediente, para decidir con cifras si el límite de 4 MB alcanza. (#181)
+
+### Interno
+
+- El runner de Playwright queda fijado en `ubuntu-24.04`. (#210)
+- Las migraciones de Prisma se escriben en disco siempre en LF, para que su checksum sea el mismo en Windows que en el build de producción. (#211)
 
 ## [1.0.0-rc.2] - 2026-11-08
 
