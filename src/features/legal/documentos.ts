@@ -30,8 +30,8 @@ export const TERMINOS: VersionDocumentoLegal = {
   documento: 'terminos',
   titulo: 'Términos de uso para operadores',
   ruta: '/terminos',
-  version: '2026-10-17',
-  sha256: '0713478e5923de1fdc39e52a925c3b41bc216b98daae7ba8bdb8a05b03d474c3',
+  version: '2026-11-29',
+  sha256: '81aaf43bacebf50890768d22ee11fbf62b1cf8757c8112c779c2cb58cb42c240',
   casilla: 'Leí y acepto los términos de uso.',
 };
 
@@ -44,8 +44,8 @@ export const PRIVACIDAD: VersionDocumentoLegal = {
   documento: 'privacidad',
   titulo: 'Política de tratamiento de datos personales',
   ruta: '/privacidad',
-  version: '2026-10-17',
-  sha256: '44d3538c7c286673d7b29e8ec7b6a55895b6f992509a5cb19917314da49f1bbe',
+  version: '2026-11-29',
+  sha256: '11f01175e5cdf9212ec223b3f7a89c7ded98cd34f2d1d5cf971e451d18f93aed',
   casilla: 'Declaro que leí la política de tratamiento de datos personales.',
 };
 
