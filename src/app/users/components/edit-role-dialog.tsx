@@ -9,14 +9,16 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-  Dialog,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DialogBlindado,
+  DialogContentBlindado,
+} from '@/components/form-guard/dialogo-blindado';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -38,15 +40,7 @@ export function EditRoleDialog({
   onOpenChange,
   role,
 }: Readonly<EditRoleDialogProps>) {
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-    setValue,
-    watch,
-    control,
-  } = useForm({
+  const form = useForm({
     resolver: zodResolver(createRoleSchema),
     // Errores solo tras la acción del usuario: al salir de un campo o al
     // guardar, nunca al abrir.
@@ -58,6 +52,23 @@ export function EditRoleDialog({
       color: 'bg-muted text-foreground',
     },
   });
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    reset,
+    setValue,
+    watch,
+    control,
+  } = form;
+
+  // Sin borrador en el navegador, a propósito (M-3, revisión 2026-11-28).
+  // Los otros diálogos de edición descartan el borrador si el registro cambió
+  // desde que se guardó (`versionEntidad`: `case.version`, `lastUpdate`), pero
+  // `Role` no tiene versión ni fecha de modificación. Sin eso, un borrador
+  // viejo se restauraría sobre un rol que otra persona cambió después, y
+  // guardarlo revertiría ese cambio en silencio. El cierre sigue protegido:
+  // `DialogBlindado` pide confirmación si hay cambios sin guardar.
 
   const [isPending, startTransition] = useTransition();
   const [availablePermissions, setAvailablePermissions] = useState<
@@ -153,8 +164,12 @@ export function EditRoleDialog({
   ];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[95vh] flex-col sm:max-w-5xl">
+    <DialogBlindado
+      open={open}
+      onOpenChange={onOpenChange}
+      hayCambios={form.formState.isDirty}
+    >
+      <DialogContentBlindado className="flex max-h-[95vh] flex-col sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Editar Rol: {role.name}</DialogTitle>
           <DialogDescription>
@@ -484,7 +499,7 @@ export function EditRoleDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DialogContentBlindado>
+    </DialogBlindado>
   );
 }

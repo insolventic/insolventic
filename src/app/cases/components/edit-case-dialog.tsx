@@ -1,5 +1,6 @@
 'use client';
 
+import { casePoderOtorgado } from '@/features/case/validation-rules';
 import { useState, useEffect, useRef, useTransition } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,14 +9,21 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DialogBlindado,
+  DialogContentBlindado,
+} from '@/components/form-guard/dialogo-blindado';
+import {
+  AvisoBorrador,
+  BotonDescartarBorrador,
+} from '@/components/form-guard/aviso-borrador';
+import { useBorradorFormulario } from '@/hooks/use-borrador-formulario';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { normalizeCausas } from '@/features/case/causas-insolvencia';
 import { normalizeAssetType } from '@/features/case/asset-category-types';
@@ -83,6 +91,9 @@ interface EditCaseDialogProps {
   onCaseUpdated: () => void;
 }
 
+/** Versión del borrador de la edición de caso (ver useBorradorFormulario). */
+const VERSION_BORRADOR_CASO_EDICION = 1;
+
 export function EditCaseDialog({
   open,
   onOpenChange,
@@ -131,6 +142,31 @@ export function EditCaseDialog({
   });
 
   const [isPending, startTransition] = useTransition();
+  const [documentosDelCaso, setDocumentosDelCaso] = useState<
+    Array<{ name: string; url?: string | null }>
+  >([]);
+  const [poderDelCaso, setPoderDelCaso] = useState(false);
+
+  // Persistencia del formulario. El borrador se ofrece cuando el caso terminó
+  // de cargar (si no, la carga pisaría lo restaurado) y se descarta si el caso
+  // cambió de versión desde que se guardó.
+  const [hayAdjuntos, setHayAdjuntos] = useState(false);
+  const casoCargado = !dataLoading && initializedCaseId === caseData.id;
+  const borrador = useBorradorFormulario({
+    form,
+    formulario: 'caso-edicion',
+    entidadId: caseData.id,
+    version: VERSION_BORRADOR_CASO_EDICION,
+    activo: open && casoCargado,
+    versionEntidad: casoCargado
+      ? String(form.getValues('version') ?? '')
+      : null,
+    extra: () => ({
+      adjuntos: documentsToUploadRef.current.flatMap((d) =>
+        d.files.map((f) => `${d.docName}: ${f.name}`),
+      ),
+    }),
+  });
 
   // Cancelar y reabrir no debe subir lo que se eligió antes: el diálogo no se
   // desmonta al cerrar, y el ref sobrevive.
@@ -176,6 +212,22 @@ export function EditCaseDialog({
           const fullCase = caseResult.data;
           if (fullCase) {
             setSelectedDebtorId(fullCase.debtorId);
+            // Anexos ya subidos (no generados): el bloque del Poder los
+            // cuenta, incluido un poder cargado como anexo único anterior.
+            setDocumentosDelCaso(
+              (fullCase.documents ?? []).filter((d) => !d.isGenerated),
+            );
+            setPoderDelCaso(
+              casePoderOtorgado({
+                apoderados: (fullCase.apoderados ?? []).map((a) => ({
+                  nombreCompleto: a.nombreCompleto,
+                  existePoderOtorgado: a.existePoderOtorgado,
+                })),
+                apoderadoNombreCompleto:
+                  fullCase.apoderadoNombreCompleto ?? undefined,
+                existePoderOtorgado: fullCase.existePoderOtorgado ?? undefined,
+              } as Parameters<typeof casePoderOtorgado>[0]),
+            );
 
             let caseTypeValue = '';
             if (fullCase.type === 'Insolvencia') caseTypeValue = 'INSOLVENCY';
@@ -304,6 +356,7 @@ export function EditCaseDialog({
                   processTypeOther: process.processTypeOther ?? '',
                   plaintiff: process.plaintiff ?? '',
                   court: process.court ?? '',
+                  originCourt: process.originCourt ?? '',
                   courtEmail: process.courtEmail ?? '',
                   fileNumber: process.fileNumber ?? '',
                   precautionaryMeasure: process.precautionaryMeasure ?? '',
@@ -454,6 +507,7 @@ export function EditCaseDialog({
         } else {
           toast.success('Caso actualizado exitosamente');
         }
+        borrador.limpiar();
         onCaseUpdated();
         onOpenChange(false);
         form.reset();
@@ -539,6 +593,7 @@ export function EditCaseDialog({
 
   useEffect(() => {
     if (!open) {
+      setHayAdjuntos(false);
       setSelectedDebtorId('');
       setSelectedDebtor(null);
       form.reset();
@@ -556,8 +611,12 @@ export function EditCaseDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
+      <DialogBlindado
+        open={open}
+        onOpenChange={onOpenChange}
+        hayCambios={form.formState.isDirty || hayAdjuntos}
+      >
+        <DialogContentBlindado className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
           <DialogHeader>
             <DialogTitle>Editar Caso {caseData.caseNumber}</DialogTitle>
             <DialogDescription>
@@ -565,6 +624,8 @@ export function EditCaseDialog({
               cambios se aplicarán inmediatamente.
             </DialogDescription>
           </DialogHeader>
+
+          <AvisoBorrador borrador={borrador} />
 
           <FormProvider {...form}>
             <form onSubmit={form.handleSubmit(handleSubmit)}>
@@ -712,14 +773,18 @@ export function EditCaseDialog({
                 {/* Tab 8: Documentos — DocumentsSection (file upload) */}
                 <TabsContent value="documents" className="space-y-6">
                   <DocumentsSection
+                    documentosCargados={documentosDelCaso}
+                    poderRequerido={poderDelCaso}
                     onFilesSelected={(sel) => {
                       documentsToUploadRef.current = sel;
+                      setHayAdjuntos(sel.some((d) => d.files.length > 0));
                     }}
                   />
                 </TabsContent>
               </Tabs>
 
               <DialogFooter>
+                <BotonDescartarBorrador borrador={borrador} />
                 <DialogClose asChild>
                   <Button variant="outline">Cancelar</Button>
                 </DialogClose>
@@ -736,8 +801,8 @@ export function EditCaseDialog({
               </DialogFooter>
             </form>
           </FormProvider>
-        </DialogContent>
-      </Dialog>
+        </DialogContentBlindado>
+      </DialogBlindado>
 
       <CreateDebtorDialog
         open={showCreateDebtorDialog}
