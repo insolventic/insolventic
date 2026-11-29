@@ -323,7 +323,7 @@ preview, push a `main` → producción. `deploy.yml` se eliminó a propósito y 
 debe volver. Las migraciones (`prisma migrate deploy`) corren dentro del
 `buildCommand` de `vercel.json`, gateadas por `$VERCEL_ENV=production`.
 
-> **Estrategia de ramas:** sólo dos ramas de larga vida — `dev` (integración) y `main` (producción). Las ramas de trabajo (`feature/*`, `fix/*`) se mezclan vía PR a `dev`, y `dev → main` es un PR independiente cuando se promueve a producción.
+> **Estrategia de ramas:** sólo dos ramas de larga vida — `dev` (integración) y `main` (producción). Las ramas de trabajo (`feature/*`, `fix/*`) se mezclan vía PR a `dev`. `dev → main` se promueve con un fast-forward del mismo SHA que pasó el CI en `dev`, sin merge commit, siguiendo el procedimiento de [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) §8.
 >
 > **Autoría de commits:** el plan Hobby de Vercel bloquea el deployment si el
 > autor del commit HEAD no está vinculado a la cuenta dueña del proyecto. La
@@ -336,6 +336,8 @@ debe volver. Las migraciones (`prisma migrate deploy`) corren dentro del
 El despliegue es automático mediante la integración nativa de Vercel con GitHub: un _push_ a `dev` genera un _preview_ y un _push_ a `main` publica en producción. Las migraciones (`prisma migrate deploy`) se ejecutan dentro del `buildCommand` de `vercel.json` y solo en producción. Las variables de entorno se administran en el panel de Vercel (ver [`docs/RUNBOOK_ENV_VARS.md`](./docs/RUNBOOK_ENV_VARS.md)). Los procedimientos de operación, incidentes, copias de seguridad y rotación de credenciales están en [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) y [`docs/RUNBOOK_ROTACION_DRIVE.md`](./docs/RUNBOOK_ROTACION_DRIVE.md).
 
 Las firmas que insertan los documentos no están en el repositorio: se cargan en la base de cada entorno con `scripts/imagenes-privadas/cargar.ts` y se comprueban con `scripts/imagenes-privadas/verificar.ts`, **antes** del deploy que las necesite. Sin ellas, el centro afectado no puede generar documentos. Al agregar o reemplazar una firma se regenera también `scripts/imagenes-privadas/huellas.txt`, con la que el CI detecta copias versionadas. El procedimiento está en [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) §7.3.
+
+Un release con migraciones o con carga de firmas se ensaya primero en preview y después se ejecuta en producción, en los dos casos con `scripts/release/release.sh`. El script tiene guardas de host, de SHA y de confirmación, revisa el historial de migraciones y la deriva antes de migrar, y prueba el rollback. El orden completo y la verificación posterior están en [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) §8.
 
 ---
 

@@ -1,0 +1,18 @@
+# Configuración de scripts/release/release.sh. Copiar a release.conf (ignorado
+# por git) y completar. No lleva secretos: las credenciales viven en los
+# archivos ENV_*, que el script carga sin imprimir.
+
+# Comienzo del host del endpoint de Neon de cada entorno (lo que va después de
+# la @ en DATABASE_URL, por ejemplo "ep-xxxx"). El script aborta si
+# DATABASE_URL o DIRECT_URL no empiezan así, y si los dos prefijos se solapan.
+PREFIJO_HOST_PREVIEW=""
+PREFIJO_HOST_PROD=""
+
+# Archivos con DATABASE_URL y DIRECT_URL de cada entorno, relativos a la raíz
+# del repositorio. `privado/` está ignorado por git.
+ENV_PREVIEW="privado/.env.preview"
+ENV_PROD="privado/.env.production"
+
+# Slugs de los centros que tienen que existir, cada uno con un rol
+# Administrador (firmas y membrete se resuelven por slug).
+CENTROS_ESPERADOS="armonia constructores-paz"

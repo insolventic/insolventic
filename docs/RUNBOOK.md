@@ -137,12 +137,25 @@ obvia y corregible en minutos. Rollback primero, diagnóstico después.
 1. Vercel → proyecto → **Deployments**.
 2. Buscar el último deploy **Ready** anterior al problemático (verificar la
    fecha/commit).
-3. Menú `···` → **Promote to Production** (o **Instant Rollback** si está
-   disponible).
+3. Menú `···` → **Instant Rollback**. Reasigna el dominio a ese deploy sin
+   reconstruirlo, y por eso no vuelve a correr migraciones.
 4. Verificar con el smoke test:
    ```bash
    npm run test:smoke -- https://insolventic.vercel.app
    ```
+
+**Límites del plan Hobby** (documentación de Vercel,
+<https://vercel.com/docs/instant-rollback>, revisada el 2026-11-29):
+
+- **Solo se puede volver al deploy de producción inmediatamente anterior.** Si
+  después del deploy problemático salió otro, el rollback ya no llega al que
+  funcionaba. En ese caso, corregir hacia adelante.
+- **Después de un rollback, los pushes nuevos a `main` no se publican**: Vercel
+  apaga la asignación automática del dominio de producción. Para deshacerlo,
+  Deployments → **Manage** en la tarjeta de producción → elegir el deploy →
+  **Confirm**, o `vercel promote <deploy>`.
+- Un deploy que ya estuvo en producción no se puede volver a promover: se
+  vuelve a él con rollback.
 
 ### 2.2 ⚠️ El rollback NO revierte migraciones de base de datos
 
@@ -352,16 +365,21 @@ El plan Hobby de Vercel bloquea deploys de la integración nativa cuando el
 autor del commit HEAD no está vinculado a la cuenta dueña del proyecto. La
 cuenta autorizada es `Insolventic <insolvenic@gmail.com>`.
 
-El check aplica **solo al commit HEAD** del push. Remedio documentado:
+El check aplica **solo al commit HEAD** del push. El remedio es un commit vacío
+con ese autor encima, sin reescribir nada:
 
 ```bash
-git commit --amend --author='Insolventic <insolvenic@gmail.com>' --no-verify --no-edit
-git push --force-with-lease origin ⟨RAMA⟩
+git commit --allow-empty --author='Insolventic <insolvenic@gmail.com>' -m "chore: redeploy"
+git push origin ⟨RAMA⟩
 ```
 
-> Reescribe historial: confirmar antes de ejecutarlo sobre una rama
-> compartida. Pendiente de fondo: vincular la cuenta de Vercel del
-> desarrollador al proyecto para no depender de este override.
+**No usar `--amend` + `push --force` sobre `main` ni `dev`**: reescribe lo que ya
+está en producción y lo que otros tienen descargado. `--amend` solo sirve para
+corregir el autor **antes** del primer push (ver la regla de autoría en
+`CLAUDE.md`).
+
+> Pendiente de fondo: vincular la cuenta de Vercel del desarrollador al
+> proyecto para no depender de este override.
 
 ---
 
@@ -545,7 +563,90 @@ no la detecta.
 
 ---
 
-## 8. Referencias
+## 8. Release a producción
+
+**Cuándo:** pasar `dev` a `main` cuando el release trae migraciones o requiere
+cargar datos (firmas) antes del deploy. Un release sin migraciones puede
+saltarse los pasos de base, pero no la verificación.
+
+Todo lo que toca una base pasa por `scripts/release/release.sh`, que usa el
+mismo comando para el ensayo en preview y para producción:
+
+```bash
+cp scripts/release/release.conf.example scripts/release/release.conf   # una vez; completar prefijos
+bash scripts/release/release.sh <preview|prod> <sha> <modo> [arg]
+```
+
+| Modo                         | Qué hace                                                                                                                                                                                                                                                                                                                        | Escribe en la base                |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `precheck`                   | Revisa el historial de migraciones contra el SHA, nombre por nombre y checksum por checksum. Comprueba que lo que crean las pendientes no exista ya (la deriva de `db push`), que existan los índices únicos de los que depende cada `ON CONFLICT` y que estén los centros con su rol Administrador. Deja conteos de referencia | No                                |
+| `respaldo`                   | `pg_dump` a `.release/respaldos/`                                                                                                                                                                                                                                                                                               | No                                |
+| `estado`                     | `prisma migrate status`                                                                                                                                                                                                                                                                                                         | No                                |
+| `migrar`                     | `precheck` otra vez, y si pasa, `prisma migrate deploy` y `estado`                                                                                                                                                                                                                                                              | **Sí**                            |
+| `firmas-simular <carpeta>`   | `cargar.ts` sin escribir (§7.3)                                                                                                                                                                                                                                                                                                 | No                                |
+| `firmas-cargar <carpeta>`    | `cargar.ts --confirmar` y `verificar.ts`                                                                                                                                                                                                                                                                                        | **Sí**                            |
+| `verificar`                  | `verificar.ts`: firmas y membrete de cada centro                                                                                                                                                                                                                                                                                | No                                |
+| `probar-rollback [sha]`      | Solo en preview. Corre el `migrate deploy` del código de producción contra la base ya migrada; lo esperado es «No pending migrations»                                                                                                                                                                                           | Solo en preview, sin aplicar nada |
+| `probar-restauracion <dump>` | Restaura el dump en un Postgres descartable local y cuenta                                                                                                                                                                                                                                                                      | No, es local                      |
+
+**Guardas del script:**
+
+- Las credenciales se cargan del archivo del entorno (`ENV_PREVIEW` /
+  `ENV_PROD`) sin imprimirse. Aborta si `DATABASE_URL` o `DIRECT_URL` no tienen
+  el host del entorno pedido.
+- Prisma y `tsx` corren desde un worktree limpio en el SHA, con `npm ci` y sin
+  `.env`. Cada `migration.sql` en disco tiene que ser idéntico a su blob, para
+  que el checksum que guarda Prisma sea el del build de Vercel.
+- Los modos que escriben en la base exigen
+  `RELEASE_CONFIRMAR="<entorno>:<sha7>:<modo>"`. En producción exigen además que
+  `origin/dev` sea ese SHA. `migrar` exige un respaldo del día y, en
+  producción, `RAMA_NEON_RESPALDO=<rama de backup creada en la consola de Neon>`.
+- Todo queda en `.release/logs/`, con URLs y hosts ocultos.
+
+**Orden:**
+
+1. **Preparación**, sin tocar producción:
+   - el commit de release (`CHANGELOG` y `package.json`) sobre `dev`, hecho en
+     local con autor `Insolventic <insolvenic@gmail.com>` (§4.1). Ese SHA es el
+     que llega a `main`;
+   - `dev` congelado en ese SHA, con CI, Vercel y `gh workflow run e2e.yml
+--ref dev` en `success` sobre él. Confirmar que **corrieron**, no solo que
+     no están en rojo.
+2. **Ensayo en preview**, con el mismo script y el mismo SHA:
+   - `precheck`, `respaldo`, `migrar`, `firmas-simular`, `firmas-cargar` y
+     `verificar`;
+   - `probar-rollback` y `probar-restauracion`;
+   - en el Preview del SHA, generar documentos de cada tipo en cada centro.
+3. **Ventana en producción**, a la hora de menos uso y con los centros
+   avisados:
+   1. rama de backup en Neon y `respaldo`;
+   2. tag del commit que corre hoy: `prod-<fecha>-<sha7>`;
+   3. `precheck`;
+   4. `migrar`. Las migraciones son aditivas (§2.2), así que el código que
+      todavía corre tolera el esquema nuevo;
+   5. `firmas-cargar`, si el release lo pide, y `verificar`;
+   6. `git push origin <sha>:main`: fast-forward del mismo SHA que pasó el
+      CI. El build de Vercel corre `migrate deploy` y no encuentra nada
+      pendiente;
+   7. esperar el deploy de **Production** del SHA: en Hobby llega minutos
+      después del Preview.
+4. **Verificación:**
+   - `smoke.yml` en `success` y `npm run test:smoke`;
+   - `/api/health` con el token, que debe informar `version` y `commit`;
+   - entrar, generar un documento por centro sobre un caso de prueba y
+     después limpiarlo;
+   - Sentry sin errores nuevos;
+   - al día siguiente, la corrida del cron de alertas.
+5. **Si algo sale mal en las primeras horas** (no se puede entrar, ningún
+   centro genera documentos, 5xx sostenido): Instant Rollback (§2.1). La base
+   queda migrada, lo cual es aceptable porque las migraciones son aditivas. Pasado
+   ese plazo, se corrige hacia adelante.
+
+---
+
+## 9. Referencias
+
+- Release a producción: §8 y `scripts/release/release.sh`
 
 - Arquitectura y flujos: `docs/ARQUITECTURA.md`
 - Auditoría pre-producción y hallazgos abiertos:

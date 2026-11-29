@@ -84,3 +84,9 @@ docs/*.local.md
 [Ss]ello*.jpeg
 # El logo de firma de Constructores de Paz es un sello.
 /templates/branding/constructores-paz/logo-firma.*
+
+# Release a producción (docs/RUNBOOK.md §8): la configuración local del script
+# (prefijos de host de Neon) y su espacio de trabajo (worktrees por SHA, logs y
+# respaldos con datos personales de expedientes) no se versionan.
+/scripts/release/release.conf
+/.release/
