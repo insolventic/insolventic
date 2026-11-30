@@ -215,7 +215,9 @@ estable, un segundo release borra lo viejo.
 
 > ⚠️ **Pendiente de go-live:** la estrategia de backup y la prueba de
 > restauración (hallazgo A-4) siguen sin verificarse. Hasta que se ejecute
-> una restauración de prueba, esta sección es teórica.
+> una restauración de prueba, esta sección es teórica. El ensayo del release
+> (§8.3, paso 2) hace una, sobre una rama de producción y con los tiempos
+> medidos: anotarlos acá.
 
 ### 3.2 La app no responde / error 500 generalizado
 
@@ -373,11 +375,29 @@ git commit --allow-empty --author='Insolventic <insolvenic@gmail.com>' -m "chore
 git push origin ⟨RAMA⟩
 ```
 
-Si el commit vacío fue sobre `main`, `main` queda con un commit que `dev` no
-tiene, y el próximo fast-forward del §8 se rechaza. Llevarlo a `dev` antes del
-próximo release (`git switch dev && git merge --ff-only origin/main && git push
-origin dev`, o un PR de sincronización mergeado con _merge commit_, nunca con
-squash).
+El invariante es que `main` esté siempre contenido en `dev`, porque el §8
+publica con un fast-forward de `dev` a `main`. Por eso el commit vacío no se
+hace sobre `main`:
+
+- **Si `dev` y `main` están en el mismo commit** (lo normal justo después de un
+  release): el commit vacío va en `dev`, y `main` avanza con él.
+  ```bash
+  git switch dev && git pull --ff-only
+  git commit --allow-empty --author='Insolventic <insolvenic@gmail.com>' -m "chore: redeploy"
+  git push origin dev && git push origin dev:main
+  ```
+- **Si `dev` ya tiene commits que no van a producción**: el commit vacío va
+  encima de `main` desde una rama temporal, y después `main` se lleva a `dev`
+  con un merge commit (en local o con un PR de sincronización mergeado con
+  _merge commit_, nunca con squash). Un `merge --ff-only` no sirve: falla en
+  cuanto `dev` tiene algo propio.
+  ```bash
+  git switch -c redeploy origin/main
+  git commit --allow-empty --author='Insolventic <insolvenic@gmail.com>' -m "chore: redeploy"
+  git push origin redeploy:main
+  git switch dev && git pull --ff-only && git merge --no-ff origin/main -m "chore: sincroniza main en dev"
+  git push origin dev && git branch -D redeploy
+  ```
 
 **No usar `--amend` + `push --force` sobre `main` ni `dev`**: reescribe lo que ya
 está en producción y lo que otros tienen descargado. `--amend` solo sirve para
@@ -575,57 +595,103 @@ no la detecta.
 cargar datos (firmas) antes del deploy. Un release sin migraciones puede
 saltarse los pasos de base, pero no la verificación.
 
-Todo lo que toca una base pasa por `scripts/release/release.sh`, que usa el
-mismo comando para el ensayo en preview y para producción:
+Todo lo que toca una base pasa por `scripts/release/release.sh`: el mismo
+comando para el ensayo y para producción.
 
 ```bash
-cp scripts/release/release.conf.example scripts/release/release.conf   # una vez; completar los dos prefijos
-bash scripts/release/release.sh <preview|prod> <sha> <modo> [arg]
+bash scripts/release/release.sh <preview|ensayo|prod> <sha> <modo> [arg]
 ```
 
-El script corre en Git Bash (Windows) y usa `psql`, `pg_dump` y `pg_restore`
-locales.
+### 8.1 Antes de la primera vez
 
-| Modo                         | Qué hace                                                                                                                                                                                                                                                                                                                        | Escribe en la base                |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `precheck`                   | Revisa el historial de migraciones contra el SHA, nombre por nombre y checksum por checksum. Comprueba que lo que crean las pendientes no exista ya (la deriva de `db push`), que existan los índices únicos de los que depende cada `ON CONFLICT` y que estén los centros con su rol Administrador. Deja conteos de referencia | No                                |
-| `respaldo`                   | `pg_dump` a `.release/respaldos/`                                                                                                                                                                                                                                                                                               | No                                |
-| `estado`                     | `prisma migrate status`                                                                                                                                                                                                                                                                                                         | No                                |
-| `migrar`                     | `precheck` otra vez, y si pasa, `prisma migrate deploy` y `estado`                                                                                                                                                                                                                                                              | **Sí**                            |
-| `firmas-simular <carpeta>`   | `cargar.ts` sin escribir (§7.3)                                                                                                                                                                                                                                                                                                 | No                                |
-| `firmas-cargar <carpeta>`    | `cargar.ts --confirmar` y `verificar.ts`                                                                                                                                                                                                                                                                                        | **Sí**                            |
-| `verificar`                  | `verificar.ts`: firmas y membrete de cada centro                                                                                                                                                                                                                                                                                | No                                |
-| `probar-rollback [sha]`      | Solo en preview. Corre el `migrate deploy` del código de producción contra la base ya migrada; lo esperado es «No pending migrations»                                                                                                                                                                                           | Solo en preview, sin aplicar nada |
-| `probar-restauracion <dump>` | Restaura el dump en un Postgres descartable local y cuenta                                                                                                                                                                                                                                                                      | No, es local                      |
+**Herramientas**, en la máquina desde la que se hace el release:
+
+- Git Bash (Windows): el script es bash y usa `cygpath`;
+- `psql`, `pg_dump` y `pg_restore`, de una versión mayor igual o más nueva que
+  la del servidor de Neon (`pg_dump --version`);
+- Node 24 con `npm`: el script corre `npm ci` en un worktree por SHA;
+- `gh`, autenticado en la cuenta con acceso al repositorio;
+- Docker o un servidor Postgres local, solo para `probar-restauracion`;
+- el disco cifrado (BitLocker) y la carpeta del repositorio fuera de OneDrive
+  u otra sincronización: el respaldo es una copia completa de producción.
+
+**Configuración**, que no se versiona:
+
+1. `cp scripts/release/release.conf.example scripts/release/release.conf` y
+   completar `ENDPOINT_<ENTORNO>` con el endpoint de Neon de cada entorno que
+   se vaya a usar: el primer tramo del host, sin `-pooler` ni el dominio. Por
+   ejemplo, en `ep-ancho-rio-a1b2c3d4-pooler.c-2.us-east-1.aws.neon.tech` el
+   endpoint es `ep-ancho-rio-a1b2c3d4`.
+2. Un archivo de entorno por base, en `privado/` (ignorado por git), con dos
+   líneas. Las dos salen de la consola de Neon → la rama → **Connect**:
+   - `DATABASE_URL`: la cadena con **Connection pooling** activado (host con
+     `-pooler`);
+   - `DIRECT_URL`: la misma cadena sin pooling. Es la que usan Prisma y
+     `pg_dump`.
+
+   | Entorno   | Archivo                   | Cuándo existe                         |
+   | --------- | ------------------------- | ------------------------------------- |
+   | `preview` | `privado/.env.preview`    | siempre                               |
+   | `ensayo`  | `privado/.env.ensayo`     | solo durante el ensayo (paso 2)       |
+   | `prod`    | `privado/.env.production` | solo el día del release; se borra (6) |
+
+### 8.2 Modos
+
+| Modo                             | Qué hace                                                                                                                                                                                                                                                                                                                                                                                | Escribe en la base                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `precheck`                       | Comprueba que el SHA se pueda publicar en `main` y revisa el historial de migraciones contra el SHA, nombre por nombre y checksum por checksum. Comprueba que lo que crean las pendientes no exista ya (la deriva de `db push`), los índices únicos de cada `ON CONFLICT`, los centros con su rol Administrador y que no haya transacciones largas abiertas. Deja conteos de referencia | No                                   |
+| `respaldo`                       | `pg_dump` a `.release/respaldos/`, con los conteos de la base al lado                                                                                                                                                                                                                                                                                                                   | No                                   |
+| `estado`                         | `prisma migrate status`                                                                                                                                                                                                                                                                                                                                                                 | No                                   |
+| `migrar`                         | `precheck` otra vez, y si pasa, `prisma migrate deploy` y `estado`                                                                                                                                                                                                                                                                                                                      | **Sí**                               |
+| `resolver-revertida <migración>` | Después de un `migrar` fallido: comprueba que la migración falló, muestra el error que dejó Prisma y que no quedó nada de lo que crea, y la marca revertida (`prisma migrate resolve --rolled-back`). Si quedó algo, aborta                                                                                                                                                             | **Sí**, solo `_prisma_migrations`    |
+| `firmas-simular <carpeta>`       | `cargar.ts` sin escribir (§7.3)                                                                                                                                                                                                                                                                                                                                                         | No                                   |
+| `firmas-cargar <carpeta>`        | `cargar.ts --confirmar` y `verificar.ts`                                                                                                                                                                                                                                                                                                                                                | **Sí**                               |
+| `verificar`                      | `verificar.ts`: firmas y membrete de cada centro                                                                                                                                                                                                                                                                                                                                        | No                                   |
+| `probar-rollback [sha]`          | Solo en `preview` o `ensayo`. Corre el `migrate deploy` del código de producción contra la base ya migrada; lo esperado es «No pending migrations»                                                                                                                                                                                                                                      | Solo fuera de prod, sin aplicar nada |
+| `probar-restauracion <dump>`     | Restaura el dump en un Postgres descartable local y compara los conteos con los que guardó `respaldo`                                                                                                                                                                                                                                                                                   | No, es local                         |
 
 **Guardas del script:**
 
-- Hacen falta los **dos** prefijos de host (preview y producción), de al menos 8
-  caracteres y sin solaparse, también para trabajar solo en preview.
-- De cada archivo de entorno (`ENV_PREVIEW` / `ENV_PROD`) se leen solo
-  `DATABASE_URL` y `DIRECT_URL`, sin ejecutar el archivo ni imprimirlas. Aborta
-  si alguna no tiene el host del entorno pedido o si tiene el del otro.
-- `respaldo` guarda el dump con su nombre final solo si `pg_restore` lo puede
-  leer y tiene tablas con datos. `migrar` vuelve a validar el último dump del
-  día antes de migrar.
+- El host de `DATABASE_URL` y `DIRECT_URL` tiene que ser exactamente el
+  endpoint del entorno pedido, con o sin `-pooler`. Se rechazan las URLs con
+  varios hosts o con `host=`, `hostaddr=` o `service=` en la query, y se borran
+  las variables `PG*` heredadas del shell.
+- De cada archivo de entorno se leen solo `DATABASE_URL` y `DIRECT_URL`, sin
+  ejecutar el archivo ni imprimirlas.
+- Los modos que escriben en la base exigen
+  `RELEASE_CONFIRMAR="<entorno>:<sha7>:<modo>"` en la línea de comandos;
+  `release.conf` no puede definirla. En producción exigen además que el SHA se
+  pueda publicar: `origin/dev` en ese SHA, `origin/main` ancestro suyo, autor
+  `Insolventic <insolvenic@gmail.com>` y sin trailers de coautoría. Así un
+  problema de esos aparece **antes** de migrar, no en el push.
+- `respaldo` guarda el dump con su nombre final solo si `pg_restore` lo lee
+  entero y tiene tablas con datos. `migrar` exige un respaldo del día, lo
+  vuelve a validar y, en producción, exige
+  `RAMA_NEON_RESPALDO=<rama de backup creada en la consola de Neon>`.
+- Prisma y `tsx` corren desde un worktree limpio en el SHA
+  (`.release/worktrees/<sha7>/`), con `npm ci`, sin `.env` y sin archivos sin
+  versionar en `src/prisma`. Cada archivo de migración en disco tiene que ser
+  idéntico a su blob, para que el checksum que guarda Prisma sea el del build
+  de Vercel.
 - La carpeta de firmas no puede estar en una ruta versionada. Si está dentro
   del repo, git tiene que ignorarla.
-- Prisma y `tsx` corren desde un worktree limpio en el SHA, con `npm ci` y sin
-  `.env`. Cada `migration.sql` en disco tiene que ser idéntico a su blob, para
-  que el checksum que guarda Prisma sea el del build de Vercel.
-- Los modos que escriben en la base exigen
-  `RELEASE_CONFIRMAR="<entorno>:<sha7>:<modo>"`. En producción exigen además que
-  `origin/dev` sea ese SHA. `migrar` exige un respaldo del día y, en
-  producción, `RAMA_NEON_RESPALDO=<rama de backup creada en la consola de Neon>`.
-- Todo queda en `.release/logs/`, con URLs y hosts ocultos.
+- Todo queda en `.release/logs/`, con URLs y endpoints ocultos.
 
-**Orden:**
+### 8.3 Orden
+
+En todos los comandos, `X` es el SHA completo del release:
+
+```bash
+X=<sha completo del commit de release>
+R=scripts/release/release.sh
+```
 
 1. **Preparación**, sin tocar producción:
    - el commit de release sobre `dev`, hecho en local con autor
-     `Insolventic <insolvenic@gmail.com>` (§4.1): el `CHANGELOG` con el
-     encabezado `## [x.y.z] - <fecha>` y `package.json` con esa versión. Ese SHA
-     es el que llega a `main`;
+     `Insolventic <insolvenic@gmail.com>` y sin trailers (§4.1): el
+     `CHANGELOG` con el encabezado `## [x.y.z] - <fecha>`, `package.json` con
+     esa versión y los conteos de tests de `CLAUDE.md`, `README.md` y
+     `docs/TESTS.md`. Ese SHA es el que llega a `main`;
    - `dev` congelado en ese SHA, con CI, Vercel y
      `gh workflow run e2e.yml --ref dev` en `success` sobre él. Confirmar que
      **corrieron**, no solo que no están en rojo;
@@ -633,47 +699,121 @@ locales.
      existan `E2E_DISABLE_RATE_LIMIT` ni `CI_SKIP_BUILD_TYPECHECK`, y que **sí**
      exista `HEALTH_DETAILS_TOKEN`, que hace falta para la verificación;
    - aviso a los centros, con la hora de la ventana. Durante las primeras horas
-     no deben usar la papelera ni la eliminación definitiva (ver el paso 5).
-2. **Ensayo en preview**, con el mismo script y el mismo SHA:
-   - `precheck`, `respaldo`, `migrar`, `firmas-simular`, `firmas-cargar` y
-     `verificar`;
-   - `probar-rollback` y `probar-restauracion`;
-   - en el Preview del SHA, generar documentos de cada tipo en cada centro.
+     no deben usar la papelera ni la eliminación definitiva, ni editar los
+     gastos por concepto (ver el paso 5).
+2. **Ensayo sobre una copia de producción.** En preview las migraciones ya
+   están aplicadas, así que `migrar` ahí no aplica nada (el `precheck` lo
+   avisa). La única corrida que ejercita la deriva real es sobre una rama de
+   Neon creada desde producción:
+   1. En la consola de Neon → **Branches** → **Create branch**, desde
+      `production`, con nombre `ensayo-<fecha>`. Es copy-on-write, se crea en
+      segundos y **tiene datos personales**: se borra en el paso 6.
+   2. Completar `ENDPOINT_ENSAYO` en `release.conf` y crear
+      `privado/.env.ensayo` con sus dos cadenas (§8.1).
+   3. Correr, con el mismo SHA que va a producción:
+      ```bash
+      bash $R ensayo $X precheck
+      bash $R ensayo $X respaldo
+      RELEASE_CONFIRMAR="ensayo:${X:0:7}:migrar" bash $R ensayo $X migrar
+      bash $R ensayo $X firmas-simular <carpeta de firmas>
+      RELEASE_CONFIRMAR="ensayo:${X:0:7}:firmas-cargar" bash $R ensayo $X firmas-cargar <carpeta de firmas>
+      RELEASE_CONFIRMAR="ensayo:${X:0:7}:probar-rollback" bash $R ensayo $X probar-rollback
+      bash $R ensayo $X probar-restauracion .release/respaldos/neon-ensayo-<fecha-hora>.dump
+      ```
+      Anotar cuánto tardan `respaldo`, `migrar` y `probar-restauracion`: son
+      los tiempos de la ventana y de una restauración (§3.1).
+   4. **El código viejo contra el esquema nuevo**, que es lo que de verdad
+      ejercita un Instant Rollback, porque no reconstruye:
+      - en Vercel → Settings → Environment Variables, agregar `DATABASE_URL` y
+        `DIRECT_URL` de la rama de ensayo **solo para Preview y solo para la
+        rama** `ensayo/codigo-viejo`;
+      - `git push origin origin/main:refs/heads/ensayo/codigo-viejo`. Vercel
+        construye un Preview del código de producción contra la rama de
+        ensayo, sin migrar (el build solo migra en Production);
+      - en ese Preview: entrar, abrir un caso y generar un documento sobre un
+        caso de prueba;
+      - borrar las dos variables y la rama:
+        `git push origin --delete ensayo/codigo-viejo`.
+   5. En el Preview normal del SHA (base de preview): generar documentos de
+      cada tipo en cada centro.
+
+   Si algo falla en el ensayo, se corrige con un SHA nuevo y se vuelve al
+   paso 1.
+
 3. **Ventana en producción**, a la hora de menos uso y con los centros
-   avisados:
-   1. rama de backup en Neon (confirmarla a ojo en la consola: el script no
-      puede comprobarla) y `respaldo`;
-   2. tag del commit que corre hoy: `prod-<fecha>-<sha7>`;
-   3. `precheck`;
-   4. `migrar`. Las migraciones son aditivas (§2.2), así que el código que
-      todavía corre tolera el esquema nuevo. **Si `migrar` falla:**
-      - no pushear a `main` (producción sigue en el código viejo);
+   avisados. Crear `privado/.env.production` (§8.1) y completar
+   `ENDPOINT_PROD`.
+   1. En la consola de Neon, una rama de backup desde `production`:
+      `backup-pre-release-<fecha>`. Confirmarla a ojo: el script no puede
+      comprobarla. Después:
+      ```bash
+      bash $R prod $X respaldo
+      ```
+   2. Tag del commit que corre hoy en producción, para volver a él:
+      ```bash
+      P=$(git rev-parse origin/main)
+      git tag -a "prod-$(date +%Y%m%d)-${P:0:7}" "$P" -m "Producción antes del release"
+      git push origin "prod-$(date +%Y%m%d)-${P:0:7}"
+      ```
+   3. `bash $R prod $X precheck`. Tiene que terminar en `PRECHECK OK`, con la
+      sección 0 en OK.
+   4. Migrar:
+      ```bash
+      RELEASE_CONFIRMAR="prod:${X:0:7}:migrar" RAMA_NEON_RESPALDO=backup-pre-release-<fecha> \
+        bash $R prod $X migrar
+      ```
+      Las migraciones son aditivas (§2.2), así que el código que todavía corre
+      tolera el esquema nuevo. **Si `migrar` falla:**
+      - no pushear a `main`: producción sigue en el código viejo, pero con una
+        migración sin terminar todo `migrate deploy`, incluido el del build de
+        Vercel, falla con P3009;
       - guardar el log de `.release/logs/`;
-      - si la migración se revirtió entera (Prisma aplica cada una como un
-        solo script), marcarla desde el worktree del SHA
-        (`.release/worktrees/<sha7>/`) con
-        `npx prisma migrate resolve --rolled-back <nombre>`, corregir y
-        repetir;
-      - si quedó a medias, restaurar desde la rama de Neon (§3.1) **antes** de
-        cualquier otra cosa. Mientras quede una migración sin terminar, todo
-        `migrate deploy`, incluido el del build de Vercel, falla con P3009;
-   5. `firmas-cargar`, si el release lo pide, y `verificar`;
-   6. comprobar el autor del SHA, que tiene que ser Insolventic (§4.1), con
-      `git log -1 --format='%an <%ae>' <sha>`. Después,
-      `git push origin <sha>:main`: fast-forward del mismo SHA que pasó el CI.
-      El build de Vercel corre `migrate deploy` y no encuentra nada pendiente;
-   7. esperar el deploy de **Production** del SHA: en Hobby llega minutos
+      - marcar la migración revertida con el script, nunca con `npx prisma` a
+        mano (el worktree no tiene credenciales a propósito):
+        ```bash
+        RELEASE_CONFIRMAR="prod:${X:0:7}:resolver-revertida" \
+          bash $R prod $X resolver-revertida <nombre de la migración>
+        ```
+        Prisma manda cada migración como un solo script y Postgres la revierte
+        entera si falla: ninguna de este repo tiene `COMMIT` ni
+        `CONCURRENTLY`. El modo lo comprueba igual: si alguna tabla, índice,
+        constraint o columna de la migración existe, **quedó a medias**, el
+        modo aborta y hay que restaurar desde la rama de backup (§3.1) antes
+        de cualquier otra cosa;
+      - corregir la causa con un SHA nuevo y volver al paso 1.
+   5. Si el release trae firmas:
+      ```bash
+      RELEASE_CONFIRMAR="prod:${X:0:7}:firmas-cargar" bash $R prod $X firmas-cargar <carpeta de firmas>
+      ```
+      `firmas-cargar` termina con `verificar`.
+   6. Publicar. El script ya comprobó autor, trailers y fast-forward en
+      `migrar`; se mira una vez más con el chequeo de `CLAUDE.md`:
+      ```bash
+      git log -1 --format="%an <%ae>%n%s%n---%n%b" $X
+      git push origin $X:main
+      ```
+      El build de Vercel corre `migrate deploy` y no encuentra nada pendiente.
+   7. Esperar el deploy de **Production** del SHA: en Hobby llega minutos
       después del Preview.
 4. **Verificación:**
-   - `smoke.yml` en `success` y `npm run test:smoke`;
-   - `/api/health` con el token, que debe informar `version` y `commit`;
+   - `smoke.yml` en `success`, y
+     `npm run test:smoke -- https://insolventic.vercel.app`;
+   - `/api/health` con el token, que debe informar `version` y `commit`. Sin
+     dejar el token en el historial del shell:
+     ```bash
+     read -rs T && curl -s -H "x-health-token: $T" https://insolventic.vercel.app/api/health; unset T
+     ```
    - entrar y generar un documento por centro sobre un caso de prueba: es lo
      que confirma que la app desplegada ve las firmas (`verificar` del paso
      3.5 las revisó en la base). Después, limpiar el caso y su carpeta de
      Drive;
    - Sentry sin errores nuevos;
-   - el tag de versión, que dispara el GitHub Release de `release.yml`:
-     `git tag v<x.y.z> <sha> && git push origin v<x.y.z>`;
+   - el tag de versión, anotado, que dispara el GitHub Release de
+     `release.yml`:
+     ```bash
+     git tag -a v<x.y.z> $X -m "Insolventic <x.y.z>"
+     git push origin v<x.y.z>
+     ```
    - al día siguiente, la corrida del cron de alertas.
 5. **Si algo sale mal en las primeras horas** (no se puede entrar, ningún
    centro genera documentos, 5xx sostenido): Instant Rollback (§2.1). El
@@ -681,14 +821,32 @@ locales.
    el código nuevo no siempre se lee igual con el viejo**:
    - los casos enviados a la papelera vuelven a aparecer como activos
      (listados, alertas, reportes y documentos), y el código viejo los puede
-     borrar en cascada. Antes del rollback, contarlos con
-     `SELECT count(*) FROM "Case" WHERE deleted_at IS NOT NULL` y, si hay,
-     avisar a los centros de que esos casos se van a ver y no se deben borrar;
+     borrar en cascada. Antes del rollback, contarlos:
+     `bash $R prod $X precheck` muestra `Case en la papelera` en la sección 6
+     (solo lectura). Si hay, avisar a los centros de que esos casos se van a
+     ver y no se deben borrar;
    - los gastos por concepto no se ven en el código viejo, y lo que se edite
      durante el rollback no actualiza ese detalle;
    - la hora de una audiencia reprogramada se pierde.
 
    Pasadas las primeras horas, se corrige hacia adelante.
+
+6. **Cierre**, el mismo día. Lo que queda en la máquina tiene datos personales
+   de expedientes:
+   - borrar los respaldos de producción y del ensayo, incluidos los
+     `.conteos` y cualquier `.parcial`:
+     `rm .release/respaldos/neon-prod-* .release/respaldos/neon-ensayo-*`;
+   - borrar `privado/.env.production` y `privado/.env.ensayo`, y vaciar
+     `ENDPOINT_ENSAYO` en `release.conf`;
+   - en la consola de Neon, borrar la rama `ensayo-<fecha>`. La rama
+     `backup-pre-release-<fecha>` se conserva hasta que pasen las primeras
+     horas (paso 5) y se borra después: también es una copia completa;
+   - quitar los worktrees del release:
+     `git worktree remove .release/worktrees/<sha7>` por cada uno, y
+     `git worktree prune`;
+   - los logs de `.release/logs/` no tienen URLs ni datos de expedientes
+     (solo conteos y slugs): se guardan hasta el próximo release;
+   - anotar en el registro del release quién borró qué y cuándo.
 
 ---
 
