@@ -14,6 +14,11 @@
  * aviso, el título, la fecha y el cuerpo. Fuera queda solo el enlace para
  * volver al login, y el último test lo comprueba. Antes, el aviso de borrador
  * estaba fuera del hash y se podía quitar sin que nadie volviera a aceptar.
+ *
+ * El hash cubre el texto, no los atributos: cambiar el destino de un enlace,
+ * una clase que oculta algo o el énfasis no lo cambia y no obliga a volver a
+ * aceptar. Si un cambio así altera lo que el usuario acepta, hay que subir la
+ * versión a mano.
  */
 
 import { createHash } from 'crypto';

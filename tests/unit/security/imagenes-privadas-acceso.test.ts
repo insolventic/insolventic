@@ -13,23 +13,35 @@
  *   `docs/DECISIONES.md` §2026-11-20.
  * - Ninguna ruta de `src/app/` consulta la tabla, tampoco solo para saber si
  *   hay filas (#217, descartado).
+ * - Los importadores permitidos no pueden exportar el resolver ni las imágenes
+ *   que resuelve. El test no sigue los reexports desde ellos, y no tiene por
+ *   qué: es la frontera la que lo prohíbe.
  *
- * Las reglas buscan sobre el código sin comentarios. La consulta cubre el
- * acceso por punto, por corchetes o por destructuring (`\bimagenPrivada\b`) y
- * el SQL crudo con el nombre de la tabla. Los imports cubren `from '…'`,
- * `import('…')` y `require('…')`.
+ * Las reglas buscan sobre el código sin comentarios, quitados con el printer
+ * de TypeScript: una expresión regular se confunde con un `/*` o un `//`
+ * dentro de una cadena. Se recorren .ts, .tsx, .js, .jsx, .mjs y .cjs, porque
+ * Next también acepta `route.js`.
+ * - La consulta cubre el acceso por punto, por corchetes o por destructuring
+ *   (`\bimagenPrivada\b`), y el SQL crudo con el nombre de la tabla en
+ *   cualquier capitalización: Postgres pliega a minúsculas los identificadores
+ *   sin comillas.
+ * - Los imports cubren `from '…'`, `import('…')` y `require('…')`, con
+ *   cualquier comilla y con o sin extensión.
  */
 
 import fs from 'fs';
 import path from 'path';
 
+import ts from 'typescript';
+
 const SRC = path.join(process.cwd(), 'src');
+const EXTENSIONES = /\.(?:[cm]?js|jsx|tsx?)$/;
 
 function archivosFuente(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) return archivosFuente(p);
-    return /\.(ts|tsx)$/.test(e.name) ? [p] : [];
+    return EXTENSIONES.test(e.name) ? [p] : [];
   });
 }
 
@@ -38,27 +50,37 @@ const relativo = (p: string) =>
 
 /**
  * El código sin comentarios. Un comentario que nombra la tabla no es un
- * acceso. Las cadenas se conservan: el SQL crudo vive en ellas. Aproximado,
- * pero alcanza: nadie escribe `//` ni `/*` dentro de un import.
+ * acceso. Las cadenas se conservan: el SQL crudo vive en ellas.
  */
-function sinComentarios(codigo: string): string {
-  return codigo
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+const PRINTER = ts.createPrinter({ removeComments: true });
+function sinComentarios(codigo: string, nombre = 'x.ts'): string {
+  const fuente = ts.createSourceFile(
+    nombre,
+    codigo,
+    ts.ScriptTarget.Latest,
+    true,
+    /x$/.test(nombre) ? ts.ScriptKind.TSX : undefined,
+  );
+  return PRINTER.printFile(fuente);
 }
 
 const ARCHIVOS = archivosFuente(SRC).map((p) => {
   const codigo = fs.readFileSync(p, 'utf8');
-  return { ruta: relativo(p), codigo, sinComentarios: sinComentarios(codigo) };
+  return {
+    ruta: relativo(p),
+    codigo,
+    sinComentarios: sinComentarios(codigo, path.basename(p)),
+  };
 });
 
-const ESPECIFICADOR = String.raw`['"](?:@\/lib|\.{1,2}(?:\/[\w.-]+)*)\/imagenes-privadas['"]`;
+const ESPECIFICADOR = String.raw`[\x60'"](?:@\/lib|\.{1,2}(?:\/[\w.-]+)*)\/imagenes-privadas(?:\.[cm]?[jt]sx?)?[\x60'"]`;
 const IMPORTA_MODULO = new RegExp(
   String.raw`(?:from\s+|import\s*\(\s*|require\s*\(\s*)` + ESPECIFICADOR,
 );
 
 /** Cualquier forma de llegar a la tabla: modelo de Prisma o SQL crudo. */
-const CONSULTA_TABLA = /\bimagenPrivada\b|\bimagenes_privadas\b/;
+const consultaTabla = (codigo: string) =>
+  /\bimagenPrivada\b/.test(codigo) || /\bimagenes_privadas\b/i.test(codigo);
 
 /** Quiénes pueden importar el módulo, y para qué. */
 const IMPORTADORES_PERMITIDOS = new Set([
@@ -77,7 +99,7 @@ const IMPORTADORES_PERMITIDOS = new Set([
 describe('acceso a las firmas', () => {
   it('solo src/lib/imagenes-privadas.ts consulta la tabla', () => {
     const consultan = ARCHIVOS.filter((a) =>
-      CONSULTA_TABLA.test(a.sinComentarios),
+      consultaTabla(a.sinComentarios),
     ).map((a) => a.ruta);
     expect(consultan).toEqual(['src/lib/imagenes-privadas.ts']);
   });
@@ -106,16 +128,34 @@ describe('acceso a las firmas', () => {
         'SQL crudo',
         'await prisma.$queryRaw`SELECT tipo FROM imagenes_privadas`',
       ],
-      ['SQL crudo con comillas', `SELECT 1 FROM "imagenes_privadas"`],
+      [
+        'SQL crudo con comillas',
+        'const s = `SELECT 1 FROM "imagenes_privadas"`;',
+      ],
+      [
+        'SQL crudo en mayúsculas',
+        "const s = 'SELECT 1 FROM IMAGENES_PRIVADAS';",
+      ],
+      [
+        'después de una cadena con /*',
+        "const a = '/*'; prisma.imagenPrivada.count(); const b = '*/';",
+      ],
+      [
+        'después de una cadena con //',
+        "const u = 'a//b'; prisma.imagenPrivada.count();",
+      ],
     ])('consulta: %s', (_forma, codigo) => {
-      expect(CONSULTA_TABLA.test(sinComentarios(codigo))).toBe(true);
+      expect(consultaTabla(sinComentarios(codigo))).toBe(true);
     });
 
     it.each([
       ['import estático', "import { x } from '@/lib/imagenes-privadas';"],
       ['import relativo', "import { x } from '../../lib/imagenes-privadas';"],
+      ['import desde lib', "import { x } from './imagenes-privadas';"],
       ['import dinámico', "const m = await import('@/lib/imagenes-privadas');"],
       ['require', "const m = require('@/lib/imagenes-privadas');"],
+      ['con backticks', 'const m = await import(`@/lib/imagenes-privadas`);'],
+      ['con extensión', "import { x } from '@/lib/imagenes-privadas.ts';"],
     ])('import: %s', (_forma, codigo) => {
       expect(IMPORTA_MODULO.test(sinComentarios(codigo))).toBe(true);
     });
@@ -126,8 +166,15 @@ describe('acceso a las firmas', () => {
         '/* prisma.imagenPrivada la lee otro módulo */',
         "const url = 'https://ejemplo.test/a'; // no es comentario lo de antes",
       ].join('\n');
-      expect(CONSULTA_TABLA.test(sinComentarios(codigo))).toBe(false);
+      expect(consultaTabla(sinComentarios(codigo))).toBe(false);
     });
+
+    it.each(['route.js', 'page.jsx', 'x.mjs', 'x.cjs', 'x.ts', 'x.tsx'])(
+      'recorre los archivos %s',
+      (nombre) => {
+        expect(EXTENSIONES.test(nombre)).toBe(true);
+      },
+    );
   });
 
   it('ninguna server action lo reexporta ni devuelve sus funciones', () => {
