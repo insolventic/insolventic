@@ -49,7 +49,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
   - Un centro nunca usa la firma de otro.
   - Si a un centro le falta una firma, sus documentos no se generan y el usuario ve cuál falta; en un lote, falla todo antes de empezar.
   - La Designación del Conciliador usa la firma del director de cada centro.
-  - La CI rechaza cualquier imagen de firma o sello que se intente versionar, por su huella.
+  - La CI rechaza que se vuelva a versionar una firma o un sello: por el nombre del archivo y por la huella de las imágenes ya conocidas.
   - Requiere la migración `20261120000000_imagenes_privadas`.
 
   (#193, #195)
@@ -102,14 +102,16 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
   (#199)
 
 - Regenerar un documento y generar los de admisión, acuerdo o fracaso ya no fallan con «El caso no tiene una carpeta de Google Drive asociada»: la carpeta se crea. El cambio de fase tampoco se salta la generación por esa causa. (#196)
-- **La generación de documentos fallaba en producción con "No se pudo leer la plantilla".** Las plantillas, sus estilos, imágenes y membretes no viajaban al servidor de Vercel; ahora se incluyen en el despliegue. En local funcionaba porque el repositorio está en disco. (#191)
-- Un fallo al leer una plantilla registra el código del error, la ruta, la plantilla y el expediente, y la pantalla dice qué plantilla falló y por qué. (#191)
-- **Un documento que no llega a Google Drive ya no aparece como generado.** Si falla la carpeta del caso o la subida, el documento queda como error con su motivo. Gestión de Casos y Gestión de Documentos cuentan generados y fallidos por separado y nombran los que no se generaron. "Generación Completada" solo aparece si se generó todo. (#191)
+- **La generación de documentos fallaba en producción con "No se pudo leer la plantilla".** Las plantillas, sus estilos, imágenes y membretes no viajaban al servidor de Vercel; ahora se incluyen en el despliegue. En local funcionaba porque el repositorio está en disco. (#191, en producción desde el 2026-11-13)
+- Un fallo al leer una plantilla registra el código del error, la ruta, la plantilla y el expediente, y la pantalla dice qué plantilla falló y por qué. (#191, en producción desde el 2026-11-13)
+- **Un documento que no llega a Google Drive ya no aparece como generado.** Si falla la carpeta del caso o la subida, el documento queda como error con su motivo. Gestión de Casos y Gestión de Documentos cuentan generados y fallidos por separado y nombran los que no se generaron. "Generación Completada" solo aparece si se generó todo. (#191, en producción desde el 2026-11-13)
 - **El logo del membrete se limita por alto.**
   - El logo cuadrado de Armonía ocupaba más de media primera hoja y agregaba una página en varias plantillas. Ahora queda en 100 px de alto, respetando la proporción, en las 63 plantillas y para los dos centros. El de Constructores de Paz no cambia.
   - Restablecimiento de Servicios imprimía el logo a tamaño natural y achicaba la página entera; también queda corregido.
 
-  (#191)
+  (#191, en producción desde el 2026-11-13)
+
+- **La Hoja Guía ya no imprime el texto de ayuda en la caja de observaciones**, que el centro llena a mano: el PDF salía con «Escriba aquí las observaciones finales...» dentro. (#216)
 
 ### Observabilidad
 
@@ -120,6 +122,8 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - Organización del repositorio para la entrega: índice de `docs/`, scripts SQL de diagnóstico de solo lectura en `scripts/diagnostico/` y variables de seed, E2E y CI documentadas en `.env.example`. (#192)
 - El runner de Playwright queda fijado en `ubuntu-24.04`. (#210)
 - Las migraciones de Prisma se escriben en disco siempre en LF, para que su checksum sea el mismo en Windows que en el build de producción. (#211)
+- **Script de release con guardas** (`scripts/release/release.sh`) y su procedimiento en `docs/RUNBOOK.md` §8: ensayo sobre una rama de Neon creada desde producción, respaldo validado, migración con confirmación explícita y comprobación de que el commit se puede publicar antes de tocar producción. (#214, #219)
+- **El test que protege el acceso a las firmas** es una frontera de módulo: solo un archivo consulta la tabla y ninguna página ni ruta de API importa el resolver, y detecta las formas conocidas de esquivarlo. (#218, #220)
 
 ## [1.0.0-rc.2] - 2026-11-08
 
