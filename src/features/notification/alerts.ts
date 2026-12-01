@@ -131,6 +131,8 @@ function formatDateTime(date: Date): string {
 export async function scanUpcomingHearings(
   prisma: PrismaClient,
   tenantId: string,
+  /** Slug del centro, para su nombre en el correo. `tenantId` es un cuid. */
+  centro: string = tenantId,
 ): Promise<AlertScanResult> {
   const now = new Date();
   const horizon = new Date(
@@ -220,6 +222,7 @@ export async function scanUpcomingHearings(
         if (process.env.ALERTS_EMAIL_ENABLED === 'true') {
           void sendHearingAlertEmail(prisma, {
             tenantId,
+            centro,
             operatorId: c.operatorId,
             caseNumber: c.caseNumber,
             debtorName: c.debtorName,
@@ -258,6 +261,8 @@ export async function scanUpcomingHearings(
 export async function scanOverduePayments(
   prisma: PrismaClient,
   tenantId: string,
+  /** Slug del centro, para su nombre en el correo. `tenantId` es un cuid. */
+  centro: string = tenantId,
 ): Promise<AlertScanResult> {
   const now = new Date();
 
@@ -355,6 +360,7 @@ export async function scanOverduePayments(
         if (process.env.ALERTS_EMAIL_ENABLED === 'true') {
           void sendPaymentOverdueEmail(prisma, {
             tenantId,
+            centro,
             operatorId: p.case.operatorId,
             caseNumber: p.case.caseNumber,
             debtorName: p.case.debtorName,
@@ -391,6 +397,7 @@ async function sendHearingAlertEmail(
   prisma: PrismaClient,
   params: {
     tenantId: string;
+    centro: string;
     operatorId: string;
     caseNumber: string;
     debtorName: string;
@@ -405,7 +412,7 @@ async function sendHearingAlertEmail(
     if (!user) return;
     await emailService.sendAlertEmail(user.email, {
       recipientName: user.name,
-      database: params.tenantId,
+      database: params.centro,
       alertKind: 'hearing_upcoming',
       subject: `Audiencia próxima — Caso ${params.caseNumber}`,
       heading: 'Audiencia próxima',
@@ -427,6 +434,7 @@ async function sendPaymentOverdueEmail(
   prisma: PrismaClient,
   params: {
     tenantId: string;
+    centro: string;
     operatorId: string;
     caseNumber: string;
     debtorName: string;
@@ -442,7 +450,7 @@ async function sendPaymentOverdueEmail(
     if (!user) return;
     await emailService.sendAlertEmail(user.email, {
       recipientName: user.name,
-      database: params.tenantId,
+      database: params.centro,
       alertKind: 'payment_overdue',
       subject: `Pago vencido — Caso ${params.caseNumber}`,
       heading: 'Pago vencido',
