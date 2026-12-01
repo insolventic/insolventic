@@ -29,6 +29,19 @@ jest.mock('@/lib/logger', () => ({
   },
 }));
 
+// Los centros salen de la base. Sus `id` son cuid y NO coinciden con el slug,
+// que es la forma real de producción: con el slug en `id` (la lista fija de
+// `getAvailableTenants`) el cron filtraba los casos por un tenantId que no
+// existe y no alertaba nada.
+const CENTROS = [
+  { id: 'cmluzsnr0000armoniaa0000', slug: 'armonia' },
+  { id: 'cmluztyrq000constructor0', slug: 'constructores-paz' },
+];
+jest.mock('@/lib/prisma', () => ({
+  __esModule: true,
+  default: { tenant: { findMany: jest.fn() } },
+}));
+
 // Keep the scanners under control — we don't want to re-exercise their full
 // behaviour here, we just need to know the route wires them correctly.
 jest.mock('@/features/notification/alerts', () => ({
@@ -42,6 +55,9 @@ import {
 } from '@/features/notification/alerts';
 import { GET, POST, maxDuration } from '@/app/api/cron/alerts/route';
 import { logger } from '@/lib/logger';
+import prisma from '@/lib/prisma';
+
+const mockedTenants = prisma.tenant.findMany as unknown as jest.Mock;
 
 const mockedHearings = scanUpcomingHearings as jest.MockedFunction<
   typeof scanUpcomingHearings
@@ -61,6 +77,7 @@ describe('cron alerts route', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockedTenants.mockResolvedValue(CENTROS);
     mockedHearings.mockResolvedValue({
       tenantId: 'armonia',
       created: 0,
@@ -147,6 +164,29 @@ describe('cron alerts route', () => {
     expect(mockedPayments).toHaveBeenCalledTimes(2);
   });
 
+  it('escanea cada centro por su id de la base (cuid), con el slug para el correo', async () => {
+    process.env.CRON_SECRET = 'test-cron-secret';
+
+    await GET(req('Bearer test-cron-secret'));
+
+    for (const centro of CENTROS) {
+      expect(mockedHearings).toHaveBeenCalledWith(
+        prisma,
+        centro.id,
+        centro.slug,
+      );
+      expect(mockedPayments).toHaveBeenCalledWith(
+        prisma,
+        centro.id,
+        centro.slug,
+      );
+    }
+    // Nunca con el slug como tenantId: es el error que dejaba el cron sin casos.
+    const tenantIdsUsados = mockedHearings.mock.calls.map((c) => c[1]);
+    expect(tenantIdsUsados).not.toContain('armonia');
+    expect(tenantIdsUsados).not.toContain('constructores-paz');
+  });
+
   it('isolates per-tenant failures — one tenant failing does not break the others', async () => {
     process.env.CRON_SECRET = 'test-cron-secret';
 
@@ -216,6 +256,7 @@ describe('cron alerts route — presupuesto de ejecución', () => {
     jest.clearAllMocks();
     process.env.CRON_SECRET = 'test-cron-secret';
     clock = 0;
+    mockedTenants.mockResolvedValue(CENTROS);
     nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => clock);
     // `clearAllMocks` no borra implementaciones: las fijamos aquí para no
     // heredar la del test anterior (una que mueve el reloj lo cambiaría todo).

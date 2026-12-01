@@ -17,7 +17,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 
 import { NextResponse } from 'next/server';
 
-import prisma, { getAvailableTenants } from '@/lib/prisma';
+import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import {
   scanUpcomingHearings,
@@ -94,7 +94,16 @@ async function run(authHeader: string | null): Promise<NextResponse> {
   // abierta y Sentry la marca como perdida por `maxRuntime`).
   const checkInId = await cronCheckInStart();
 
-  const tenants = getAvailableTenants();
+  // Los centros salen de la base, no de la lista fija de `getAvailableTenants`
+  // (`src/lib/prisma.ts`): esa lista tiene el slug en `id`, y `Case.tenantId`
+  // es el cuid de `Tenant`. Con el slug, cada escaneo filtraba por un
+  // `tenantId` que no existe y el cron respondía `ok` sin revisar ningún caso
+  // (el mismo error que el branding por centro, docs/CHECKPOINT_2026-10-09.md).
+  // El slug sigue haciendo falta para el nombre del centro en el correo.
+  const tenants = await prisma.tenant.findMany({
+    select: { id: true, slug: true },
+    orderBy: { slug: 'asc' },
+  });
   const startedAt = Date.now();
   const deadline = startedAt + CRON_TIMEOUT_MS;
 
@@ -109,7 +118,7 @@ async function run(authHeader: string | null): Promise<NextResponse> {
       break;
     }
     try {
-      hearings.push(await scanUpcomingHearings(prisma, tenant.id));
+      hearings.push(await scanUpcomingHearings(prisma, tenant.id, tenant.slug));
     } catch (error) {
       logger.error(
         'Cron de alertas: falló el escaneo de audiencias de un tenant',
@@ -135,7 +144,7 @@ async function run(authHeader: string | null): Promise<NextResponse> {
     }
 
     try {
-      payments.push(await scanOverduePayments(prisma, tenant.id));
+      payments.push(await scanOverduePayments(prisma, tenant.id, tenant.slug));
     } catch (error) {
       logger.error(
         'Cron de alertas: falló el escaneo de pagos vencidos de un tenant',
