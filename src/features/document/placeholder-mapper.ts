@@ -7,10 +7,7 @@ import { resolverGastosDelCaso } from '../case/gastos-mensuales';
 import type { CaseWithRelations } from '../case/schemas';
 import { getSmmlv, smmlvYearForCase } from '../case/validation-rules';
 import { nowColombia } from '@/lib/date-colombia';
-import {
-  audienciaVigente,
-  primeraAudiencia,
-} from '../calendar/audiencia';
+import { audienciaVigente, primeraAudiencia } from '../calendar/audiencia';
 import { renderTemplate } from './handlebars-lite';
 import {
   formatCurrency,
@@ -78,9 +75,9 @@ export type PlaceholderMap = Record<string, string>;
 // aplicarla a los ocho que seguían en `''`. Se nombran para que el próximo
 // placeholder manual no tenga que elegir un ancho a ojo.
 //
-// Los cuatro anchos son los que `validatePlaceholderCoverage` ya reconoce en
-// `emptyIndicators`: un ancho nuevo contaría como "campo lleno" y subiría
-// falsamente el porcentaje de cobertura del documento.
+// `validatePlaceholderCoverage` cuenta como vacío cualquier blanco de guiones
+// bajos, así que estos anchos (y los de 20 de más abajo) no inflan el
+// porcentaje de cobertura del documento.
 
 /** Un día, un número corto. */
 const BLANCO_CORTO = '____';
@@ -1004,16 +1001,12 @@ export function validatePlaceholderCoverage(
   const filled: string[] = [];
 
   // Values that indicate a manual/empty placeholder
-  const emptyIndicators = [
-    '',
-    '____',
-    '______',
-    '____________',
-    '________________',
-    '________________________________',
-    'N/A',
-    '____:____',
-  ];
+  // Vacío, 'N/A' o un blanco para llenar a mano de cualquier ancho (con o sin
+  // los dos puntos de una hora). Antes era una lista de anchos exactos y los 9
+  // placeholders con 20 guiones bajos contaban como «llenos», inflando la
+  // cobertura (auditoría independiente 2026-12-01, 🟢-3).
+  const esVacio = (v: string) =>
+    v === '' || v === 'N/A' || /^_+(:_+)?$/.test(v);
 
   for (const variable of foundVariables) {
     if (!(variable in placeholders)) {
@@ -1021,7 +1014,7 @@ export function validatePlaceholderCoverage(
       missing.push(variable);
     } else {
       const value = placeholders[variable];
-      if (!value || emptyIndicators.includes(value.trim())) {
+      if (!value || esVacio(value.trim())) {
         // Variable exists but has empty or placeholder value
         empty.push(variable);
       } else {
