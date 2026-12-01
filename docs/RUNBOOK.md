@@ -304,10 +304,10 @@ porque `src/lib/google-drive.ts` lo registra con `console.error`.
 notaba que no le llegaban avisos). Dos cosas distintas vigilan dos cosas
 distintas:
 
-| Qué vigila                         | Quién                                           | Cómo avisa                                    |
-| ---------------------------------- | ----------------------------------------------- | --------------------------------------------- |
-| Que la **app y la base** respondan | `monitor.yml`, cada 30 min contra `/api/health` | GitHub manda un mail cuando el workflow falla |
-| Que el **cron corra**              | Cron monitor de Sentry (`cron-alertas`)         | Sentry alerta si el check-in **no llega**     |
+| Qué vigila                         | Quién                                                                                                    | Cómo avisa                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Que la **app y la base** respondan | `monitor.yml` contra `/api/health`: programado cada 30 min, pero corre 2 o 3 veces por día (ver la nota) | GitHub manda un mail cuando el workflow falla |
+| Que el **cron corra**              | Cron monitor de Sentry (`cron-alertas`)                                                                  | Sentry alerta si el check-in **no llega**     |
 
 El monitor de Sentry se crea solo con el primer check-in del cron: no hay que
 configurarlo a mano. La corrida se cierra como `error` —no solo ante una
@@ -324,8 +324,21 @@ o contra un preview.
 > Un servicio de uptime externo (Better Stack, UptimeRobot, el monitor de
 > Vercel en Pro) sigue siendo mejor herramienta: chequea desde varias regiones
 > y avisa por SMS. `monitor.yml` es lo que se puede tener sin abrir otra cuenta.
-> Y ojo con su límite: GitHub no garantiza la puntualidad de `schedule`, así
-> que detecta una caída sostenida, no un pico de un minuto.
+> Y ojo con su límite: GitHub no garantiza la puntualidad de `schedule`. Medido
+> entre el 2026-11-28 y el 2026-12-01, corrió 2 o 3 veces por día, con huecos
+> de 8 a 13 horas (`gh run list --workflow monitor.yml`). Una caída puede pasar
+> medio día sin que nadie la vea. Para la entrega hace falta un monitor
+> externo que avise a una persona con nombre.
+
+> ⚠️ **Bug conocido (2026-12-01): el cron corre, pero no revisa ningún
+> caso.** Recorre los centros con la lista fija de `getAvailableTenants()`
+> (`src/lib/prisma.ts`), cuyo `id` es el slug (`armonia`), y filtra los casos
+> por `tenantId`, que en producción es un cuid. Responde `ok` con
+> `totalCreated: 0` y el check-in de Sentry llega, así que **ninguna de las dos
+> vigilancias de arriba lo detecta**. Es el mismo patrón del branding por
+> centro (`docs/CHECKPOINT_2026-10-09.md`). Al corregirlo, la primera corrida
+> va a mandar de golpe los avisos de todos los pagos vencidos acumulados:
+> avisar antes a los centros.
 
 ### 3.7 Rate limiting degradado
 
@@ -647,6 +660,7 @@ bash scripts/release/release.sh <preview|ensayo|prod> <sha> <modo> [arg]
 | `firmas-simular <carpeta>`       | `cargar.ts` sin escribir (§7.3)                                                                                                                                                                                                                                                                                                                                                         | No                                   |
 | `firmas-cargar <carpeta>`        | `cargar.ts --confirmar` y `verificar.ts`                                                                                                                                                                                                                                                                                                                                                | **Sí**                               |
 | `verificar`                      | `verificar.ts`: firmas y membrete de cada centro                                                                                                                                                                                                                                                                                                                                        | No                                   |
+| `fichas-en-cero`                 | Lista los expedientes cuyo deudor tiene ingresos en 0 (bug F6, #223) en un CSV de `.release/informes/`, con centro, número de caso y fecha, sin nombres. Se corre después de migrar                                                                                                                                                                                                     | No                                   |
 | `probar-rollback [sha]`          | Solo en `preview` o `ensayo`. Corre el `migrate deploy` del código de producción contra la base ya migrada; lo esperado es «No pending migrations»                                                                                                                                                                                                                                      | Solo fuera de prod, sin aplicar nada |
 | `probar-restauracion <dump>`     | Restaura el dump en un Postgres descartable local y compara los conteos con los que guardó `respaldo`                                                                                                                                                                                                                                                                                   | No, es local                         |
 
@@ -695,12 +709,25 @@ R=scripts/release/release.sh
    - `dev` congelado en ese SHA, con CI, Vercel y
      `gh workflow run e2e.yml --ref dev` en `success` sobre él. Confirmar que
      **corrieron**, no solo que no están en rojo;
-   - en Vercel → Settings → Environment Variables (Production): que **no**
-     existan `E2E_DISABLE_RATE_LIMIT` ni `CI_SKIP_BUILD_TYPECHECK`, y que **sí**
-     exista `HEALTH_DETAILS_TOKEN`, que hace falta para la verificación;
+   - en Vercel → Settings → Environment Variables (Production), que **existan**:
+     - `HEALTH_DETAILS_TOKEN`, que hace falta para la verificación (paso 4);
+     - `CRON_SECRET`: sin ella el cron de alertas responde 503 todos los días;
+     - `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`: sin ellas el
+       límite de intentos de login es por instancia y en serverless no
+       protege (§3.7).
+
+     `E2E_DISABLE_RATE_LIMIT` y `CI_SKIP_BUILD_TYPECHECK` no tienen efecto en
+     Vercel, porque exigen `CI === 'true'` y Vercel define `CI='1'`. Si están,
+     se quitan igual, por higiene. Anotar en el registro solo los **nombres** de
+     las variables, nunca los valores;
+
+   - en Vercel → Settings → Deployment Protection: que los Previews pidan
+     inicio de sesión. El del paso 2.4 sirve una copia de producción;
+   - abrir el registro del release a partir de la plantilla del §8.4;
    - aviso a los centros, con la hora de la ventana. Durante las primeras horas
      no deben usar la papelera ni la eliminación definitiva, ni editar los
      gastos por concepto (ver el paso 5).
+
 2. **Ensayo sobre una copia de producción.** En preview las migraciones ya
    están aplicadas, así que `migrar` ahí no aplica nada (el `precheck` lo
    avisa). La única corrida que ejercita la deriva real es sobre una rama de
@@ -724,16 +751,29 @@ R=scripts/release/release.sh
       los tiempos de la ventana y de una restauración (§3.1).
    4. **El código viejo contra el esquema nuevo**, que es lo que de verdad
       ejercita un Instant Rollback, porque no reconstruye:
-      - en Vercel → Settings → Environment Variables, agregar `DATABASE_URL` y
-        `DIRECT_URL` de la rama de ensayo **solo para Preview y solo para la
-        rama** `ensayo/codigo-viejo`;
+      - en Google Drive, crear una carpeta descartable,
+        `ENSAYO-<fecha> (borrar)`, y copiar su id;
+      - en Vercel → Settings → Environment Variables, agregar **solo para
+        Preview y solo para la rama** `ensayo/codigo-viejo`:
+        - `DATABASE_URL` y `DIRECT_URL` de la rama de ensayo;
+        - `GOOGLE_DRIVE_FOLDER_ID` con el id de esa carpeta.
+
+        Sin esta última, un caso nuevo crearía su carpeta en la raíz de
+        Drive que use Preview, que puede ser la de producción;
+
       - `git push origin origin/main:refs/heads/ensayo/codigo-viejo`. Vercel
         construye un Preview del código de producción contra la rama de
         ensayo, sin migrar (el build solo migra en Production);
-      - en ese Preview: entrar, abrir un caso y generar un documento sobre un
-        caso de prueba;
-      - borrar las dos variables y la rama:
-        `git push origin --delete ensayo/codigo-viejo`.
+      - en ese Preview: entrar, crear **un caso nuevo con un deudor ficticio**
+        (apellido `PRUEBA ENSAYO`) y generar un documento sobre él. **Nunca
+        generar sobre un caso copiado de producción:** cada uno trae el
+        `driveFolderId` de su expediente real, y el documento se subiría a
+        esa carpeta (`resolveCaseFolder` la usa tal cual). Navegar por los
+        casos existentes sí se puede;
+      - borrar las tres variables, la rama
+        (`git push origin --delete ensayo/codigo-viejo`) y la carpeta de
+        Drive.
+
    5. En el Preview normal del SHA (base de preview): generar documentos de
       cada tipo en cada centro.
 
@@ -785,7 +825,15 @@ R=scripts/release/release.sh
       ```bash
       RELEASE_CONFIRMAR="prod:${X:0:7}:firmas-cargar" bash $R prod $X firmas-cargar <carpeta de firmas>
       ```
-      `firmas-cargar` termina con `verificar`.
+      `firmas-cargar` termina con `verificar`. **Si `firmas-cargar` o
+      `verificar` fallan:** no pushear. El código que corre hoy sigue usando
+      las firmas de `templates/`, y el esquema nuevo no le molesta, así que
+      producción no se ve afectada.
+      - Si el problema es de los archivos (carpeta equivocada, un archivo
+        que falta), corregirlo y repetir este paso con el mismo SHA.
+      - Si es del código, corregir con un SHA nuevo y volver al paso 1. El
+        `precheck` de la próxima vez va a decir que no hay migraciones
+        pendientes, y es lo esperado.
    6. Publicar. El script ya comprobó autor, trailers y fast-forward en
       `migrar`; se mira una vez más con el chequeo de `CLAUDE.md`:
       ```bash
@@ -794,7 +842,18 @@ R=scripts/release/release.sh
       ```
       El build de Vercel corre `migrate deploy` y no encuentra nada pendiente.
    7. Esperar el deploy de **Production** del SHA: en Hobby llega minutos
-      después del Preview.
+      después del Preview. **Si el build falla o queda `Blocked`,** producción
+      sigue en el código viejo con el esquema nuevo. Eso es tolerable (§2.2),
+      pero no hay que quedarse así:
+      - `Blocked`: el remedio es el commit vacío del §4.1, en `dev` y `main`
+        a la vez;
+      - el build falla: se corrige con un SHA nuevo desde el paso 1.
+
+      No pushear arreglos uno tras otro a `main` durante las primeras horas.
+      El Instant Rollback de Hobby solo vuelve al deploy **inmediatamente
+      anterior**, así que con dos deploys nuevos el código de hoy ya no se
+      alcanza con un rollback (§2.1).
+
 4. **Verificación:**
    - `smoke.yml` en `success`, y
      `npm run test:smoke -- https://insolventic.vercel.app`;
@@ -814,7 +873,22 @@ R=scripts/release/release.sh
      git tag -a v<x.y.z> $X -m "Insolventic <x.y.z>"
      git push origin v<x.y.z>
      ```
-   - al día siguiente, la corrida del cron de alertas.
+   - el cron de alertas **no sirve como verificación todavía**. Recorre los
+     centros con el slug (`getAvailableTenants`, en `src/lib/prisma.ts`),
+     pero `Case.tenantId` es un cuid, así que responde `ok` sin revisar
+     ningún caso. Hasta que se corrija, alcanza con que la corrida del día
+     siguiente no dé 503, que confirma que `CRON_SECRET` existe;
+   - **expedientes con el deudor en ingresos 0.** Hasta #223, crear un caso
+     ponía en 0 los ingresos y gastos de la ficha del deudor. Después de
+     migrar, listar los afectados:
+     ```bash
+     bash $R prod $X fichas-en-cero
+     ```
+     El script deja un CSV en `.release/informes/` con el centro, el número de
+     caso y la fecha, sin nombres ni cédulas. Entregarle a cada centro su
+     parte para que revise esas fichas. Un 0 puede ser legítimo: eso lo
+     decide el centro. Los valores anteriores solo se pueden recuperar de la
+     historia de Neon, dentro de su ventana de retención.
 5. **Si algo sale mal en las primeras horas** (no se puede entrar, ningún
    centro genera documentos, 5xx sostenido): Instant Rollback (§2.1). El
    esquema es compatible con el código anterior, pero **lo que se escribió con
@@ -836,6 +910,8 @@ R=scripts/release/release.sh
    - borrar los respaldos de producción y del ensayo, incluidos los
      `.conteos` y cualquier `.parcial`:
      `rm .release/respaldos/neon-prod-* .release/respaldos/neon-ensayo-*`;
+   - borrar `.release/informes/` una vez entregada la lista de fichas en cero
+     a los centros;
    - borrar `privado/.env.production` y `privado/.env.ensayo`, y vaciar
      `ENDPOINT_ENSAYO` en `release.conf`;
    - en la consola de Neon, borrar la rama `ensayo-<fecha>`. La rama
@@ -846,7 +922,51 @@ R=scripts/release/release.sh
      `git worktree prune`;
    - los logs de `.release/logs/` no tienen URLs ni datos de expedientes
      (solo conteos y slugs): se guardan hasta el próximo release;
-   - anotar en el registro del release quién borró qué y cuándo.
+   - anotar en el registro del release (§8.4) quién borró qué y cuándo.
+
+### 8.4 Registro del release
+
+Va en `privado/notas/RELEASE_<fecha>.md` (ignorado por git), y se completa
+mientras se avanza, no al final. Sirve para dos cosas: para reconstruir qué
+pasó si algo sale mal, y como constancia de qué se hizo con los datos
+personales.
+
+```markdown
+# Release <x.y.z> — <fecha>
+
+- SHA: <X> · autor verificado: Insolventic, sin trailers
+- Quién lo hace: <nombre> · desde qué máquina: <equipo>
+- Variables de Production revisadas (solo nombres): <lista>
+
+| Hora | Paso (§8.3)                                                | Resultado | Log en .release/logs/ |
+| ---- | ---------------------------------------------------------- | --------- | --------------------- |
+|      | 2.3 ensayo: precheck / respaldo / migrar / …               |           |                       |
+|      | 3.1 rama de backup `backup-pre-release-<fecha>` y respaldo |           |                       |
+|      | 3.3 precheck prod                                          |           |                       |
+|      | 3.4 migrar prod                                            |           |                       |
+|      | 3.5 firmas-cargar / verificar                              |           |                       |
+|      | 3.6 push a main                                            |           |                       |
+|      | 4 verificación (smoke, health, documentos, Sentry, tag)    |           |                       |
+
+## Tiempos medidos
+
+respaldo: … · migrar: … · probar-restauracion: … (pasarlos a §3.1)
+
+## Incidencias
+
+<qué falló, qué se decidió y quién>
+
+## Cierre (paso 6)
+
+| Qué se borró                                 | Quién | Cuándo |
+| -------------------------------------------- | ----- | ------ |
+| dumps de prod y ensayo, .conteos, .parcial   |       |        |
+| .release/informes/                           |       |        |
+| privado/.env.production, privado/.env.ensayo |       |        |
+| rama ensayo-<fecha> en Neon                  |       |        |
+| rama backup-pre-release-<fecha> en Neon      |       |        |
+| worktrees de .release/worktrees/             |       |        |
+```
 
 ---
 
