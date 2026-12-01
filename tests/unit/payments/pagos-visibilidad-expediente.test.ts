@@ -36,7 +36,7 @@ jest.mock('@/features/auth/actions', () => ({
 }));
 
 const mockCreateAuditLog = jest.fn();
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: (...a: unknown[]) => mockCreateAuditLog(...a),
 }));
 

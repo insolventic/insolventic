@@ -29,7 +29,7 @@ jest.mock('@/features/case/case-access', () => ({
   findUserIdsWhoCanSeeCase: jest.fn().mockResolvedValue([]),
 }));
 
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@/features/notification/actions', () => ({

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { PrismaClient } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { authenticateUser } from '@/features/auth/actions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 import { resumirCambios, valoresAuditables } from '@/features/case/audit-diff';
 import {
   assertCaseAccessOnRow,

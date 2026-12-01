@@ -47,7 +47,7 @@ jest.mock('@/lib/rate-limit', () => ({
   RATE_LIMIT_CONFIGS: { batchDocumentGeneration: {} },
 }));
 
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue(undefined),
 }));
 

@@ -6,7 +6,7 @@ import { CASO_ACTIVO } from '@/lib/papelera';
 import { authenticateUser } from '@/features/auth/actions';
 import { P } from '@/lib/permissions';
 import { createNotificationForAction } from '@/features/notification/actions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 
 import {
   createCreditorSchema,

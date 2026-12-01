@@ -43,7 +43,7 @@ jest.mock('@/features/auth/actions', () => ({
 jest.mock('@/features/notification/actions', () => ({
   createNotificationForAction: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue(undefined),
 }));
 

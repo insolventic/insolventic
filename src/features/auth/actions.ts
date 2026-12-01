@@ -11,7 +11,7 @@ import { logger } from '@/lib/logger';
 // Importación circular: audit-log importa `authenticateUser` de este archivo.
 // No molesta porque ninguno de los dos usa al otro mientras se carga el módulo,
 // solo dentro de sus funciones.
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 import { seedRequestContextFromHeaders } from '@/lib/request-context';
 import { headers } from 'next/headers';
 import {

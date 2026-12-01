@@ -35,7 +35,7 @@ jest.mock('@/features/document/generate-documents', () => ({
 jest.mock('@/features/notification/actions', () => ({
   createNotificationForAction: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@/features/payment/actions', () => ({
@@ -313,7 +313,7 @@ describe('updateCase', () => {
 
     // Y la auditoría no registra un cambio que no ocurrió.
     const { createAuditLog } = jest.requireMock(
-      '@/features/audit-log/actions',
+      '@/features/audit-log/registro',
     ) as { createAuditLog: jest.Mock };
     const metadata = (
       createAuditLog.mock.calls.at(-1)?.[0] as {

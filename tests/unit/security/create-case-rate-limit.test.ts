@@ -41,15 +41,12 @@ jest.mock('@/features/document/generate-documents', () => ({
 jest.mock('@/features/notification/actions', () => ({
   createNotificationForAction: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
 import { TENANT, PERMISSIONS } from '../../helpers/fixtures';
-import {
-  RATE_LIMIT_CONFIGS,
-  _resetRateLimitStore,
-} from '@/lib/rate-limit';
+import { RATE_LIMIT_CONFIGS, _resetRateLimitStore } from '@/lib/rate-limit';
 import { createCase } from '@/features/case/actions';
 
 const LIMITE = RATE_LIMIT_CONFIGS.caseCreation.maxAttempts;

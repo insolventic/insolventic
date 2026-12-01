@@ -5,7 +5,7 @@ import prisma from '@/lib/prisma';
 import { P } from '@/lib/permissions';
 import { authenticateUser } from '@/features/auth/actions';
 import { createNotificationForAction } from '@/features/notification/actions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 
 import {
   dejaSinAdministracion,

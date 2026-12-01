@@ -8,22 +8,22 @@ Convención del proyecto: la API son **server actions** en `src/features/<domini
 
 ## 1. Por dónde entrar según la tarea
 
-| Quiero tocar…               | Lógica (servidor)                                                                   | UI                                                        |
-| --------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Casos / expedientes         | `src/features/case/actions.ts` + 16 módulos auxiliares                              | `src/app/cases/components/` (60 archivos)                 |
-| Generación de documentos    | `src/features/document/` (16 archivos + `placeholders/`)                            | `src/app/documents/`                                      |
-| Acreedores                  | `src/features/creditor/actions.ts`                                                  | `src/app/creditors/`                                      |
-| Deudores                    | `src/features/debtor/actions.ts`                                                    | `src/app/debtors/`                                        |
-| Usuarios / roles / permisos | `src/features/{user,role,permission}/actions.ts`                                    | `src/app/users/`                                          |
-| Pagos                       | `src/features/payment/{actions,constants}.ts`                                       | dentro de `case-details-dialog/payment-*.tsx`             |
-| Login / sesión              | `src/features/auth/actions.ts`, `src/lib/auth.ts`, `src/middleware.ts`              | `src/app/login/`, `src/components/auth/`                  |
-| Notificaciones y alertas    | `src/features/notification/{actions,alerts}.ts`                                     | `src/app/notifications/`, `src/components/notifications/` |
-| Búsqueda global             | `src/features/search/actions.ts`                                                    | `src/components/global-search*.tsx`                       |
-| Reportes                    | `src/features/report/actions.ts`                                                    | `src/app/reports/`                                        |
-| Calendario y audiencias     | `src/features/calendar/{actions,audiencia,schemas}.ts`                              | `src/app/calendar/`, `src/components/hearings/`           |
-| Términos y su aceptación    | `src/features/legal/{documentos,actions}.ts`                                        | `src/app/{terminos,privacidad}/`, `src/components/legal/` |
-| Auditoría                   | `src/features/audit-log/actions.ts`, `src/features/case/audit-diff.ts`              | `src/app/audit-log/`                                      |
-| Esquema de BD               | `src/prisma/schema.prisma` (~1.094 líneas), migraciones en `src/prisma/migrations/` | —                                                         |
+| Quiero tocar…               | Lógica (servidor)                                                                                             | UI                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Casos / expedientes         | `src/features/case/actions.ts` + 16 módulos auxiliares                                                        | `src/app/cases/components/` (60 archivos)                 |
+| Generación de documentos    | `src/features/document/` (16 archivos + `placeholders/`)                                                      | `src/app/documents/`                                      |
+| Acreedores                  | `src/features/creditor/actions.ts`                                                                            | `src/app/creditors/`                                      |
+| Deudores                    | `src/features/debtor/actions.ts`                                                                              | `src/app/debtors/`                                        |
+| Usuarios / roles / permisos | `src/features/{user,role,permission}/actions.ts`                                                              | `src/app/users/`                                          |
+| Pagos                       | `src/features/payment/{actions,constants}.ts`                                                                 | dentro de `case-details-dialog/payment-*.tsx`             |
+| Login / sesión              | `src/features/auth/actions.ts`, `src/lib/auth.ts`, `src/middleware.ts`                                        | `src/app/login/`, `src/components/auth/`                  |
+| Notificaciones y alertas    | `src/features/notification/{actions,alerts}.ts`                                                               | `src/app/notifications/`, `src/components/notifications/` |
+| Búsqueda global             | `src/features/search/actions.ts`                                                                              | `src/components/global-search*.tsx`                       |
+| Reportes                    | `src/features/report/actions.ts`                                                                              | `src/app/reports/`                                        |
+| Calendario y audiencias     | `src/features/calendar/{actions,audiencia,schemas}.ts`                                                        | `src/app/calendar/`, `src/components/hearings/`           |
+| Términos y su aceptación    | `src/features/legal/{documentos,actions}.ts`                                                                  | `src/app/{terminos,privacidad}/`, `src/components/legal/` |
+| Auditoría                   | `src/features/audit-log/actions.ts` (consultas), `registro.ts` (escritura), `src/features/case/audit-diff.ts` | `src/app/audit-log/`                                      |
+| Esquema de BD               | `src/prisma/schema.prisma` (~1.094 líneas), migraciones en `src/prisma/migrations/`                           | —                                                         |
 
 ## 2. Módulos del dominio `case` (los 16 auxiliares)
 

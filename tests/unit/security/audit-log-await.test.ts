@@ -43,7 +43,7 @@ describe('createAuditLog — espera el insert (GC-M4, parte a)', () => {
   });
 
   it('la promesa NO se resuelve antes de que el insert termine', async () => {
-    const { createAuditLog } = await import('@/features/audit-log/actions');
+    const { createAuditLog } = await import('@/features/audit-log/registro');
 
     let resolverInsert: (v: unknown) => void = () => {};
     mockPrisma.auditLog.create.mockImplementation(
@@ -72,7 +72,7 @@ describe('createAuditLog — espera el insert (GC-M4, parte a)', () => {
   });
 
   it('un fallo del insert devuelve ok:false y NO lanza', async () => {
-    const { createAuditLog } = await import('@/features/audit-log/actions');
+    const { createAuditLog } = await import('@/features/audit-log/registro');
 
     mockPrisma.auditLog.create.mockRejectedValue(new Error('BD caída'));
 
@@ -93,7 +93,7 @@ describe('createAuditLog — espera el insert (GC-M4, parte a)', () => {
   // El cambio de correo guarda las dos direcciones en `metadata`. Van a la tabla
   // de auditoría, no a Sentry ni a la consola.
   it('un fallo del insert no lleva las direcciones de correo al logger', async () => {
-    const { createAuditLog } = await import('@/features/audit-log/actions');
+    const { createAuditLog } = await import('@/features/audit-log/registro');
     const { logger } = await import('@/lib/logger');
     const registrarError = jest
       .spyOn(logger, 'error')

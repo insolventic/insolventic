@@ -58,7 +58,7 @@ jest.mock('@/lib/google-drive', () => ({
   },
 }));
 
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue(undefined),
 }));
 

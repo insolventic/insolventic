@@ -38,11 +38,16 @@ jest.mock('@/features/document/generate-documents', () => ({
 jest.mock('@/features/notification/actions', () => ({
   createNotificationForAction: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue({ ok: true }),
 }));
 
-import { TENANT, PERMISSIONS, ADMIN_USER, CASE_DATA } from '../../helpers/fixtures';
+import {
+  TENANT,
+  PERMISSIONS,
+  ADMIN_USER,
+  CASE_DATA,
+} from '../../helpers/fixtures';
 import { assertOperatorInTenant } from '@/features/case/case-access';
 import { createCase, updateCase } from '@/features/case/actions';
 

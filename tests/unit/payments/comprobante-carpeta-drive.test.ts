@@ -38,7 +38,7 @@ jest.mock('@/features/auth/actions', () => ({
   authenticateUser: jest.fn(),
 }));
 
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn(),
 }));
 
