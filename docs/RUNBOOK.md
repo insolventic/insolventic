@@ -330,15 +330,19 @@ o contra un preview.
 > medio día sin que nadie la vea. Para la entrega hace falta un monitor
 > externo que avise a una persona con nombre.
 
-> ⚠️ **Bug conocido (2026-12-01): el cron corre, pero no revisa ningún
-> caso.** Recorre los centros con la lista fija de `getAvailableTenants()`
-> (`src/lib/prisma.ts`), cuyo `id` es el slug (`armonia`), y filtra los casos
-> por `tenantId`, que en producción es un cuid. Responde `ok` con
-> `totalCreated: 0` y el check-in de Sentry llega, así que **ninguna de las dos
-> vigilancias de arriba lo detecta**. Es el mismo patrón del branding por
-> centro (`docs/CHECKPOINT_2026-10-09.md`). Al corregirlo, la primera corrida
-> va a mandar de golpe los avisos de todos los pagos vencidos acumulados:
-> avisar antes a los centros.
+> ⚠️ **Lo que ninguna de las dos vigilancias ve: un cron que corre sin revisar
+> nada.** Hasta #225 (release 1.0.0) el cron recorría la lista fija de
+> `getAvailableTenants()`, cuyo `id` es el slug (`armonia`), y filtraba los
+> casos por un `tenantId` que en producción es un cuid. Respondía `ok` con
+> `totalCreated: 0`, el check-in de Sentry llegaba, y no salió ninguna alerta
+> desde abril. Ahora los centros salen de la base
+> (`prisma.tenant.findMany`), y `tests/db/cron-alertas-centros.db.test.ts` lo
+> sostiene con un centro cuyo `id` no es su slug.
+>
+> Cómo darse cuenta si vuelve a pasar: en la respuesta, `hearings` y
+> `payments` traen un elemento por centro con su `tenantId`. Tienen que ser
+> cuids (no `armonia`), uno por centro de la base. Un `totalCreated: 0`
+> sostenido durante semanas, con audiencias programadas, también es señal.
 
 ### 3.7 Rate limiting degradado
 
@@ -873,11 +877,12 @@ R=scripts/release/release.sh
      git tag -a v<x.y.z> $X -m "Insolventic <x.y.z>"
      git push origin v<x.y.z>
      ```
-   - el cron de alertas **no sirve como verificación todavía**. Recorre los
-     centros con el slug (`getAvailableTenants`, en `src/lib/prisma.ts`),
-     pero `Case.tenantId` es un cuid, así que responde `ok` sin revisar
-     ningún caso. Hasta que se corrija, alcanza con que la corrida del día
-     siguiente no dé 503, que confirma que `CRON_SECRET` existe;
+   - al día siguiente, la corrida del cron de alertas (§3.6). En el log de
+     Vercel o con la prueba manual, la respuesta tiene que traer **un
+     elemento por centro** en `hearings` y en `payments`, con `tenantId`
+     cuid, y no un 503 (falta `CRON_SECRET`). La primera corrida después del
+     release 1.0.0 manda de golpe los avisos acumulados (#225): avisar a los
+     centros antes;
    - **expedientes con el deudor en ingresos 0.** Hasta #223, crear un caso
      ponía en 0 los ingresos y gastos de la ficha del deudor. Después de
      migrar, listar los afectados:
