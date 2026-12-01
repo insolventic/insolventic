@@ -32,6 +32,11 @@ jobs:
           echo "$CHANGELOG" > /tmp/release_notes.md
           echo "Extracted changelog for v${VERSION}:"
           cat /tmp/release_notes.md
+          # Un tag sin su sección en el CHANGELOG publicaría un Release vacío.
+          if [ -z "$(tr -d '[:space:]' < /tmp/release_notes.md)" ]; then
+            echo "::error::CHANGELOG.md no tiene la sección ## [${VERSION}]"
+            exit 1
+          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -40,6 +45,10 @@ jobs:
           body_path: /tmp/release_notes.md
           draft: false
           prerelease: ${{ contains(steps.version.outputs.VERSION, '-') }}
-          generate_release_notes: true
+          # Las notas son las del CHANGELOG, redactadas para quien lee. Las
+          # automáticas de GitHub agregaban la lista de todos los PRs desde el
+          # tag anterior con su título tal cual, incluido el de las firmas
+          # (#193), en un repositorio público (auditoría 2026-12-01, 🟢-6).
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
