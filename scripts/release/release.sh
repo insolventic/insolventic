@@ -18,6 +18,8 @@
 #   verificar                scripts/imagenes-privadas/verificar.ts
 #   firmas-simular <carpeta> cargar.ts sin --confirmar
 #   respaldo                 pg_dump a .release/respaldos/ (escribe solo en disco local)
+#   fichas-en-cero           expedientes cuyo deudor tiene ingresos en 0 (bug F6,
+#                            #223): CSV en .release/informes/, sin nombres
 # Escriben en la base (exigen RELEASE_CONFIRMAR="<entorno>:<sha7>:<modo>"):
 #   migrar                   precheck + prisma migrate deploy + estado
 #   resolver-revertida <migración>
@@ -535,6 +537,30 @@ case "$MODO" in
     tsx_wt scripts/imagenes-privadas/cargar.ts "$c" --confirmar
     echo "-- verificar"
     tsx_wt scripts/imagenes-privadas/verificar.ts ;;
+  fichas-en-cero)
+    # Hasta #223, crear un caso dejaba en 0 los ingresos y gastos de la ficha
+    # del deudor. Esto lista los expedientes afectados para que cada centro los
+    # revise. Solo número de caso y fechas: el nombre y la cédula se ven en la
+    # app. Un 0 legítimo ("no tiene ingresos") también aparece: lo decide el
+    # centro, no el script.
+    cargar_credenciales
+    INFORMES="$RAIZ/.release/informes"; mkdir -p "$INFORMES"
+    csv="$INFORMES/fichas-en-cero-$ENTORNO-$TS.csv"
+    out="$(q "SELECT t.slug, c.\"caseNumber\", to_char(c.\"createdDate\", 'YYYY-MM-DD'),
+        d.\"monthlyIncome\", coalesce(d.\"monthlyExpenses\"::text, ''),
+        CASE WHEN c.deleted_at IS NULL THEN 'activo' ELSE 'papelera' END
+      FROM \"Debtor\" d
+      JOIN \"Case\" c ON c.\"debtorId\" = d.id
+      JOIN \"Tenant\" t ON t.id = d.\"tenantId\"
+      WHERE d.\"monthlyIncome\" = 0
+      ORDER BY t.slug, c.\"createdDate\"")"
+    { echo 'centro,caso,creado,ingresos_deudor,gastos_deudor,estado'
+      if [[ -n "$out" ]]; then printf '%s\n' "$out" | tr '|' ','; fi; } > "$csv"
+    echo "-- expedientes con el deudor en ingresos 0, por centro:"
+    if [[ -n "$out" ]]; then printf '%s\n' "$out" | cut -d'|' -f1 | sort | uniq -c | sed 's/^/       /'
+    else echo "       ninguno"; fi
+    echo "Lista en .release/informes/$(basename "$csv"). Se entrega a cada centro y se borra en el cierre."
+    ;;
   verificar)
     preparar_worktree "$SHA"; cargar_credenciales
     tsx_wt scripts/imagenes-privadas/verificar.ts ;;

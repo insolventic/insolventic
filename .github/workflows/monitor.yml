@@ -19,8 +19,11 @@ name: Monitor (health check)
 
 on:
   schedule:
-    # Cada 30 minutos. Mas seguido no aporta: la deteccion no es inmediata
-    # igual (ver el limite de arriba) y cada corrida consume minutos de CI.
+    # Pedido: cada 30 minutos. Mas seguido no aporta: la deteccion no es
+    # inmediata igual (ver el limite de arriba) y cada corrida consume minutos
+    # de CI. Real: entre el 2026-11-28 y el 2026-12-01 corrio 2 o 3 veces por
+    # dia, con huecos de 8 a 13 horas. Es un respaldo, no el monitor principal
+    # (docs/RUNBOOK.md §3.6).
     - cron: '*/30 * * * *'
   # Para verificar a mano durante un incidente, o contra un preview.
   workflow_dispatch:
