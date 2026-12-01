@@ -29,14 +29,19 @@ const SECRETO = 'secreto-de-prueba-del-cron';
 
 let centro: TenantDePrueba;
 const secretoOriginal = process.env.CRON_SECRET;
+const correosOriginal = process.env.ALERTS_EMAIL_ENABLED;
 
 beforeAll(async () => {
   process.env.CRON_SECRET = SECRETO;
+  // Sin esto el escaneo solo crea la notificación de la campana: el correo
+  // de alerta sale únicamente con ALERTS_EMAIL_ENABLED === 'true'.
+  process.env.ALERTS_EMAIL_ENABLED = 'true';
   centro = await crearTenantDePrueba(TAG, [P.VER_CASOS]);
 });
 
 afterAll(async () => {
   process.env.CRON_SECRET = secretoOriginal;
+  process.env.ALERTS_EMAIL_ENABLED = correosOriginal;
   if (centro) await purgeTenant(centro.tenantId);
 });
 
@@ -110,7 +115,18 @@ describe('cron de alertas con los centros de la base', () => {
   });
 
   it('el correo nombra al centro por su slug, no por el cuid', async () => {
-    const enviados = (emailService.sendAlertEmail as jest.Mock).mock.calls;
+    // El escaneo manda el correo sin esperarlo (`void`): se le da tiempo a
+    // que termine la búsqueda del operador y llegue al servicio de correo.
+    const mock = emailService.sendAlertEmail as jest.Mock;
+    const delCaso = () =>
+      mock.mock.calls.filter(
+        ([, datos]: [string, { database: string; lines: string[] }]) =>
+          datos.lines.some((l) => l.includes(`${TAG}-1`)),
+      );
+    for (let i = 0; i < 50 && delCaso().length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const enviados = mock.mock.calls;
     const delCentro = enviados.filter(
       ([, datos]: [string, { database: string; lines: string[] }]) =>
         datos.lines.some((l) => l.includes(`${TAG}-1`)),

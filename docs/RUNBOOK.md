@@ -720,6 +720,17 @@ R=scripts/release/release.sh
        límite de intentos de login es por instancia y en serverless no
        protege (§3.7).
 
+     Y una que se **decide**: `ALERTS_EMAIL_ENABLED`. Sin `true`, las
+     alertas del cron llegan solo a la campana; con `true`, además por
+     correo. Para la primera corrida de la 1.0.0 conviene dejarla en `false`
+     o sin definir, por el volumen. Un pago vencido se vuelve a avisar en
+     cada corrida diaria mientras siga vencido: la ventana de deduplicación es
+     de 20 h. Así, cada corrida puede mandar un correo por pago vencido y por
+     operador, hasta 500 por centro, y la cuenta de Gmail tiene un tope de
+     unos 500 correos por día que comparte con el restablecimiento de
+     contraseñas. Activarla después de ver el `totalCreated` de las primeras
+     corridas (§3.6);
+
      `E2E_DISABLE_RATE_LIMIT` y `CI_SKIP_BUILD_TYPECHECK` no tienen efecto en
      Vercel, porque exigen `CI === 'true'` y Vercel define `CI='1'`. Si están,
      se quitan igual, por higiene. Anotar en el registro solo los **nombres** de
@@ -882,7 +893,8 @@ R=scripts/release/release.sh
      elemento por centro** en `hearings` y en `payments`, con `tenantId`
      cuid, y no un 503 (falta `CRON_SECRET`). La primera corrida después del
      release 1.0.0 manda de golpe los avisos acumulados (#225): avisar a los
-     centros antes;
+     centros antes. Anotar su `totalCreated` en el registro, que es el dato
+     para decidir si se activa `ALERTS_EMAIL_ENABLED` (paso 1);
    - **expedientes con el deudor en ingresos 0.** Hasta #223, crear un caso
      ponía en 0 los ingresos y gastos de la ficha del deudor. Después de
      migrar, listar los afectados:
