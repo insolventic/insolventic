@@ -879,8 +879,15 @@ R=scripts/release/release.sh
      ```
    - entrar y generar un documento por centro sobre un caso de prueba: es lo
      que confirma que la app desplegada ve las firmas (`verificar` del paso
-     3.5 las revisó en la base). Después, limpiar el caso y su carpeta de
-     Drive;
+     3.5 las revisó en la base).
+     - El caso, con un deudor ficticio de apellido `PRUEBA VERIFICACIÓN`,
+       para que nadie lo confunda con uno real mientras exista.
+     - Después: enviarlo a la papelera, eliminarlo definitivamente y
+       **borrar su carpeta de Drive** a mano (la purga no la borra, GC-M6).
+     - Lo de la carpeta no es opcional. Al purgarlo, su número de caso queda
+       libre: el próximo caso real del centro lo vuelve a usar, porque la
+       numeración sigue al último caso que existe. Con la carpeta de prueba
+       en Drive, los dos expedientes compartirían el mismo nombre de carpeta;
    - Sentry sin errores nuevos;
    - el tag de versión, anotado, que dispara el GitHub Release de
      `release.yml`:
