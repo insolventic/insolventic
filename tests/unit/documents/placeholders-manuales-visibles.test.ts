@@ -137,16 +137,11 @@ describe('placeholders manuales', () => {
   });
 
   it('los ocho usan anchos que el validador cuenta como vacíos', () => {
-    // `validatePlaceholderCoverage` decide si un campo está lleno comparando
-    // contra una lista cerrada de anchos (`emptyIndicators`). Un ancho que no
-    // esté en esa lista cuenta como "campo lleno" y sube falsamente el
-    // porcentaje de cobertura del documento.
-    //
-    // ALCANCE: se afirma solo sobre las ocho claves de este cambio. El mapper
-    // tiene además 9 placeholders con un ancho de 20 guiones que la lista NO
-    // reconoce, y que por eso hoy se cuentan como llenos. Es anterior a este
-    // cambio y se deja anotado, no corregido acá: tocar esos 9 mueve el
-    // porcentaje de cobertura de varias plantillas y merece su propio cambio.
+    // Desde 2026-12-01 `validatePlaceholderCoverage` cuenta como vacío
+    // cualquier blanco de guiones bajos (con o sin `:`), no una lista de
+    // anchos: también los 9 placeholders de 20 guiones que antes contaban como
+    // llenos. Esto fija los anchos de las ocho claves de #222; la regla
+    // general la cubre `coverage-bloques.test.ts`.
     const RECONOCIDOS = new Set([
       '____',
       '______',

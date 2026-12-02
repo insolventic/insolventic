@@ -28,7 +28,7 @@ const casoCon = (valor: unknown): never => {
 };
 
 describe('mesDelPagoExtraordinario', () => {
-  describe('texto que no es una fecha: se imprime tal cual', () => {
+  describe('texto que no es una fecha: MES dice «—» (el texto sale en FECHA)', () => {
     const textos = [
       'Diciembre de cada año',
       'Cada diciembre',
@@ -38,8 +38,8 @@ describe('mesDelPagoExtraordinario', () => {
     ];
 
     for (const texto of textos) {
-      it(`«${texto}» sale literal`, () => {
-        expect(mesDelPagoExtraordinario(texto)).toBe(texto);
+      it(`«${texto}» no se repite en MES`, () => {
+        expect(mesDelPagoExtraordinario(texto)).toBe('—');
       });
     }
   });
@@ -87,8 +87,10 @@ describe('PROP_EXTRA_MES en el mapper', () => {
   it('el valor que propone el asistente ya no imprime Invalid Date', () => {
     // Es exactamente el literal de create-case-dialog.tsx.
     const map = mapPaymentProposal(casoCon('Diciembre de cada año'));
-    expect(map.PROP_EXTRA_MES).toBe('Diciembre de cada año');
+    expect(map.PROP_EXTRA_MES).toBe('—');
     expect(map.PROP_EXTRA_MES).not.toBe('Invalid Date');
+    // El texto del operador sale una sola vez, en FECHA.
+    expect(map.PROP_EXTRA_FECHA).toBe('Diciembre de cada año');
   });
 
   it('con una fecha real imprime el mes', () => {

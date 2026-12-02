@@ -142,8 +142,11 @@ export function mapDynamicTables(caseData: CaseWithRelations): PlaceholderMap {
  * Ahora:
  *  - vacío → vacío, como antes;
  *  - fecha que se puede parsear → el mes, formateado en español;
- *  - cualquier otro texto → el texto tal cual, que es lo que el operador
- *    escribió y lo único honesto que se puede imprimir.
+ *  - cualquier otro texto → «—» (no aplica). El texto del operador ya sale
+ *    entero en `PROP_EXTRA_FECHA`, en la misma fila de la Solicitud
+ *    («FECHA … MES …»): repetirlo en MES lo imprimía dos veces (auditoría
+ *    independiente 2026-12-01, 🟢-4). Vacío no: dejaría la celda muda, que es
+ *    lo que `placeholders-manuales-visibles.test.ts` impide.
  *
  * Se parsea con `parseDateOnly` y no con `new Date` por lo mismo que el resto
  * del módulo: ancla las fechas sin hora al mediodía UTC para que no se
@@ -154,7 +157,7 @@ export function mesDelPagoExtraordinario(
 ): string {
   if (!valor || !valor.trim()) return '';
   const fecha = parseDateOnly(valor);
-  return fecha ? getMonthName(fecha) : valor;
+  return fecha ? getMonthName(fecha) : '—';
 }
 
 // Map payment proposal
@@ -241,9 +244,7 @@ export function mapPaymentProposal(
     PROP_EXTRAORDINARIA_SI: caseData.extraordinaryPayment ? 'X' : '',
     PROP_EXTRAORDINARIA_NO: !caseData.extraordinaryPayment ? 'X' : '',
     PROP_EXTRA_FECHA: caseData.extraordinaryPaymentDate || '',
-    PROP_EXTRA_MES: mesDelPagoExtraordinario(
-      caseData.extraordinaryPaymentDate,
-    ),
+    PROP_EXTRA_MES: mesDelPagoExtraordinario(caseData.extraordinaryPaymentDate),
 
     // Interest rate offered (placeholder - needs to be calculated based on business rules)
     PROP_TASA_MENSUAL: '0%',

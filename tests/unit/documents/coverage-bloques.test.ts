@@ -134,3 +134,31 @@ describe('validatePlaceholderCoverage — bloques', () => {
     });
   });
 });
+
+describe('validatePlaceholderCoverage — blancos para llenar a mano', () => {
+  // Un blanco de guiones bajos no es un dato: es el hueco que el operador
+  // llena sobre el papel. Antes se reconocían solo algunos anchos exactos y
+  // los de 20 contaban como «llenos» (auditoría independiente 2026-12-01).
+  it.each([
+    ['20 guiones bajos', '____________________'],
+    ['4', '____'],
+    ['32', '________________________________'],
+    ['una hora', '____:____'],
+    ['con espacios alrededor', '  ________  '],
+    ['N/A', 'N/A'],
+    ['vacío', ''],
+  ])('%s cuenta como vacío', (_caso, valor) => {
+    const r = validatePlaceholderCoverage('<p>{{A}}</p>', { A: valor });
+    expect(r.empty).toEqual(['A']);
+    expect(r.filled).toEqual([]);
+  });
+
+  it.each([
+    ['texto', 'Juan'],
+    ['texto con guiones bajos adentro', 'cuenta_corriente'],
+    ['un número', '0'],
+  ])('%s cuenta como lleno', (_caso, valor) => {
+    const r = validatePlaceholderCoverage('<p>{{A}}</p>', { A: valor });
+    expect(r.filled).toEqual(['A']);
+  });
+});
