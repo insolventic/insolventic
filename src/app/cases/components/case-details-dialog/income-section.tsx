@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import type { CaseWithRelations } from '@/features/case/schemas';
+import { resolverGastosDelCaso } from '@/features/case/gastos-mensuales';
 import { servicioManutencionLabel } from '@/features/case/servicios-manutencion';
 
 interface IncomeSectionProps {
@@ -13,6 +14,29 @@ interface IncomeSectionProps {
 }
 
 export function IncomeSection({ caseData }: Readonly<IncomeSectionProps>) {
+  // Ingresos, gastos, otros ingresos y certificación son datos del DEUDOR:
+  // ningún camino escribe `Case.monthlyIncome` ni sus vecinos, así que leerlos
+  // del caso mostraba $0 en todos los casos nuevos (auditoría independiente
+  // 2026-12-01, 🟢-5). Se resuelven igual que en los documentos
+  // (`mapPaymentProposal`), para que la pantalla y la Solicitud digan lo
+  // mismo: el valor del caso si lo hay, si no el del deudor; y los gastos,
+  // con el detalle por concepto cuando existe.
+  const ingresos =
+    Number(caseData?.monthlyIncome) ||
+    Number(caseData?.debtor?.monthlyIncome) ||
+    0;
+  const otrosIngresos =
+    Number(caseData?.otherIncomeAmount) ||
+    Number(caseData?.debtor?.otherIncomeAmount) ||
+    0;
+  const otrosIngresosDescripcion =
+    caseData?.otherIncomeDescription ||
+    caseData?.debtor?.otherIncomeDescription;
+  const gastos = resolverGastosDelCaso(caseData).total;
+  const certificacion =
+    caseData?.hasEmployerCertification ??
+    caseData?.debtor?.hasEmployerCertification;
+
   return (
     <>
       {/* Ingresos y Gastos */}
@@ -26,33 +50,27 @@ export function IncomeSection({ caseData }: Readonly<IncomeSectionProps>) {
               <p className="text-muted-foreground text-sm font-medium">
                 Ingresos Mensuales Declarados
               </p>
-              <p className="text-sm">
-                ${(caseData?.monthlyIncome || 0).toLocaleString()}
-              </p>
+              <p className="text-sm">${ingresos.toLocaleString()}</p>
             </div>
             <div>
               <p className="text-muted-foreground text-sm font-medium">
                 Gastos Mensuales
               </p>
-              <p className="text-sm">
-                ${(caseData?.monthlyExpenses || 0).toLocaleString()}
-              </p>
+              <p className="text-sm">${gastos.toLocaleString()}</p>
             </div>
-            {caseData?.otherIncomeDescription && (
+            {otrosIngresosDescripcion && (
               <>
                 <div>
                   <p className="text-muted-foreground text-sm font-medium">
                     Otros Ingresos
                   </p>
-                  <p className="text-sm">{caseData.otherIncomeDescription}</p>
+                  <p className="text-sm">{otrosIngresosDescripcion}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground text-sm font-medium">
                     Valor Otros Ingresos
                   </p>
-                  <p className="text-sm">
-                    ${(caseData?.otherIncomeAmount || 0).toLocaleString()}
-                  </p>
+                  <p className="text-sm">${otrosIngresos.toLocaleString()}</p>
                 </div>
               </>
             )}
@@ -61,24 +79,15 @@ export function IncomeSection({ caseData }: Readonly<IncomeSectionProps>) {
                 Recursos Disponibles
               </p>
               <p className="text-sm font-bold text-green-600 dark:text-green-400">
-                $
-                {(
-                  (caseData?.monthlyIncome || 0) +
-                  (caseData?.otherIncomeAmount || 0) -
-                  (caseData?.monthlyExpenses || 0)
-                ).toLocaleString()}
+                ${(ingresos + otrosIngresos - gastos).toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-muted-foreground text-sm font-medium">
                 Certificación de Empleador
               </p>
-              <Badge
-                variant={
-                  caseData?.hasEmployerCertification ? 'default' : 'secondary'
-                }
-              >
-                {caseData?.hasEmployerCertification ? 'Sí' : 'No'}
+              <Badge variant={certificacion ? 'default' : 'secondary'}>
+                {certificacion ? 'Sí' : 'No'}
               </Badge>
             </div>
           </div>
