@@ -38,7 +38,7 @@ jest.mock('next/server', () => ({ after: jest.fn() }));
 jest.mock('@/features/notification/actions', () => ({
   createNotificationForAction: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@/lib/centro-conciliacion', () => ({

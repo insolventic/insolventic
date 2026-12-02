@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { authenticateUser } from '@/features/auth/actions';
 import prisma from '@/lib/prisma';
 import { P } from '@/lib/permissions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 import { resolveCenterFolderName } from '@/lib/centro-conciliacion';
 import { tenantSlugDelCaso } from './placeholders/tenant-slug';
 import { logger } from '@/lib/logger';

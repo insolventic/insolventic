@@ -24,7 +24,7 @@ jest.mock('@/features/auth/actions', () => ({
   authenticateUser: (...args: unknown[]) => mockAuthenticateUser(...args),
 }));
 const mockCreateAuditLog = jest.fn().mockResolvedValue({ ok: true });
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: (...args: unknown[]) => mockCreateAuditLog(...args),
 }));
 jest.mock('@/features/notification/actions', () => ({

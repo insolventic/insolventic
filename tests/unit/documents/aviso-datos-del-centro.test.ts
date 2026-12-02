@@ -57,7 +57,7 @@ jest.mock('@/lib/rate-limit', () => ({
   getRateLimitKey: (scope: string, id: string) => `${scope}:${id}`,
   RATE_LIMIT_CONFIGS: { batchDocumentGeneration: {} },
 }));
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@/lib/html-to-pdf', () => ({

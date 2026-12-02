@@ -57,7 +57,7 @@ import {
   smmlvYearForCase,
 } from './validation-rules';
 import { createNotificationForAction } from '@/features/notification/actions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 import {
   tieneAudienciaPendiente,
   whereAudienciaEntre,

@@ -36,7 +36,7 @@ jest.mock('@/features/auth/actions', () => ({
 // devuelve `{ ok }` en vez de lanzar (hay 8 modulos que la invocan con `void`
 // y un reject las convertiria en unhandled rejections).
 const mockCreateAuditLog = jest.fn().mockResolvedValue({ ok: true });
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: (...args: unknown[]) => mockCreateAuditLog(...args),
 }));
 jest.mock('@/features/notification/actions', () => ({

@@ -23,8 +23,8 @@ jest.mock('next/navigation', () => require('../__mocks__/next-navigation'));
 
 const DEMORA_DEL_REGISTRO_MS = 300;
 
-jest.mock('@/features/audit-log/actions', () => {
-  const real = jest.requireActual('@/features/audit-log/actions');
+jest.mock('@/features/audit-log/registro', () => {
+  const real = jest.requireActual('@/features/audit-log/registro');
   return {
     ...real,
     createAuditLog: async (...args: unknown[]) => {

@@ -40,7 +40,7 @@ jest.mock('@/features/auth/actions', () => ({
   authenticateUser: jest.fn(),
 }));
 
-jest.mock('@/features/audit-log/actions', () => ({
+jest.mock('@/features/audit-log/registro', () => ({
   createAuditLog: jest.fn(),
 }));
 
@@ -84,10 +84,15 @@ const CORTE_DE_VERCEL_BYTES = 4_490_297;
 /** Lo que el cuerpo lleva además del archivo: cabeceras multipart y campos. */
 const HOLGURA_DEL_CUERPO_BYTES = 64 * 1024;
 
+/**
+ * Un PDF del tamaño pedido: la cabecera `%PDF-` y relleno. Desde 2026-12-01 el
+ * servidor mira el contenido del comprobante, no solo el tipo declarado, así
+ * que un buffer de ceros con nombre `.pdf` ya no pasa (ver el test de abajo).
+ */
 function pdfDe(tamano: number): File {
-  return new File([new Uint8Array(tamano)], 'comprobante.pdf', {
-    type: 'application/pdf',
-  });
+  const datos = new Uint8Array(tamano);
+  datos.set(Buffer.from('%PDF-1.4\n'));
+  return new File([datos], 'comprobante.pdf', { type: 'application/pdf' });
 }
 
 const acciones = [
@@ -189,6 +194,29 @@ describe('límite de tamaño del comprobante', () => {
         expect(resultado.success).toBe(false);
         expect(resultado.error).toBe(
           errorDeTamanoDeArchivo(MAX_ARCHIVO_BYTES + 1),
+        );
+        expect(mockUploadFile).not.toHaveBeenCalled();
+        expect(mockPaymentUpdate).not.toHaveBeenCalled();
+        expect(mockPaymentCreate).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('contenido', () => {
+    it.each(acciones)(
+      '%s rechaza un archivo que solo tiene el nombre y el tipo de un PDF, sin tocar Drive ni el pago',
+      async (_nombre, accion) => {
+        const falso = new File(
+          [Buffer.from('esto no es un pdf, es texto renombrado')],
+          'comprobante.pdf',
+          { type: 'application/pdf' },
+        );
+
+        const resultado = await accion(falso);
+
+        expect(resultado.success).toBe(false);
+        expect(resultado.error).toBe(
+          'comprobante.pdf: el contenido no es un PDF, JPG o PNG válido.',
         );
         expect(mockUploadFile).not.toHaveBeenCalled();
         expect(mockPaymentUpdate).not.toHaveBeenCalled();

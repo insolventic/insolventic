@@ -23,7 +23,7 @@ import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
 import { authenticateUser } from '@/features/auth/actions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 import prisma from '@/lib/prisma';
 import { P } from '@/lib/permissions';
 import { logger } from '@/lib/logger';

@@ -12,7 +12,7 @@ import { emailService } from '@/lib/email';
 import { logger } from '@/lib/logger';
 
 import { createNotificationForAction } from '@/features/notification/actions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { createAuditLog } from '@/features/audit-log/registro';
 import {
   dejaSinAdministracion,
   noPuedeAsignar,

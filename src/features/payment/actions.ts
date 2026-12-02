@@ -14,7 +14,8 @@ import {
   type CaseAccessUser,
 } from '@/features/case/case-access';
 import { P } from '@/lib/permissions';
-import { createAuditLog } from '@/features/audit-log/actions';
+import { motivoContenidoInvalidoDeArchivo } from '@/lib/contenido-archivo';
+import { createAuditLog } from '@/features/audit-log/registro';
 import { resolveCaseFolder } from '@/features/document/case-folder';
 import { errorDeTamanoDeArchivo } from '@/lib/limite-archivos';
 import {
@@ -221,7 +222,17 @@ function sanitizeFileName(fileName: string): string {
   return sanitized;
 }
 
-function validateReceiptFile(file: File): { valid: boolean; error?: string } {
+/**
+ * El comprobante se valida por tamaño, por el tipo y la extensión que declara
+ * el navegador y, al final, por su **contenido**: los primeros bytes tienen que
+ * ser de un PDF, PNG o JPEG que coincida con lo declarado. Sin lo último, un
+ * archivo cualquiera renombrado a `.pdf` pasaba y quedaba en Drive como
+ * comprobante. Es la misma verificación que ya hacen los documentos del caso
+ * (`motivoContenidoInvalido`; auditoría independiente 2026-12-01, 🟢-2).
+ */
+async function validateReceiptFile(
+  file: File,
+): Promise<{ valid: boolean; error?: string }> {
   const errorDeTamano = errorDeTamanoDeArchivo(file.size);
   if (errorDeTamano) {
     return { valid: false, error: errorDeTamano };
@@ -245,6 +256,10 @@ function validateReceiptFile(file: File): { valid: boolean; error?: string } {
       valid: false,
       error: `La extensión ${ext} no coincide con el tipo ${mimeType}.`,
     };
+  }
+  const motivoContenido = await motivoContenidoInvalidoDeArchivo(file);
+  if (motivoContenido) {
+    return { valid: false, error: motivoContenido };
   }
   return { valid: true };
 }
@@ -532,7 +547,7 @@ export async function markPaymentPaid(
     } | null = null;
 
     if (validated.receipt) {
-      const fileValidation = validateReceiptFile(validated.receipt);
+      const fileValidation = await validateReceiptFile(validated.receipt);
       if (!fileValidation.valid) {
         return { success: false, error: fileValidation.error };
       }
@@ -649,7 +664,7 @@ export async function registerPayment(
     } | null = null;
 
     if (validated.receipt) {
-      const fileValidation = validateReceiptFile(validated.receipt);
+      const fileValidation = await validateReceiptFile(validated.receipt);
       if (!fileValidation.valid) {
         return { success: false, error: fileValidation.error };
       }
@@ -731,7 +746,7 @@ export async function uploadPaymentReceipt(
       return { success: false, error: 'No tienes permisos' };
     }
 
-    const fileValidation = validateReceiptFile(validated.receipt);
+    const fileValidation = await validateReceiptFile(validated.receipt);
     if (!fileValidation.valid) {
       return { success: false, error: fileValidation.error };
     }
