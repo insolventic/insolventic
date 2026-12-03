@@ -10,7 +10,6 @@
 // Mock de los SDK de Upstash — el módulo real se importa dinámicamente
 // dentro de getLimiter(), así que jest.mock lo intercepta igual.
 const mockLimit = jest.fn();
-const mockGetRemaining = jest.fn();
 const mockResetUsedTokens = jest.fn();
 const mockRatelimitCtor = jest.fn();
 
@@ -20,7 +19,6 @@ jest.mock('@upstash/ratelimit', () => {
       mockRatelimitCtor(opts);
     }
     limit = mockLimit;
-    getRemaining = mockGetRemaining;
     resetUsedTokens = mockResetUsedTokens;
     static slidingWindow = jest.fn((max: number, window: string) => ({
       kind: 'slidingWindow',
@@ -41,8 +39,8 @@ import {
   checkRateLimit,
   checkRateLimitInMemory,
   clavesLoginFallido,
+  devolverIntento,
   getRateLimitKey,
-  peekRateLimit,
   RATE_LIMIT_CONFIGS,
   resetRateLimit,
   _resetRateLimitStore,
@@ -286,61 +284,88 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
     });
   });
 
-  describe('peekRateLimit y resetRateLimit — consultar sin consumir', () => {
+  describe('devolverIntento y resetRateLimit — el login cuenta solo fallos', () => {
     const config = { windowMs: 60000, maxAttempts: 2 };
 
-    it('in-memory: consultar no gasta intentos', async () => {
-      for (let i = 0; i < 10; i++) {
-        expect((await peekRateLimit('peek:a', config)).allowed).toBe(true);
-      }
-      await checkRateLimit('peek:a', config);
-      expect((await peekRateLimit('peek:a', config)).allowed).toBe(true);
-      await checkRateLimit('peek:a', config);
-      const r = await peekRateLimit('peek:a', config);
-      expect(r.allowed).toBe(false);
-      expect(r.resetInMs).toBeGreaterThan(0);
+    it('in-memory: devolver un intento consumido libera ese cupo', async () => {
+      const r1 = await checkRateLimit('dev:a', config);
+      const r2 = await checkRateLimit('dev:a', config);
+      expect((await checkRateLimit('dev:a', config)).allowed).toBe(false);
+
+      await devolverIntento('dev:a', config, r2);
+      expect((await checkRateLimit('dev:a', config)).allowed).toBe(true);
+      expect((await checkRateLimit('dev:a', config)).allowed).toBe(false);
+      expect(r1.allowed).toBe(true);
+    });
+
+    it('no devuelve lo que no se consumió (un intento bloqueado)', async () => {
+      await checkRateLimit('dev:b', config);
+      await checkRateLimit('dev:b', config);
+      const bloqueado = await checkRateLimit('dev:b', config);
+      expect(bloqueado.allowed).toBe(false);
+
+      await devolverIntento('dev:b', config, bloqueado);
+      expect((await checkRateLimit('dev:b', config)).allowed).toBe(false);
     });
 
     it('in-memory: reiniciar vacía la ventana de esa clave y no de otra', async () => {
-      await checkRateLimit('peek:b', config);
-      await checkRateLimit('peek:b', config);
-      await checkRateLimit('peek:c', config);
-      await checkRateLimit('peek:c', config);
-      await resetRateLimit('peek:b', config);
-      expect((await peekRateLimit('peek:b', config)).allowed).toBe(true);
-      expect((await peekRateLimit('peek:c', config)).allowed).toBe(false);
+      for (const k of ['dev:c', 'dev:c', 'dev:d', 'dev:d']) {
+        await checkRateLimit(k, config);
+      }
+      await resetRateLimit('dev:c', config);
+      expect((await checkRateLimit('dev:c', config)).allowed).toBe(true);
+      expect((await checkRateLimit('dev:d', config)).allowed).toBe(false);
     });
 
-    it('Upstash: consulta con getRemaining, no con limit', async () => {
+    it('Upstash: devuelve con limit(key, { rate: -1 })', async () => {
       enableUpstash();
-      mockGetRemaining.mockResolvedValue({
-        remaining: 0,
+      mockLimit.mockResolvedValue({
+        success: true,
+        remaining: 1,
         reset: Date.now() + 60_000,
-        limit: 2,
       });
-      const r = await peekRateLimit('peek:redis', config);
-      expect(r.allowed).toBe(false);
-      expect(r.degraded).toBe(false);
-      expect(mockGetRemaining).toHaveBeenCalledWith('peek:redis');
+      const consumo = await checkRateLimit('dev:redis', config);
+      expect(consumo.degraded).toBe(false);
+
+      await devolverIntento('dev:redis', config, consumo);
+
+      expect(mockLimit).toHaveBeenLastCalledWith('dev:redis', { rate: -1 });
+    });
+
+    it('Upstash: si el consumo cayó a memoria, la devolución también va a memoria', async () => {
+      enableUpstash();
+      mockLimit.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+      const consumo = await checkRateLimit('dev:mixto', config);
+      expect(consumo.degraded).toBe(true);
+      mockLimit.mockClear();
+
+      await devolverIntento('dev:mixto', config, consumo);
+
+      // No tocó Redis: el intento se había contado en memoria.
       expect(mockLimit).not.toHaveBeenCalled();
     });
 
     it('Upstash: reiniciar llama a resetUsedTokens', async () => {
       enableUpstash();
       mockResetUsedTokens.mockResolvedValue(undefined);
-      await resetRateLimit('peek:redis', config);
-      expect(mockResetUsedTokens).toHaveBeenCalledWith('peek:redis');
+      await resetRateLimit('dev:redis', config);
+      expect(mockResetUsedTokens).toHaveBeenCalledWith('dev:redis');
     });
 
-    it('Upstash caído: la consulta cae a in-memory y el reinicio no lanza', async () => {
+    it('Upstash caído: ni devolver ni reiniciar lanzan', async () => {
       enableUpstash();
-      mockGetRemaining.mockRejectedValue(new Error('ECONNREFUSED'));
+      mockLimit.mockRejectedValue(new Error('ECONNREFUSED'));
       mockResetUsedTokens.mockRejectedValue(new Error('ECONNREFUSED'));
-      const r = await peekRateLimit('peek:caido', config);
-      expect(r.allowed).toBe(true);
-      expect(r.degraded).toBe(true);
       await expect(
-        resetRateLimit('peek:caido', config),
+        devolverIntento('dev:caido', config, {
+          allowed: true,
+          remainingAttempts: 1,
+          resetInMs: 1000,
+          degraded: false,
+        }),
+      ).resolves.toBeUndefined();
+      await expect(
+        resetRateLimit('dev:caido', config),
       ).resolves.toBeUndefined();
     });
 

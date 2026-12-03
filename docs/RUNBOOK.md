@@ -425,7 +425,9 @@ o contra un preview.
   justifique rollback.
 - El inicio de sesión cuenta solo los intentos **fallidos**: 5 por correo y
   conexión, y 30 por conexión sumando todos los correos, cada 15 minutos
-  (`RATE_LIMIT_CONFIGS.loginFallidosPor*`). Un ingreso correcto reinicia el
+  (`RATE_LIMIT_CONFIGS.loginFallidosPor*`). Cada intento se consume antes
+  de comparar la contraseña y se devuelve si no fue un fallo, así que
+  peticiones en paralelo no pasan del tope. Un ingreso correcto reinicia el
   contador de su cuenta. Señal en Sentry de alguien probando contraseñas:
   warn `Inicio de sesión bloqueado por intentos fallidos` con
   `motivo: 'ip'`. El bloqueo de una sola cuenta (`motivo: 'cuenta'`) es casi

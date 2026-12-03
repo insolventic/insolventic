@@ -47,8 +47,15 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
   Constructores de Paz.
 - Si no recuerda la contraseña: **¿Olvidaste tu contraseña?** El enlace
   llega por correo y vale 30 minutos.
-- Si el sistema dice que debe establecer una contraseña nueva, la cuenta
-  todavía no se activó: ver S-3.
+- **Si es una cuenta nueva,** puede que todavía no la haya activado. Hasta
+  entonces la cuenta tiene una contraseña al azar que nadie conoce, y el
+  sistema responde «Credenciales inválidas» a cualquier contraseña: no dice
+  que falte activarla. La contraseña se fija con el enlace del correo de
+  activación (48 horas) o con **¿Olvidaste tu contraseña?** (30 minutos); si
+  no le llegó el correo, ver S-3.
+- Cada intento con «Credenciales inválidas» cuenta para el bloqueo: si ya
+  ve «Demasiados intentos», ver S-2. Puede fijar la contraseña mientras
+  espera, pero no entrar hasta que pasen los minutos.
 
 **S-2. «Demasiados intentos de inicio de sesión. Intente nuevamente en N minutos.»**
 
