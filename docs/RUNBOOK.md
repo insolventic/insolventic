@@ -423,6 +423,13 @@ o contra un preview.
 - Mientras esté degradado, la protección contra fuerza bruta es por
   instancia, no global: atender pronto, pero no es una emergencia que
   justifique rollback.
+- El inicio de sesión cuenta solo los intentos **fallidos**: 5 por correo y
+  conexión, y 30 por conexión sumando todos los correos, cada 15 minutos
+  (`RATE_LIMIT_CONFIGS.loginFallidosPor*`). Un ingreso correcto reinicia el
+  contador de su cuenta. Señal en Sentry de alguien probando contraseñas:
+  warn `Inicio de sesión bloqueado por intentos fallidos` con
+  `motivo: 'ip'`. El bloqueo de una sola cuenta (`motivo: 'cuenta'`) es casi
+  siempre alguien que olvidó su clave, y va a `info`, no a Sentry.
 
 ---
 

@@ -40,7 +40,22 @@ export interface RateLimitResult {
 }
 
 export const RATE_LIMIT_CONFIGS = {
-  login: { windowMs: 15 * 60 * 1000, maxAttempts: 5 },
+  /**
+   * Inicio de sesión: cuentan solo los intentos FALLIDOS (ver
+   * `clavesLoginFallido` y `loginUser`). Antes eran 5 intentos por IP
+   * contando también los correctos, y una oficina que sale a internet por
+   * una sola IP se bloqueaba al sexto ingreso del día aunque nadie se
+   * equivocara.
+   *
+   * - por cuenta (IP + centro + correo): frena adivinar la clave de una
+   *   persona. Lleva la IP para que nadie pueda bloquear a un usuario desde
+   *   afuera equivocándose a propósito con su correo.
+   * - por IP: suma los fallos de todas las cuentas. Frena probar una clave
+   *   en muchos correos. 30 es un juicio: una oficina entera equivocándose
+   *   no llega ahí en 15 minutos, y un ataque sí.
+   */
+  loginFallidosPorCuenta: { windowMs: 15 * 60 * 1000, maxAttempts: 5 },
+  loginFallidosPorIp: { windowMs: 15 * 60 * 1000, maxAttempts: 30 },
   register: { windowMs: 60 * 60 * 1000, maxAttempts: 3 },
   forgotPassword: { windowMs: 15 * 60 * 1000, maxAttempts: 3 },
   changePassword: { windowMs: 15 * 60 * 1000, maxAttempts: 5 },
@@ -74,15 +89,18 @@ export const RATE_LIMIT_CONFIGS = {
 // definición de los límites es idéntica en todos los entornos.
 //
 // POR QUÉ EXISTE
-// La clave de login es la IP (`getRateLimitKey('login', ip)`), y en CI todos
-// los tests salen de la IP del runner. auth.e2e agota los 5 intentos de la
-// ventana antes de que arranque cases.e2e, que muere en `loginAs` con
-// "Demasiados intentos de inicio de sesión" — un fallo que no dice nada
-// sobre el código bajo prueba. Ver issue #6.
+// En CI todos los tests salen de la IP del runner. Cuando el límite de login
+// contaba todos los intentos por IP, auth.e2e agotaba la ventana antes de
+// que arrancara cases.e2e, que moría en `loginAs` con "Demasiados intentos
+// de inicio de sesión" — un fallo que no dice nada sobre el código bajo
+// prueba. Ver issue #6. Desde que cuenta solo los fallidos ese choque es
+// menos probable, pero los E2E de credenciales inválidas siguen sumando
+// fallos a la IP del runner, y los demás límites (generación, lotes) también
+// los alcanzaría una suite que corre rápido.
 //
 // EN PRODUCCIÓN SERÍA UN AGUJERO
-// El límite de 5/15min es la única defensa contra fuerza bruta sobre las
-// credenciales de un sistema con expedientes legales reales. Activar esto en
+// El límite de intentos fallidos es la única defensa contra fuerza bruta
+// sobre las credenciales de un sistema con expedientes legales reales. Activar esto en
 // Production o Preview deja el login abierto a intentos ilimitados.
 //
 // TRIPLE CANDADO
@@ -204,7 +222,10 @@ async function getLimiter(
         url: process.env.UPSTASH_REDIS_REST_URL!,
         token: process.env.UPSTASH_REDIS_REST_TOKEN!,
       }),
-      limiter: Ratelimit.slidingWindow(config.maxAttempts, `${config.windowMs} ms`),
+      limiter: Ratelimit.slidingWindow(
+        config.maxAttempts,
+        `${config.windowMs} ms`,
+      ),
       prefix: 'insolventic:rl',
       analytics: false,
     });
@@ -261,6 +282,106 @@ export async function checkRateLimit(
 
 export function getRateLimitKey(action: string, identifier: string): string {
   return `${action}:${identifier}`;
+}
+
+// ---------------------------------------------------------------------------
+// Consultar sin consumir y reiniciar (para el login, que cuenta solo fallos)
+// ---------------------------------------------------------------------------
+
+function peekInMemory(key: string, config: RateLimitConfig): RateLimitResult {
+  const now = Date.now();
+  const entry = rateLimitStore.get(key);
+  if (!entry || now > entry.resetTime) {
+    return {
+      allowed: true,
+      remainingAttempts: config.maxAttempts,
+      resetInMs: 0,
+      degraded: true,
+    };
+  }
+  const remaining = Math.max(0, config.maxAttempts - entry.count);
+  return {
+    allowed: remaining > 0,
+    remainingAttempts: remaining,
+    resetInMs: entry.resetTime - now,
+    degraded: true,
+  };
+}
+
+/**
+ * Dice si a `key` le quedan intentos, **sin consumir ninguno**. Con
+ * `checkRateLimit` para registrar cada fallo, permite que solo los fallos
+ * cuenten. Entre consultar y registrar puede colarse alguna petición
+ * concurrente de más; para frenar fuerza bruta alcanza.
+ */
+export async function peekRateLimit(
+  key: string,
+  config: RateLimitConfig,
+): Promise<RateLimitResult> {
+  if (isRateLimitDisabledForE2E()) {
+    return {
+      allowed: true,
+      remainingAttempts: config.maxAttempts,
+      resetInMs: 0,
+      degraded: false,
+    };
+  }
+
+  const limiter = await getLimiter(config);
+  if (!limiter) return peekInMemory(key, config);
+
+  try {
+    const { remaining, reset } = await limiter.getRemaining(key);
+    return {
+      allowed: remaining > 0,
+      remainingAttempts: remaining,
+      resetInMs: Math.max(0, reset - Date.now()),
+      degraded: false,
+    };
+  } catch (error) {
+    logger.warn('Redis falló — rate limiting degradado a in-memory', {
+      action: 'rate-limit',
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return peekInMemory(key, config);
+  }
+}
+
+/** Vacía la ventana de `key` (en Redis, si está, y en la memoria local). */
+export async function resetRateLimit(
+  key: string,
+  config: RateLimitConfig,
+): Promise<void> {
+  rateLimitStore.delete(key);
+  if (isRateLimitDisabledForE2E()) return;
+
+  const limiter = await getLimiter(config);
+  if (!limiter) return;
+  try {
+    await limiter.resetUsedTokens(key);
+  } catch (error) {
+    // No reiniciar solo deja contados fallos viejos; no vale cortar el login.
+    logger.warn('No se pudo reiniciar el contador de rate limit', {
+      action: 'rate-limit',
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+  }
+}
+
+/**
+ * Claves de los dos contadores de intentos fallidos de inicio de sesión.
+ * El correo se normaliza para que `Ana@X.co` y `ana@x.co ` cuenten juntos.
+ */
+export function clavesLoginFallido(
+  ip: string,
+  centro: string,
+  email: string,
+): { cuenta: string; ip: string } {
+  const correo = email.trim().toLowerCase();
+  return {
+    cuenta: getRateLimitKey('login-fallos', `${ip}:${centro}:${correo}`),
+    ip: getRateLimitKey('login-fallos-ip', ip),
+  };
 }
 
 /** Exported for testing — clears the internal rate limit store */

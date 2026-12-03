@@ -35,16 +35,16 @@ Lo que no tiene evidencia no se marca como verificado.
 
 ## 2. Seguridad y datos
 
-| #   | Criterio                                                       | Estado | Evidencia o qué falta                                                                                     |
-| --- | -------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
-| S1  | Un centro nunca ve ni modifica datos de otro                   | ✅     | Toda consulta va filtrada por centro; tests de aislamiento en las acciones                                |
-| S2  | Cada acción exige sesión y el permiso que corresponde          | ✅     | Tests de permisos por acción                                                                              |
-| S3  | Nadie puede darse más permisos de los que tiene                | ✅     | Tests de los límites de usuarios y roles                                                                  |
-| S4  | Las firmas no están en el código y solo un módulo las lee      | ✅     | Guardián `tests/unit/security/imagenes-privadas-acceso.test.ts`                                           |
-| S5  | Los datos del caso que terminan en un documento se escapan     | ✅     | Escapado en el punto de fusión del mapeo y escenario de inyección en el golden master                     |
-| S6  | Los errores de producción llegan a Sentry sin datos personales | ✅     | Redacción del logger y `src/lib/sentry-scrub.ts`, con tests                                               |
-| S7  | El inicio de sesión limita los intentos                        | ⏳ ⚠️  | ⏳ Faltan en Production las variables de Upstash (P3). ⚠️ Al cargarlas se activa el límite por IP (L1)    |
-| S8  | Revisión de seguridad independiente                            | ✅     | Auditoría independiente del 2026-12-01: sin regresiones; sus hallazgos de código, corregidos en #225–#229 |
+| #   | Criterio                                                       | Estado | Evidencia o qué falta                                                                                      |
+| --- | -------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| S1  | Un centro nunca ve ni modifica datos de otro                   | ✅     | Toda consulta va filtrada por centro; tests de aislamiento en las acciones                                 |
+| S2  | Cada acción exige sesión y el permiso que corresponde          | ✅     | Tests de permisos por acción                                                                               |
+| S3  | Nadie puede darse más permisos de los que tiene                | ✅     | Tests de los límites de usuarios y roles                                                                   |
+| S4  | Las firmas no están en el código y solo un módulo las lee      | ✅     | Guardián `tests/unit/security/imagenes-privadas-acceso.test.ts`                                            |
+| S5  | Los datos del caso que terminan en un documento se escapan     | ✅     | Escapado en el punto de fusión del mapeo y escenario de inyección en el golden master                      |
+| S6  | Los errores de producción llegan a Sentry sin datos personales | ✅     | Redacción del logger y `src/lib/sentry-scrub.ts`, con tests                                                |
+| S7  | El inicio de sesión limita los intentos                        | ⏳     | Cuenta solo los fallos, con tests (`login-solo-fallidos.test.ts`). ⏳ Faltan las variables de Upstash (P3) |
+| S8  | Revisión de seguridad independiente                            | ✅     | Auditoría independiente del 2026-12-01: sin regresiones; sus hallazgos de código, corregidos en #225–#229  |
 
 ## 3. Operación y continuidad
 
@@ -75,10 +75,14 @@ Lo que no tiene evidencia no se marca como verificado.
 
 Se entregan documentadas; ninguna impide el uso.
 
-- **L1. Límite de inicio de sesión por IP.** Son 5 intentos cada 15 minutos
-  por dirección IP, y cuentan también los correctos. Con Upstash activo, una
-  oficina que sale por una sola IP se bloquea al sexto ingreso en 15
-  minutos. Revisar el límite antes de cargar las variables de Upstash.
+- **L1. Bloqueo de una conexión compartida.** El inicio de sesión cuenta
+  solo los intentos fallidos: 5 por correo y conexión, y 30 por conexión
+  sumando todos los correos, cada 15 minutos. Hasta el 2026-12-03 contaba
+  también los correctos, por IP, y una oficina que sale por una sola
+  conexión se habría bloqueado al sexto ingreso. Lo que queda: si desde una
+  conexión se acumulan 30 fallos en 15 minutos, todos los de esa conexión
+  esperan esos 15 minutos. En el uso normal no pasa; si pasa, es una señal
+  de alguien probando contraseñas (RUNBOOK §3.7).
 - **L2. Alertas por correo apagadas.** Llegan a la campana. Encender el
   correo es una decisión, por el tope de envíos de Gmail y por la ráfaga de
   la primera corrida (RUNBOOK §3.6).

@@ -114,7 +114,8 @@ el gestor de contraseñas del centro⟩, nunca dentro de este documento.
 **Limitaciones conocidas que se aceptan** (criterios de aceptación, L1 a
 L6). Se entregan documentadas y con su forma de manejarlas:
 
-- **L1:** límite de inicio de sesión por IP;
+- **L1:** bloqueo de una conexión compartida tras 30 fallos de inicio de
+  sesión en 15 minutos;
 - **L2:** alertas por correo apagadas;
 - **L3:** carpeta de Drive y cierre de sesiones a mano;
 - **L4:** deriva de migraciones;

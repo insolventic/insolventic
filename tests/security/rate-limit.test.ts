@@ -10,6 +10,8 @@
 // Mock de los SDK de Upstash — el módulo real se importa dinámicamente
 // dentro de getLimiter(), así que jest.mock lo intercepta igual.
 const mockLimit = jest.fn();
+const mockGetRemaining = jest.fn();
+const mockResetUsedTokens = jest.fn();
 const mockRatelimitCtor = jest.fn();
 
 jest.mock('@upstash/ratelimit', () => {
@@ -18,6 +20,8 @@ jest.mock('@upstash/ratelimit', () => {
       mockRatelimitCtor(opts);
     }
     limit = mockLimit;
+    getRemaining = mockGetRemaining;
+    resetUsedTokens = mockResetUsedTokens;
     static slidingWindow = jest.fn((max: number, window: string) => ({
       kind: 'slidingWindow',
       max,
@@ -36,8 +40,11 @@ jest.mock('@upstash/redis', () => ({
 import {
   checkRateLimit,
   checkRateLimitInMemory,
+  clavesLoginFallido,
   getRateLimitKey,
+  peekRateLimit,
   RATE_LIMIT_CONFIGS,
+  resetRateLimit,
   _resetRateLimitStore,
 } from '@/lib/rate-limit';
 
@@ -193,7 +200,7 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
 
       const result = await checkRateLimit(
         getRateLimitKey('login', '9.9.9.9'),
-        RATE_LIMIT_CONFIGS.login,
+        RATE_LIMIT_CONFIGS.loginFallidosPorCuenta,
       );
 
       expect(result.allowed).toBe(false);
@@ -242,9 +249,19 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
   });
 
   describe('RATE_LIMIT_CONFIGS', () => {
-    it('should have login config with 5 attempts / 15 min', () => {
-      expect(RATE_LIMIT_CONFIGS.login.maxAttempts).toBe(5);
-      expect(RATE_LIMIT_CONFIGS.login.windowMs).toBe(15 * 60 * 1000);
+    it('login: 5 fallos por cuenta y 30 por IP, cada 15 min', () => {
+      expect(RATE_LIMIT_CONFIGS.loginFallidosPorCuenta).toEqual({
+        windowMs: 15 * 60 * 1000,
+        maxAttempts: 5,
+      });
+      expect(RATE_LIMIT_CONFIGS.loginFallidosPorIp).toEqual({
+        windowMs: 15 * 60 * 1000,
+        maxAttempts: 30,
+      });
+    });
+
+    it('ya no existe el límite de login que contaba todos los intentos', () => {
+      expect(RATE_LIMIT_CONFIGS).not.toHaveProperty('login');
     });
 
     it('should have register config with 3 attempts / 60 min', () => {
@@ -269,10 +286,88 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
     });
   });
 
+  describe('peekRateLimit y resetRateLimit — consultar sin consumir', () => {
+    const config = { windowMs: 60000, maxAttempts: 2 };
+
+    it('in-memory: consultar no gasta intentos', async () => {
+      for (let i = 0; i < 10; i++) {
+        expect((await peekRateLimit('peek:a', config)).allowed).toBe(true);
+      }
+      await checkRateLimit('peek:a', config);
+      expect((await peekRateLimit('peek:a', config)).allowed).toBe(true);
+      await checkRateLimit('peek:a', config);
+      const r = await peekRateLimit('peek:a', config);
+      expect(r.allowed).toBe(false);
+      expect(r.resetInMs).toBeGreaterThan(0);
+    });
+
+    it('in-memory: reiniciar vacía la ventana de esa clave y no de otra', async () => {
+      await checkRateLimit('peek:b', config);
+      await checkRateLimit('peek:b', config);
+      await checkRateLimit('peek:c', config);
+      await checkRateLimit('peek:c', config);
+      await resetRateLimit('peek:b', config);
+      expect((await peekRateLimit('peek:b', config)).allowed).toBe(true);
+      expect((await peekRateLimit('peek:c', config)).allowed).toBe(false);
+    });
+
+    it('Upstash: consulta con getRemaining, no con limit', async () => {
+      enableUpstash();
+      mockGetRemaining.mockResolvedValue({
+        remaining: 0,
+        reset: Date.now() + 60_000,
+        limit: 2,
+      });
+      const r = await peekRateLimit('peek:redis', config);
+      expect(r.allowed).toBe(false);
+      expect(r.degraded).toBe(false);
+      expect(mockGetRemaining).toHaveBeenCalledWith('peek:redis');
+      expect(mockLimit).not.toHaveBeenCalled();
+    });
+
+    it('Upstash: reiniciar llama a resetUsedTokens', async () => {
+      enableUpstash();
+      mockResetUsedTokens.mockResolvedValue(undefined);
+      await resetRateLimit('peek:redis', config);
+      expect(mockResetUsedTokens).toHaveBeenCalledWith('peek:redis');
+    });
+
+    it('Upstash caído: la consulta cae a in-memory y el reinicio no lanza', async () => {
+      enableUpstash();
+      mockGetRemaining.mockRejectedValue(new Error('ECONNREFUSED'));
+      mockResetUsedTokens.mockRejectedValue(new Error('ECONNREFUSED'));
+      const r = await peekRateLimit('peek:caido', config);
+      expect(r.allowed).toBe(true);
+      expect(r.degraded).toBe(true);
+      await expect(
+        resetRateLimit('peek:caido', config),
+      ).resolves.toBeUndefined();
+    });
+
+    it('las claves de login separan cuenta e IP y normalizan el correo', () => {
+      const a = clavesLoginFallido('1.2.3.4', 'armonia', ' Ana@X.co ');
+      const b = clavesLoginFallido('1.2.3.4', 'armonia', 'ana@x.co');
+      const otraIp = clavesLoginFallido('5.6.7.8', 'armonia', 'ana@x.co');
+      const otroCentro = clavesLoginFallido(
+        '1.2.3.4',
+        'constructores-paz',
+        'ana@x.co',
+      );
+      expect(a).toEqual(b);
+      expect(otraIp.cuenta).not.toBe(a.cuenta);
+      expect(otroCentro.cuenta).not.toBe(a.cuenta);
+      expect(otroCentro.ip).toBe(a.ip);
+    });
+  });
+
   describe('Brute-force simulation', () => {
     it('should block login brute-force after 5 attempts', async () => {
-      const key = getRateLimitKey('login', '192.168.1.100');
-      const config = RATE_LIMIT_CONFIGS.login;
+      const key = clavesLoginFallido(
+        '192.168.1.100',
+        'armonia',
+        'a@b.co',
+      ).cuenta;
+      const config = RATE_LIMIT_CONFIGS.loginFallidosPorCuenta;
 
       for (let i = 0; i < 5; i++) {
         const r = await checkRateLimit(key, config);
@@ -326,7 +421,7 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
 
     /** Agota la ventana y devuelve si el intento siguiente pasa. */
     async function exceedsLimit(key: string): Promise<boolean> {
-      const config = RATE_LIMIT_CONFIGS.login; // 5 / 15 min
+      const config = RATE_LIMIT_CONFIGS.loginFallidosPorCuenta; // 5 / 15 min
       for (let i = 0; i < config.maxAttempts; i++) {
         await checkRateLimit(key, config);
       }
@@ -339,13 +434,20 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
 
       // 20 intentos, muy por encima de los 5 de la ventana de login.
       for (let i = 0; i < 20; i++) {
-        const r = await checkRateLimit('login:runner-ip', RATE_LIMIT_CONFIGS.login);
+        const r = await checkRateLimit(
+          'login:runner-ip',
+          RATE_LIMIT_CONFIGS.loginFallidosPorCuenta,
+        );
         expect(r.allowed).toBe(true);
       }
     });
 
     it('MANTIENE el limite sin E2E_DISABLE_RATE_LIMIT', async () => {
-      setEnv({ CI: 'true', E2E_DISABLE_RATE_LIMIT: undefined, VERCEL: undefined });
+      setEnv({
+        CI: 'true',
+        E2E_DISABLE_RATE_LIMIT: undefined,
+        VERCEL: undefined,
+      });
       expect(await exceedsLimit('login:sin-var')).toBe(false);
     });
 
@@ -366,9 +468,12 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
 
     it('no altera RATE_LIMIT_CONFIGS en ningun caso', async () => {
       setEnv({ CI: 'true', E2E_DISABLE_RATE_LIMIT: '1', VERCEL: undefined });
-      await checkRateLimit('login:config-intacta', RATE_LIMIT_CONFIGS.login);
+      await checkRateLimit(
+        'login:config-intacta',
+        RATE_LIMIT_CONFIGS.loginFallidosPorCuenta,
+      );
 
-      expect(RATE_LIMIT_CONFIGS.login).toEqual({
+      expect(RATE_LIMIT_CONFIGS.loginFallidosPorCuenta).toEqual({
         windowMs: 15 * 60 * 1000,
         maxAttempts: 5,
       });
