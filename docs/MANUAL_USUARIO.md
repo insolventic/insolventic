@@ -732,7 +732,7 @@ _Figura 9-1. Reporte Estado de Casos._
 
 `Usuarios` (permiso requerido; ver [Figura 10-1](#figura-10-1) y [Figura 10-2](#figura-10-2)):
 
-- Crear usuario: nombre completo, correo electrónico, teléfono, tarjeta profesional, dirección y rol (obligatorios: nombre, correo y rol). El sistema le envía al usuario un correo con un enlace de activación, válido por 48 horas, para que fije su contraseña.
+- Crear usuario: nombre completo, correo electrónico, teléfono, tarjeta profesional, dirección y rol. Todos son obligatorios, aunque la pantalla marque con `*` solo nombre, correo y rol. El sistema le envía al usuario un correo con un enlace de activación, válido por 48 horas, para que fije su contraseña.
 - Asignar rol.
 - **Columna Términos:** muestra si cada usuario aceptó la versión vigente de los términos y de la política (ver 1.1). Dice **Al día** o **Pendiente**, y debajo, por documento, si la aceptó, si la que aceptó es una versión anterior o si está pendiente, con la versión y la fecha.
 - **Cambio de correo:** si se cambia el correo de un usuario, la dirección anterior recibe un aviso, y la auditoría registra el correo anterior y el nuevo.
