@@ -34,6 +34,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - **Papelera de casos.** Eliminar un caso ya no lo borra: lo manda a una papelera, desde donde se puede restaurar tal como estaba. Mientras está en la papelera no aparece en listados, búsquedas, reportes, alertas, pagos ni documentos, y no se puede modificar. La papelera la ve quien puede eliminar casos. (#185)
 - **Eliminación definitiva** desde la papelera, con un permiso nuevo ("Eliminar casos definitivamente") que se asigna solo al rol Administrador. Pide escribir el número del caso y queda en la auditoría. Existe para poder cumplir una solicitud de supresión de datos. (#185)
 - **Cambio de correo de un usuario**: la auditoría registra qué campos cambiaron, y el correo anterior recibe un aviso. (#174)
+- **Aviso de choque de horario entre audiencias.** Al programar o reprogramar una audiencia, el diálogo avisa si el operador del caso ya tiene otra a menos de una hora, o una del mismo día sin hora registrada. Es solo un aviso: se puede guardar igual. Si quien programa no puede ver el otro caso, el aviso muestra solo la hora. (#232)
 
 ### Changed
 
@@ -60,6 +61,8 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - **Pagos por expediente**: las acciones de pagos aplican el mismo alcance por caso que el resto de la app. Antes, un usuario cliente veía los pagos de todo el centro. (#189)
 - **El seed ya no crea usuarios con una contraseña conocida**, y solo corre contra una base de prueba local. (#184)
 - Dependencias al día dentro de sus versiones: `next` 15.5.29 y `@sentry/nextjs` 10.78, que cierran las dos vulnerabilidades críticas de `npm audit`. Las que quedan piden un cambio de versión mayor (`prisma` 7, `puppeteer-core` 25, `next` 16, `nodemailer` 10) y van aparte. (#186)
+- **La escritura de la auditoría deja de ser una acción que el navegador pueda invocar.** Pasa a un módulo interno del servidor, y un test impide que vuelva a quedar expuesta. (#226)
+- **Los comprobantes de pago se validan por su contenido**, no solo por la extensión: un archivo cualquiera renombrado a `.pdf` se rechaza. (#226)
 - `zod` queda fijado en 4.1.12 exacto: 4.6 cambia cómo se validan los campos opcionales con preprocess y `updateCase` empieza a rechazar ediciones válidas (58 tests en rojo). Subirlo es un cambio propio, no una actualización de rutina.
 
 ### Fixed
@@ -112,6 +115,12 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
   (#191, en producción desde el 2026-11-13)
 
 - **La Hoja Guía ya no imprime el texto de ayuda en la caja de observaciones**, que el centro llena a mano: el PDF salía con «Escriba aquí las observaciones finales...» dentro. (#216)
+- **Las alertas de audiencia próxima y de pago vencido vuelven a generarse.** El proceso diario buscaba los casos con un identificador de centro que no es el que guardan los casos, así que respondía bien sin revisar ninguno. Ahora recorre los centros de la base. La primera corrida genera de una vez los avisos acumulados. El envío por correo depende de que esté activado (`ALERTS_EMAIL_ENABLED`); sin eso, los avisos quedan en la campana. (#225)
+- **Crear un caso ya no deja en 0 los ingresos y gastos de la ficha del deudor.** El asistente mandaba ceros en los campos que no muestra. Ahora, sin dato, la ficha no se toca. (#223)
+- **El detalle del caso muestra los ingresos y gastos del deudor**, como la Solicitud, y no $0. (#228)
+- **La Solicitud de Insolvencia ya no imprime «Invalid Date»** en el mes del pago extraordinario cuando la fecha es un texto, como «Diciembre de cada año». El texto queda en la fecha y el mes muestra «—». (#221, #227)
+- **Los ocho datos que se dictan en la audiencia salen como un blanco para llenar a mano**, y no como un hueco: el día, mes y hora de la próxima audiencia, la persona a la que se cede la palabra, las pruebas y los tres hechos del Fracaso por Impugnación, cuya sección HECHOS salía vacía. (#222)
+- **La cobertura de placeholders cuenta como vacío cualquier blanco**, `''` y `N/A`. Antes, los blancos de 20 guiones bajos contaban como llenos y la cobertura salía más alta de lo real. (#227)
 
 ### Observabilidad
 
@@ -124,6 +133,14 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - Las migraciones de Prisma se escriben en disco siempre en LF, para que su checksum sea el mismo en Windows que en el build de producción. (#211)
 - **Script de release con guardas** (`scripts/release/release.sh`) y su procedimiento en `docs/RUNBOOK.md` §8: ensayo sobre una rama de Neon creada desde producción, respaldo validado, migración con confirmación explícita y comprobación de que el commit se puede publicar antes de tocar producción. (#214, #219)
 - **El test que protege el acceso a las firmas** es una frontera de módulo: solo un archivo consulta la tabla y ninguna página ni ruta de API importa el resolver, y detecta las formas conocidas de esquivarlo. (#218, #220)
+- **Procedimiento de release:**
+  - el ensayo usa una carpeta de Drive descartable y nunca genera documentos sobre casos copiados de producción;
+  - el runbook cubre qué hacer si algo falla después de migrar, e incluye una plantilla del registro del release;
+  - hay un modo de solo lectura, `fichas-en-cero`, que lista por centro los expedientes afectados por el bug de #223, sin nombres ni cédulas.
+
+  (#224)
+
+- **Las notas del GitHub Release salen solo de esta sección del CHANGELOG.** El workflow falla si no existe. El caso de prueba de la verificación se purga, y su carpeta de Drive se borra, al terminar. (#229)
 
 ## [1.0.0-rc.2] - 2026-11-08
 
