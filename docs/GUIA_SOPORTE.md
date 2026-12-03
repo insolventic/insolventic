@@ -61,13 +61,11 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
 - **Escalar** si pasa seguido en un mismo centro: es una configuración, y el
   límite puede ser demasiado bajo para el tamaño de la oficina.
 
-**S-3. «No me llegó el correo de activación» o «el enlace me lleva al inicio».**
+**S-3. «No me llegó el correo de activación.»**
 
 - Mirar la carpeta de spam.
-- **Problema conocido:** el enlace del correo de alta lleva al inicio si el
-  navegador nunca entró a INSOLVENTIC. La persona entra a la aplicación,
-  elige su centro y vuelve a abrir el enlace, o usa directamente
-  **¿Olvidaste tu contraseña?**, que funciona.
+- Si no está, la persona entra a la aplicación, elige su centro y usa
+  **¿Olvidaste tu contraseña?** con el correo con que se la dio de alta.
 - El enlace de activación vale 48 horas. Si venció, también sirve
   **¿Olvidaste tu contraseña?**.
 - **Escalar** si tampoco llega el correo de recuperación (RUNBOOK §3.5).

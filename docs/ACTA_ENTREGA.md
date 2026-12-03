@@ -112,15 +112,14 @@ el gestor de contraseñas del centro⟩, nunca dentro de este documento.
 - ☐ Verificación manual de los reportes con datos reales (criterio F8).
 
 **Limitaciones conocidas que se aceptan** (criterios de aceptación, L1 a
-L7). Se entregan documentadas y con su forma de manejarlas:
+L6). Se entregan documentadas y con su forma de manejarlas:
 
-- **L1:** enlace de activación de usuarios nuevos;
-- **L2:** límite de inicio de sesión por IP;
-- **L3:** alertas por correo apagadas;
-- **L4:** carpeta de Drive y cierre de sesiones a mano;
-- **L5:** deriva de migraciones;
-- **L6:** plan de Vercel;
-- **L7:** un centro nuevo exige desarrollo.
+- **L1:** límite de inicio de sesión por IP;
+- **L2:** alertas por correo apagadas;
+- **L3:** carpeta de Drive y cierre de sesiones a mano;
+- **L4:** deriva de migraciones;
+- **L5:** plan de Vercel;
+- **L6:** un centro nuevo exige desarrollo.
 
 Quedan para después de la 1.0.0, con issue abierto: #230, #231, #3, #9, #16,
 #7 y #17.

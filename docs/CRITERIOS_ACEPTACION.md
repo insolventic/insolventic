@@ -26,10 +26,10 @@ Lo que no tiene evidencia no se marca como verificado.
 | F4  | Documentos guardados en Google Drive, en la carpeta del caso                                          | ✅     | Tests de `case-folder.ts`. Producción genera y sube desde el 2026-11-13                                                                                          |
 | F5  | Audiencias: programar, reprogramar, cancelar, calendario y aviso de choque de horario                 | ✅     | Tests unitarios y `tests/db/choque-audiencias.db.test.ts` en CI                                                                                                  |
 | F6  | Trazabilidad de pagos: cronograma, registro, comprobantes y estados                                   | ✅     | Tests de las acciones de pagos; los comprobantes se validan por contenido                                                                                        |
-| F7  | Alertas de audiencia próxima y de pago vencido en la campana                                          | ✅     | `tests/db/cron-alertas-centros.db.test.ts` en CI, con centros identificados como en producción. El correo está apagado a propósito (ver ⚠️ L3)                   |
+| F7  | Alertas de audiencia próxima y de pago vencido en la campana                                          | ✅     | `tests/db/cron-alertas-centros.db.test.ts` en CI, con centros identificados como en producción. El correo está apagado a propósito (ver ⚠️ L2)                   |
 | F8  | Reportes y exportación                                                                                | ⏳     | Sin tests propios, salvo los montos del reporte de trazabilidad de pagos. Falta una verificación manual de cada reporte con datos reales, a cargo de los centros |
 | F9  | Papelera de casos: restaurar y eliminación definitiva                                                 | ✅     | `tests/unit/cases/papelera.test.ts` y `tests/db/papelera-casos.db.test.ts`                                                                                       |
-| F10 | Usuarios, roles y permisos administrables por cada centro                                             | ✅ ⚠️  | Tests de los límites de permisos. Limitación: el enlace de activación de un usuario nuevo (⚠️ L1)                                                                |
+| F10 | Usuarios, roles y permisos administrables por cada centro                                             | ✅     | Tests de los límites de permisos; el enlace de activación, de punta a punta contra Postgres (`tests/db/enlace-activacion.db.test.ts`, #237)                      |
 | F11 | Auditoría de las acciones críticas                                                                    | ✅     | Tests de las acciones que la escriben, y un guardián que impide que la escritura quede expuesta al navegador                                                     |
 | F12 | Aceptación registrada de los términos de uso y de la política de privacidad                           | ✅ ⏳  | El mecanismo está probado. Los textos están en borrador hasta la revisión legal (⏳ P1)                                                                          |
 
@@ -43,7 +43,7 @@ Lo que no tiene evidencia no se marca como verificado.
 | S4  | Las firmas no están en el código y solo un módulo las lee      | ✅     | Guardián `tests/unit/security/imagenes-privadas-acceso.test.ts`                                           |
 | S5  | Los datos del caso que terminan en un documento se escapan     | ✅     | Escapado en el punto de fusión del mapeo y escenario de inyección en el golden master                     |
 | S6  | Los errores de producción llegan a Sentry sin datos personales | ✅     | Redacción del logger y `src/lib/sentry-scrub.ts`, con tests                                               |
-| S7  | El inicio de sesión limita los intentos                        | ⏳ ⚠️  | ⏳ Faltan en Production las variables de Upstash (P3). ⚠️ Al cargarlas se activa el límite por IP (L2)    |
+| S7  | El inicio de sesión limita los intentos                        | ⏳ ⚠️  | ⏳ Faltan en Production las variables de Upstash (P3). ⚠️ Al cargarlas se activa el límite por IP (L1)    |
 | S8  | Revisión de seguridad independiente                            | ✅     | Auditoría independiente del 2026-12-01: sin regresiones; sus hallazgos de código, corregidos en #225–#229 |
 
 ## 3. Operación y continuidad
@@ -56,7 +56,7 @@ Lo que no tiene evidencia no se marca como verificado.
 | O4  | El respaldo se puede restaurar entero                                    | ✅ ⏳  | ✅ Procedimiento probado sobre preview el 2026-12-03: 29 tablas iguales (RUNBOOK §3.1). ⏳ Falta con un respaldo de producción (P4) |
 | O5  | Hay un runbook para los incidentes conocidos                             | ✅     | `docs/RUNBOOK.md`                                                                                                                   |
 | O6  | Inventario de servicios y de quién queda a cargo                         | ✅ ⏳  | ✅ Inventario en el RUNBOOK §0.2. ⏳ Planes, dueños y contactos (P5)                                                                |
-| O7  | Las migraciones reproducen la base desde cero                            | ⚠️     | Deriva conocida (L5)                                                                                                                |
+| O7  | Las migraciones reproducen la base desde cero                            | ⚠️     | Deriva conocida (L4)                                                                                                                |
 | O8  | Comportamiento bajo carga medido                                         | ⏳     | Los escenarios de k6 existen (`tests/load/`) pero no se corrieron contra un entorno con datos                                       |
 
 ## 4. Documentación
@@ -75,30 +75,25 @@ Lo que no tiene evidencia no se marca como verificado.
 
 Se entregan documentadas; ninguna impide el uso.
 
-- **L1. Enlace de activación.** El correo de alta de un usuario nuevo lleva
-  un enlace que, en un navegador que nunca entró a la aplicación, termina en
-  la página de inicio. La salida es **¿Olvidaste tu contraseña?** (manual de
-  administrador §1.1). El asunto del correo muestra un identificador interno
-  en lugar del nombre del centro.
-- **L2. Límite de inicio de sesión por IP.** Son 5 intentos cada 15 minutos
+- **L1. Límite de inicio de sesión por IP.** Son 5 intentos cada 15 minutos
   por dirección IP, y cuentan también los correctos. Con Upstash activo, una
   oficina que sale por una sola IP se bloquea al sexto ingreso en 15
   minutos. Revisar el límite antes de cargar las variables de Upstash.
-- **L3. Alertas por correo apagadas.** Llegan a la campana. Encender el
+- **L2. Alertas por correo apagadas.** Llegan a la campana. Encender el
   correo es una decisión, por el tope de envíos de Gmail y por la ráfaga de
   la primera corrida (RUNBOOK §3.6).
-- **L4. Lo que no se borra solo:**
+- **L3. Lo que no se borra solo:**
   - la carpeta de Drive de un caso eliminado definitivamente, que se borra a
     mano;
   - cerrar las sesiones de un usuario, que no tiene botón en la aplicación.
-- **L5. Deriva de migraciones.** Unos 30 objetos de la base no los crea
+- **L4. Deriva de migraciones.** Unos 30 objetos de la base no los crea
   ninguna migración. No afecta a producción; afecta a levantar una base
   desde cero. Está bloqueada por el acceso a Neon (`docs/ROADMAP.md` §Fase 3).
-- **L6. Plataforma.**
+- **L5. Plataforma.**
   - El plan Hobby de Vercel limita cada operación a 60 segundos, y por eso
     los lotes grandes de documentos se parten (issue #3).
   - Hobby es para uso no comercial: hay que decidir el plan (P2).
-- **L7. Centros.** Agregar un tercer centro exige desarrollo (manual de
+- **L6. Centros.** Agregar un tercer centro exige desarrollo (manual de
   administrador §9). El membrete de cada centro se cambia en el código.
 
 ## Pendientes (⏳)

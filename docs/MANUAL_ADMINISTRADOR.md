@@ -28,8 +28,10 @@ según la acción.
 
 ### 1.1 Dar de alta a una persona
 
-1. **Usuarios → Nuevo Usuario.** Son obligatorios el nombre, el correo y el
-   rol.
+1. **Usuarios → Nuevo Usuario.** Hay que llenar todos los campos: nombre,
+   correo, teléfono, tarjeta profesional, dirección y rol. La pantalla marca
+   con `*` solo nombre, correo y rol, pero sin los otros tres no deja crear la
+   cuenta.
 2. El sistema crea la cuenta **sin contraseña** y le envía a esa persona un
    correo con un enlace de activación. El enlace vale **48 horas**, y con él
    la persona fija su contraseña.
@@ -44,19 +46,6 @@ El correo sale de la cuenta de Google del sistema (RUNBOOK §0). Si no llega:
   enlace vale **30 minutos**.
 - **Si tampoco llega ese correo,** es un problema del envío: avisar al
   administrador técnico (RUNBOOK §3.5).
-
-> ⚠️ **Problema conocido (2026-12-03).** El enlace del correo de alta
-> identifica al centro con un dato que la pantalla de nueva contraseña no
-> reconoce. En un navegador que nunca entró a INSOLVENTIC, abrir el enlace
-> lleva a la página de inicio en lugar del formulario. Mientras no se
-> corrija, la persona tiene dos salidas:
->
-> - entrar primero a la aplicación, elegir su centro y volver a abrir el
->   enlace;
-> - usar directamente **¿Olvidaste tu contraseña?**, que no tiene el problema.
->
-> El asunto del mismo correo muestra ese identificador en lugar del nombre
-> del centro.
 
 **La aplicación no avisa si el correo de alta no salió.** La cuenta queda
 creada igual. Si alguien dice que no recibió nada, el camino es el de arriba.
@@ -314,8 +303,9 @@ código en todos ellos:
 
 Hay una trampa ya documentada: en la base, el centro de cada caso se guarda
 con un identificador interno, no con el nombre corto del centro. Ver
-`docs/CHECKPOINT_2026-10-09.md`. Es la misma causa del problema conocido del
-§1.1 y del arreglo de las alertas (#225).
+`docs/CHECKPOINT_2026-10-09.md`. Esa diferencia ya causó dos errores: las
+alertas que no salían (#225) y el enlace de activación de usuarios nuevos que
+no abría (#237).
 
 ---
 
