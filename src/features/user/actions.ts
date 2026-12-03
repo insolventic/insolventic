@@ -175,7 +175,7 @@ export async function createUser(input: unknown): Promise<{
   error?: string;
 }> {
   try {
-    const { user, tenantId } = await authenticateUser();
+    const { user, tenantId, tenantSlug } = await authenticateUser();
 
     // Check permission
     if (!user.permissions.includes(P.CREAR_USUARIOS)) {
@@ -262,14 +262,18 @@ export async function createUser(input: unknown): Promise<{
       },
     });
 
-    const activationUrl = `${process.env.APP_URL || 'http://localhost:3000'}/reset-password?token=${activationToken}&db=${tenantId}`;
+    // El enlace y el correo identifican al centro por su slug: la pantalla de
+    // nueva contraseña y `resetPassword` lo buscan así. Con `tenantId` (el cuid)
+    // el enlace no servía en un navegador sin centro guardado. El token sí se
+    // guarda con `tenantId`, que es con lo que `resetPassword` lo compara.
+    const activationUrl = `${process.env.APP_URL || 'http://localhost:3000'}/reset-password?token=${activationToken}&db=${tenantSlug}`;
 
     await emailService.sendUserCreatedEmail(createdUser.email, {
       name: createdUser.name,
       email: createdUser.email,
       activationUrl,
       roleName: createdUser.role.name,
-      database: tenantId,
+      database: tenantSlug,
       createdBy: user.name,
       expiresIn: '48 horas',
     });
