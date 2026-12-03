@@ -30,11 +30,18 @@ según la acción.
 
 1. **Usuarios → Nuevo Usuario.** Hay que llenar todos los campos, marcados
    con `*`: nombre, correo, teléfono, tarjeta profesional, dirección y rol.
-2. El sistema crea la cuenta **sin contraseña** y le envía a esa persona un
-   correo con un enlace de activación. El enlace vale **48 horas**, y con él
-   la persona fija su contraseña.
-3. Hasta que la fije, el inicio de sesión le responde que debe establecer
-   una contraseña nueva.
+2. El sistema crea la cuenta con una contraseña al azar que nadie conoce, y
+   le envía a esa persona un correo con un enlace de activación. El enlace
+   vale **48 horas**, y con él la persona fija su contraseña.
+3. **Hasta que la fije, no puede entrar con ninguna contraseña:** el inicio
+   de sesión le responde «Credenciales inválidas», igual que ante una
+   contraseña equivocada, y cada intento cuenta para el bloqueo de §1.4 (5
+   en 15 minutos). Conviene decírselo al darla de alta: que no pruebe
+   contraseñas, que abra el correo.
+4. **Si quedó bloqueada** por probar, que espere los minutos que indica el
+   mensaje. Mientras tanto puede fijar su contraseña con el enlace de
+   activación o con **¿Olvidaste tu contraseña?**, que no dependen de ese
+   bloqueo; el del inicio de sesión sigue hasta que pasen esos minutos.
 
 El correo sale de la cuenta de Google del sistema (RUNBOOK §0). Si no llega:
 

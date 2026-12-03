@@ -285,65 +285,56 @@ export function getRateLimitKey(action: string, identifier: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Consultar sin consumir y reiniciar (para el login, que cuenta solo fallos)
+// Devolver un intento y reiniciar (para el login, que cuenta solo fallos)
 // ---------------------------------------------------------------------------
 
-function peekInMemory(key: string, config: RateLimitConfig): RateLimitResult {
-  const now = Date.now();
-  const entry = rateLimitStore.get(key);
-  if (!entry || now > entry.resetTime) {
-    return {
-      allowed: true,
-      remainingAttempts: config.maxAttempts,
-      resetInMs: 0,
-      degraded: true,
-    };
-  }
-  const remaining = Math.max(0, config.maxAttempts - entry.count);
-  return {
-    allowed: remaining > 0,
-    remainingAttempts: remaining,
-    resetInMs: entry.resetTime - now,
-    degraded: true,
-  };
-}
-
 /**
- * Dice si a `key` le quedan intentos, **sin consumir ninguno**. Con
- * `checkRateLimit` para registrar cada fallo, permite que solo los fallos
- * cuenten. Entre consultar y registrar puede colarse alguna petición
- * concurrente de más; para frenar fuerza bruta alcanza.
+ * Devuelve el intento que `checkRateLimit` consumió de `key`.
+ *
+ * POR QUÉ. El login cuenta solo los intentos fallidos, pero no puede saber si
+ * un intento falla hasta comparar la contraseña, y eso con bcrypt tarda unos
+ * 250 ms. La primera versión (#238) consultaba el contador sin consumir y
+ * registraba el fallo después de bcrypt: todas las peticiones que llegaban en
+ * paralelo dentro de esa ventana veían el contador sin tocar, y un atacante
+ * con 200 peticiones simultáneas probaba 200 contraseñas, no 5. Ahora el login
+ * consume ANTES de mirar la contraseña (en Redis es un script atómico; en
+ * memoria, una operación síncrona) y devuelve el intento cuando resulta no
+ * haber sido un fallo: credenciales correctas, o un error interno.
+ *
+ * Solo devuelve si el consumo fue efectivo (`consumo.allowed`), y en el mismo
+ * backend que lo consumió (`consumo.degraded`): si Redis falló al consumir, el
+ * intento se contó en memoria y ahí se devuelve.
+ *
+ * En Redis, `limit(key, { rate: -1 })` descuenta sin comprobar el tope
+ * (`@upstash/ratelimit` 2.x). Si el intento se consumió justo antes de que
+ * cambiara la ventana, se descuenta de la nueva: a lo sumo regala un intento,
+ * una vez cada 15 minutos.
  */
-export async function peekRateLimit(
+export async function devolverIntento(
   key: string,
   config: RateLimitConfig,
-): Promise<RateLimitResult> {
-  if (isRateLimitDisabledForE2E()) {
-    return {
-      allowed: true,
-      remainingAttempts: config.maxAttempts,
-      resetInMs: 0,
-      degraded: false,
-    };
+  consumo: RateLimitResult,
+): Promise<void> {
+  if (!consumo.allowed || isRateLimitDisabledForE2E()) return;
+
+  const limiter = consumo.degraded ? null : await getLimiter(config);
+  if (!limiter) {
+    const entry = rateLimitStore.get(key);
+    if (entry && Date.now() <= entry.resetTime && entry.count > 0) {
+      entry.count--;
+    }
+    return;
   }
 
-  const limiter = await getLimiter(config);
-  if (!limiter) return peekInMemory(key, config);
-
   try {
-    const { remaining, reset } = await limiter.getRemaining(key);
-    return {
-      allowed: remaining > 0,
-      remainingAttempts: remaining,
-      resetInMs: Math.max(0, reset - Date.now()),
-      degraded: false,
-    };
+    await limiter.limit(key, { rate: -1 });
   } catch (error) {
-    logger.warn('Redis falló — rate limiting degradado a in-memory', {
+    // No devolverlo solo deja contado un intento de más; no vale cortar el
+    // login por eso.
+    logger.warn('No se pudo devolver el intento al rate limit', {
       action: 'rate-limit',
       reason: error instanceof Error ? error.message : 'unknown',
     });
-    return peekInMemory(key, config);
   }
 }
 

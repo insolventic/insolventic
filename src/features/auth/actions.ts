@@ -17,8 +17,8 @@ import { headers } from 'next/headers';
 import {
   checkRateLimit,
   clavesLoginFallido,
+  devolverIntento,
   getRateLimitKey,
-  peekRateLimit,
   RATE_LIMIT_CONFIGS,
   resetRateLimit,
 } from '@/lib/rate-limit';
@@ -153,6 +153,9 @@ async function getClientIp(): Promise<string> {
 }
 
 export async function loginUser(input: unknown): Promise<AuthResult> {
+  // Si el login se corta por un error, el intento que ya se consumió no fue
+  // un fallo de contraseña: el `catch` lo devuelve.
+  let devolverSiSeCorta: (() => Promise<void>) | null = null;
   try {
     // Action no autenticada: sembrar el contexto aquí directamente.
     await seedRequestContextFromHeaders();
@@ -162,16 +165,26 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
     const tenantIdValue = tenantId as TenantId;
 
     // Límite de intentos: cuentan solo los FALLIDOS, por cuenta y por IP
-    // (ver RATE_LIMIT_CONFIGS.loginFallidosPorCuenta). Se consulta sin
-    // consumir; cada fallo se registra abajo, y un ingreso correcto reinicia
-    // el contador de su cuenta.
+    // (ver RATE_LIMIT_CONFIGS.loginFallidosPorCuenta). Se CONSUME un intento
+    // de cada contador antes de mirar la contraseña, y se devuelve si no fue
+    // un fallo (ver `devolverIntento`). Consultar primero y registrar el fallo
+    // después de bcrypt dejaba pasar todas las peticiones paralelas.
     const ip = await getClientIp();
     const claves = clavesLoginFallido(ip, tenantIdValue, email);
+    const CUENTA = RATE_LIMIT_CONFIGS.loginFallidosPorCuenta;
+    const IP = RATE_LIMIT_CONFIGS.loginFallidosPorIp;
     const [porCuenta, porIp] = await Promise.all([
-      peekRateLimit(claves.cuenta, RATE_LIMIT_CONFIGS.loginFallidosPorCuenta),
-      peekRateLimit(claves.ip, RATE_LIMIT_CONFIGS.loginFallidosPorIp),
+      checkRateLimit(claves.cuenta, CUENTA),
+      checkRateLimit(claves.ip, IP),
     ]);
     if (!porCuenta.allowed || !porIp.allowed) {
+      // Un intento bloqueado no prueba ninguna contraseña: no suma. Sin esto,
+      // alguien que reintenta con su cuenta bloqueada gastaría el cupo de la
+      // conexión de toda la oficina.
+      await Promise.all([
+        devolverIntento(claves.cuenta, CUENTA, porCuenta),
+        devolverIntento(claves.ip, IP, porIp),
+      ]);
       const esperaMs = Math.max(
         porCuenta.allowed ? 0 : porCuenta.resetInMs,
         porIp.allowed ? 0 : porIp.resetInMs,
@@ -197,14 +210,14 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
       };
     }
 
-    const registrarFallo = () =>
-      Promise.all([
-        checkRateLimit(
-          claves.cuenta,
-          RATE_LIMIT_CONFIGS.loginFallidosPorCuenta,
-        ),
-        checkRateLimit(claves.ip, RATE_LIMIT_CONFIGS.loginFallidosPorIp),
+    // Desde acá el intento ya está contado como fallo: los caminos de
+    // credenciales inválidas no tienen que hacer nada más.
+    devolverSiSeCorta = async () => {
+      await Promise.all([
+        devolverIntento(claves.cuenta, CUENTA, porCuenta),
+        devolverIntento(claves.ip, IP, porIp),
       ]);
+    };
 
     // Get tenant information
     const tenant = await prisma.tenant.findUnique({
@@ -212,7 +225,6 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
     });
 
     if (!tenant) {
-      await registrarFallo();
       return {
         success: false,
         message: 'Tenant no encontrado.',
@@ -241,7 +253,6 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
     });
 
     if (!user?.password) {
-      await registrarFallo();
       return {
         success: false,
         message: 'Credenciales inválidas. Verifique su correo y contraseña.',
@@ -250,20 +261,21 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
 
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      await registrarFallo();
       return {
         success: false,
         message: 'Credenciales inválidas. Verifique su correo y contraseña.',
       };
     }
 
-    // Credenciales correctas: los fallos anteriores de esta cuenta ya no
-    // cuentan. El contador por IP no se toca: un atacante no lo vacía
-    // entrando con una cuenta propia.
-    await resetRateLimit(
-      claves.cuenta,
-      RATE_LIMIT_CONFIGS.loginFallidosPorCuenta,
-    );
+    // Credenciales correctas: no fue un fallo. La cuenta se vacía entera (sus
+    // fallos anteriores ya no cuentan); del contador por IP solo se devuelve
+    // este intento, así que un atacante no lo vacía entrando con una cuenta
+    // propia. Después de esto, un error ya no devuelve nada más.
+    devolverSiSeCorta = null;
+    await Promise.all([
+      resetRateLimit(claves.cuenta, CUENTA),
+      devolverIntento(claves.ip, IP, porIp),
+    ]);
 
     // Force password change for accounts created by admin
     if ((user as Record<string, unknown>).mustChangePassword) {
@@ -311,6 +323,9 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
       user: sessionData,
     };
   } catch (error) {
+    if (devolverSiSeCorta) {
+      await devolverSiSeCorta().catch(() => {});
+    }
     logger.error('Login error', error);
     return {
       success: false,

@@ -38,7 +38,7 @@ _Figura 1-3. Mensaje cuando el correo o la contraseña no coinciden._
 
 - ① Mensaje de credenciales inválidas.
 
-Mientras la cuenta tenga pendiente fijar su contraseña (ver el paso 4), el formulario tampoco deja entrar y muestra el aviso de la [Figura 1-4](#figura-1-4).
+Mientras la cuenta tenga pendiente fijar su contraseña (ver el paso 4), el formulario responde «Credenciales inválidas» a cualquier contraseña, como en la [Figura 1-3](#figura-1-3): la cuenta nace con una contraseña al azar que nadie conoce. No pruebes contraseñas: cada intento cuenta para el bloqueo de 5 intentos en 15 minutos. Abre el correo de activación o usa **¿Olvidaste tu contraseña?**. El aviso de la [Figura 1-4](#figura-1-4) solo aparece si se escribe la contraseña provisional, algo que no pasa con las cuentas creadas desde **Usuarios**.
 
 <a id="figura-1-4"></a>
 <img src="manual-usuario/img/01-ingreso/01-ingreso-04-contrasena-pendiente.png" alt="Formulario de inicio de sesión con el aviso Debe establecer una nueva contraseña, que remite al enlace de activación enviado por correo o a la recuperación de contraseña." width="488">

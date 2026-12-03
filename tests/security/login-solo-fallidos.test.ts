@@ -16,6 +16,15 @@
  *   la IP. Es la defensa contra probar una contraseña en muchos correos.
  *
  * Un ingreso correcto reinicia el contador de su cuenta.
+ *
+ * El intento se CONSUME antes de comparar la contraseña y se devuelve si no fue
+ * un fallo. La primera versión consultaba sin consumir y registraba el fallo
+ * después de bcrypt: N peticiones en paralelo probaban N contraseñas (hallazgo
+ * A2 de la auditoría del 2026-12-03). Los tests de «en paralelo» lo fijan.
+ *
+ * Este archivo corre sin Upstash (contador en memoria, el modo de hoy en
+ * Production hasta cargar P3). El mismo flujo con Upstash está en
+ * `login-limite-upstash.test.ts`.
  */
 jest.mock('next/headers', () => require('../__mocks__/next-headers'));
 jest.mock('next/cache', () => require('../__mocks__/next-cache'));
@@ -128,6 +137,86 @@ describe('límite de inicio de sesión', () => {
       );
     }
     expect((await entrar('olvidadiza@centro.test')).success).toBe(true);
+  });
+
+  it('en paralelo: 20 intentos a la vez contra una cuenta solo prueban 5 contraseñas', async () => {
+    const compare = jest.spyOn(bcrypt, 'compare');
+
+    const resultados = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        entrar('victima@centro.test', `mala-${i}`),
+      ),
+    );
+
+    expect(compare).toHaveBeenCalledTimes(
+      RATE_LIMIT_CONFIGS.loginFallidosPorCuenta.maxAttempts,
+    );
+    expect(resultados.filter(bloqueado)).toHaveLength(15);
+    expect(bloqueado(await entrar('victima@centro.test'))).toBe(true);
+    compare.mockRestore();
+  });
+
+  it('en paralelo: 100 intentos a correos distintos desde una IP solo prueban 30', async () => {
+    const compare = jest.spyOn(bcrypt, 'compare');
+
+    await Promise.all(
+      Array.from({ length: 100 }, (_, i) =>
+        entrar(`objetivo${i}@centro.test`, 'mala'),
+      ),
+    );
+
+    expect(compare).toHaveBeenCalledTimes(
+      RATE_LIMIT_CONFIGS.loginFallidosPorIp.maxAttempts,
+    );
+    compare.mockRestore();
+  });
+
+  it('los ingresos correctos no gastan el cupo de la conexión', async () => {
+    for (let i = 0; i < 50; i++) {
+      expect((await entrar(`persona${i}@centro.test`)).success).toBe(true);
+    }
+    // Los 30 fallos del cupo de la IP siguen enteros.
+    const max = RATE_LIMIT_CONFIGS.loginFallidosPorIp.maxAttempts;
+    for (let i = 0; i < max; i++) {
+      expect(bloqueado(await entrar(`otro${i}@centro.test`, 'mala'))).toBe(
+        false,
+      );
+    }
+    expect(bloqueado(await entrar('uno-mas@centro.test', 'mala'))).toBe(true);
+  });
+
+  it('reintentar con la cuenta bloqueada no gasta el cupo de la conexión', async () => {
+    for (let i = 0; i < 5; i++) await entrar('bloqueada@centro.test', 'mala');
+    for (let i = 0; i < 20; i++) {
+      expect(bloqueado(await entrar('bloqueada@centro.test'))).toBe(true);
+    }
+    // 5 fallos de la cuenta bloqueada + 25 = 30: el cupo de la IP.
+    for (let i = 0; i < 25; i++) {
+      expect(bloqueado(await entrar(`otra${i}@centro.test`, 'mala'))).toBe(
+        false,
+      );
+    }
+    expect(bloqueado(await entrar('una-mas@centro.test', 'mala'))).toBe(true);
+  });
+
+  it('un error interno no cuenta como intento fallido', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockPrisma.user.findUnique.mockRejectedValueOnce(new Error('base caída'));
+    for (let i = 0; i < 9; i++) {
+      mockPrisma.user.findUnique.mockRejectedValueOnce(new Error('base caída'));
+    }
+    for (let i = 0; i < 10; i++) {
+      const r = await entrar('paciente@centro.test', 'mala');
+      expect(r.message).toMatch(/Error interno/);
+    }
+    // La cuenta sigue teniendo sus 5 intentos.
+    for (let i = 0; i < 5; i++) {
+      expect(bloqueado(await entrar('paciente@centro.test', 'mala'))).toBe(
+        false,
+      );
+    }
+    expect(bloqueado(await entrar('paciente@centro.test'))).toBe(true);
+    consola.mockRestore();
   });
 
   it('el correo cuenta igual con mayúsculas o espacios', async () => {
