@@ -464,6 +464,14 @@ Requiere el permiso **Editar casos**, y solo se puede hacer en casos de tu centr
 
 El diálogo muestra el número del caso y, si ya tiene una audiencia, la fecha y la hora actuales. Hay que escribir **Fecha** y **Hora**, y pulsar **Guardar**. Si la fecha ya pasó, el sistema avisa: _«Esta fecha ya pasó. Se guardará como registro, pero no generará alertas.»_
 
+**Aviso de choque de horario.** Al escribir la fecha y la hora, el diálogo revisa si el operador del caso ya tiene otra audiencia ese día, en un caso abierto de tu centro. Si la hay, muestra un recuadro ámbar: _«El operador de este caso ya tiene otra audiencia cerca de esa hora:»_, seguido de la lista de esas audiencias.
+
+- Se considera que cada audiencia dura 60 minutos. Por eso el aviso aparece si la otra audiencia empieza a menos de una hora de la que estás programando: una a las 10:00 choca con una a las 10:30, pero no con una a las 11:00.
+- Si la otra audiencia de ese día no tiene hora registrada, aparece como _«Ese día, sin hora registrada»_, porque no se puede descartar el choque.
+- Si puedes ver el otro caso, el aviso dice su número y el deudor. Si no, dice solo la hora y _«en un caso que no tienes asignado»_.
+
+Es solo un aviso: puedes pulsar **Guardar** igual. Si el choque es real, conviene reprogramar una de las dos audiencias o cambiar el operador del caso.
+
 La audiencia que se guarda es la vigente: la que muestran el calendario, las alertas, el listado, los reportes y los documentos. La primera audiencia que se fijó en el caso se conserva aparte, y es la que cita el Auto de Admisión.
 
 **Cancelar una audiencia:** en el mismo diálogo, **Cancelar audiencia** y después **Sí, cancelar audiencia**. La audiencia deja de aparecer en el calendario y en las alertas. Si el caso estaba en **Audiencia programada**, vuelve a **En negociación**, y el aviso lo dice.
@@ -815,12 +823,12 @@ Icono de campana en la barra superior muestra notificaciones internas. Dos fuent
 - Caso creado / actualizado / eliminado
 - Acreedor, deudor, usuario, rol (alta/modificación/baja)
 
-**Alertas proactivas (se generan automáticamente cada día a las 08:00 UTC):**
+**Alertas proactivas (se generan automáticamente cada día a las 3:00 a. m., hora de Colombia):**
 
 - **Audiencia próxima** (ícono calendario, ámbar): aparece 48h antes de la fecha de audiencia del caso que tengas asignado.
 - **Pago vencido** (ícono triángulo, rojo): aparece cuando un pago programado pasa su fecha límite sin registrarse. El estado del pago pasa automáticamente a "vencido".
 
-Al hacer click se marcan como leídas. Si tu administrador activa `ALERTS_EMAIL_ENABLED`, también recibirás un correo.
+Al hacer click se marcan como leídas. Por ahora estas alertas llegan solo a la campana: el envío por correo no está activado.
 
 La página **Notificaciones** las lista todas; **Marcar todas como leídas** las marca de una vez (ver [Figura 12-1](#figura-12-1)).
 
