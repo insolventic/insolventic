@@ -18,9 +18,14 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  buscarChoquesDeAudiencia,
   cancelarAudiencia,
   programarAudiencia,
 } from '@/features/calendar/actions';
+import {
+  DURACION_AUDIENCIA_MINUTOS,
+  type Choque,
+} from '@/features/calendar/choque-audiencias';
 import {
   claveDia,
   formatearAudiencia,
@@ -74,7 +79,27 @@ export function HearingDialog({
   }, [open, fechaInicial, horaInicial, form]);
 
   const fecha = form.watch('fecha');
+  const hora = form.watch('hora');
   const fechaPasada = Boolean(fecha) && fecha < hoyColombia();
+
+  // Aviso de choque con otra audiencia del mismo operador. No bloquea: si la
+  // consulta falla o tarda, el formulario se guarda igual.
+  const [choques, setChoques] = useState<Choque[]>([]);
+  useEffect(() => {
+    setChoques([]);
+    if (!open || !datosAudienciaSchema.safeParse({ fecha, hora }).success) {
+      return;
+    }
+    let vigente = true;
+    const espera = setTimeout(async () => {
+      const resultado = await buscarChoquesDeAudiencia({ caseId, fecha, hora });
+      if (vigente && resultado.success) setChoques(resultado.choques ?? []);
+    }, 400);
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [open, caseId, fecha, hora]);
 
   const terminar = (mensaje: string) => {
     toast.success(mensaje);
@@ -161,6 +186,32 @@ export function HearingDialog({
               )}
             </div>
           </div>
+
+          {choques.length > 0 && (
+            <div
+              role="status"
+              className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+            >
+              <p className="font-medium">
+                El operador de este caso ya tiene otra audiencia cerca de esa
+                hora:
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {choques.map((choque, i) => (
+                  <li key={i}>
+                    {choque.hora ?? 'Ese día, sin hora registrada'}
+                    {choque.caso
+                      ? ` — Caso ${choque.caso.caseNumber} (${choque.caso.debtorName})`
+                      : ' — en un caso que no tienes asignado'}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">
+                Se cuenta que cada audiencia dura {DURACION_AUDIENCIA_MINUTOS}{' '}
+                minutos. Puedes guardar igual.
+              </p>
+            </div>
+          )}
 
           {fechaPasada && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
