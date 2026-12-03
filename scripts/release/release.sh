@@ -620,9 +620,15 @@ case "$MODO" in
       URL_TMP="postgresql://postgres@127.0.0.1:$puerto/postgres"
       echo "-- servidor temporal local (initdb) en 127.0.0.1:$puerto"
     elif docker info >/dev/null 2>&1; then
-      nombre="release-restauracion-$TS"; clave="r$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
-      trap 'docker rm -f "$nombre" >/dev/null 2>&1 || true' EXIT
-      docker run -d --name "$nombre" -e POSTGRES_PASSWORD="$clave" -p "127.0.0.1:$puerto:5432" "postgres:$mayor-alpine" >/dev/null
+      nombre="insolventic-restore-test-$TS"; clave="r$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+      # Un puerto que no publique ningún otro contenedor de la máquina, que
+      # puede tener los de otros proyectos levantados.
+      ocupados="$(docker ps --format '{{.Ports}}')"
+      while grep -q ":$puerto->" <<< "$ocupados"; do puerto=$((55000 + RANDOM % 1000)); done
+      # -v: la imagen declara un volumen para los datos, y sin -v quedaría
+      # huérfano con la copia restaurada adentro.
+      trap 'docker rm -f -v "$nombre" >/dev/null 2>&1 || true' EXIT
+      docker run -d --name "$nombre" --label insolventic.restore-test=1 -e POSTGRES_PASSWORD="$clave" -p "127.0.0.1:$puerto:5432" "postgres:$mayor-alpine" >/dev/null
       for _ in $(seq 1 60); do
         if docker exec "$nombre" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1; then break; fi
         sleep 1

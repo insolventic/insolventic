@@ -73,9 +73,12 @@ depende cuánto se puede recuperar (§3.1).
 - [ ] Completar los cuatro planes `⟨COMPLETAR⟩` de §0.2 y el slug de Sentry
       de §0.
 - [ ] Anotar, por servicio, **quién queda como dueño** después de la entrega.
-- [ ] **Hacer una prueba de restauración de backup.** Hoy §3.1 describe el
-      procedimiento pero nunca se ejecutó: con expedientes legales reales en
-      producción, un backup no probado no es un backup.
+- [ ] **Hacer una prueba de restauración del backup de producción.** El
+      procedimiento ya se probó sobre preview (2026-12-03, §3.1). Falta
+      hacerlo con un respaldo de producción, o de una rama creada desde
+      producción, que es lo que hace el ensayo del §8.3. Necesita el acceso a
+      Neon. Con expedientes legales reales en producción, un backup no
+      probado no es un backup.
 - [ ] Responder los cuatro `⟨COMPLETAR⟩` de `docs/PROCEDIMIENTO_ARCO.md` (a
       quién le llega el canal, cómo se verifica la identidad de quien pide,
       en cuántos días hábiles responde el centro, y dónde se registra).
@@ -213,11 +216,77 @@ estable, un segundo release borra lo viejo.
    - Avisar a ambos centros: los expedientes creados después del punto de
      restauración se perdieron y hay que recargarlos.
 
-> ⚠️ **Pendiente de go-live:** la estrategia de backup y la prueba de
-> restauración (hallazgo A-4) siguen sin verificarse. Hasta que se ejecute
-> una restauración de prueba, esta sección es teórica. El ensayo del release
-> (§8.3, paso 2) hace una, sobre una rama de producción y con los tiempos
-> medidos: anotarlos acá.
+> ⚠️ **Pendiente de go-live: la restauración de producción sigue sin
+> probarse** (hallazgo A-4). Lo que hay hoy es una prueba del
+> **procedimiento** sobre la base de preview (abajo). Prueba que el respaldo
+> se puede restaurar entero; no dice cuánto tarda con el volumen de
+> producción ni prueba el respaldo de producción. El ensayo del release
+> (§8.3, paso 2) repite la prueba sobre una rama creada desde producción:
+> anotar acá sus tiempos.
+
+#### Prueba de restauración con `release.sh`
+
+Restaura un respaldo en un Postgres descartable de la máquina local, nunca en
+Neon, y compara las filas de cada tabla con las que tenía la base al momento
+del respaldo. Lee la base una sola vez (el `respaldo`) y no escribe en ella.
+
+```bash
+R=scripts/release/release.sh
+bash $R <entorno> <sha> respaldo
+bash $R <entorno> <sha> probar-restauracion .release/respaldos/neon-<entorno>-<fecha-hora>.dump
+```
+
+- **`respaldo`** deja en `.release/respaldos/` el dump y dos archivos al
+  lado:
+  - `.conteos`: los conteos de referencia;
+  - `.tablas`: las filas exactas de cada tabla de `public`.
+
+  Si la base cambia mientras corre el dump, avisa qué tablas cambiaron: la
+  comparación de después puede diferir sin que el respaldo esté mal.
+
+- **`probar-restauracion`** levanta el Postgres con la misma versión mayor
+  que el dump. Usa `initdb` si la instalación local trae el servidor; si no,
+  usa Docker:
+  - el contenedor se llama `insolventic-restore-test-<fecha-hora>`;
+  - escucha solo en `127.0.0.1`, en un puerto entre 55000 y 55999 que no
+    publique ningún otro contenedor.
+
+  Después:
+  - restaura con `pg_restore` y muestra su código y toda su salida;
+  - compara las filas tabla por tabla y aborta si alguna difiere;
+  - corre `prisma migrate status` sobre la copia.
+
+  Al terminar, por bien o por mal, borra el contenedor **con su volumen**
+  (`docker rm -f -v`).
+
+- **Al terminar:** borrar el dump y sus dos archivos. Son una copia completa
+  de la base, con datos personales:
+  ```bash
+  rm .release/respaldos/neon-<entorno>-<fecha-hora>.dump*
+  ```
+  Comprobar que no quedó el contenedor:
+  ```bash
+  docker ps -a --filter label=insolventic.restore-test=1
+  ```
+- **Docker Desktop** levanta al arrancar los contenedores que tenga la
+  máquina con política de reinicio. La prueba no los toca, pero conviene
+  mirar `docker ps` antes de empezar.
+
+**Resultado en preview (2026-12-03, `dev` en `2ddffa4`).**
+
+| Paso                                | Resultado                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| `respaldo`                          | 29 tablas con datos, 780 KB, 16 s; la base no cambió durante el dump         |
+| Contenedor                          | `postgres:17-alpine`, la misma versión mayor que Neon                        |
+| `pg_restore`                        | código 0, sin errores ni avisos, menos de 1 s                                |
+| Filas por tabla                     | las 29 tablas, iguales a la base                                             |
+| Conteos de referencia               | iguales                                                                      |
+| `prisma migrate status` en la copia | 21 migraciones, «Database schema is up to date»                              |
+| `probar-restauracion` completo      | 58 s, de los que 48 s son el `npm ci` del worktree                           |
+| Limpieza                            | contenedor y volumen borrados por el script; dump y archivos borrados a mano |
+
+No hubo fallos. Preview tiene 5 casos y 98 documentos, así que estos tiempos
+no sirven para estimar los de producción.
 
 ### 3.2 La app no responde / error 500 generalizado
 
@@ -657,7 +726,7 @@ bash scripts/release/release.sh <preview|ensayo|prod> <sha> <modo> [arg]
 | Modo                             | Qué hace                                                                                                                                                                                                                                                                                                                                                                                | Escribe en la base                   |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `precheck`                       | Comprueba que el SHA se pueda publicar en `main` y revisa el historial de migraciones contra el SHA, nombre por nombre y checksum por checksum. Comprueba que lo que crean las pendientes no exista ya (la deriva de `db push`), los índices únicos de cada `ON CONFLICT`, los centros con su rol Administrador y que no haya transacciones largas abiertas. Deja conteos de referencia | No                                   |
-| `respaldo`                       | `pg_dump` a `.release/respaldos/`, con los conteos de la base al lado                                                                                                                                                                                                                                                                                                                   | No                                   |
+| `respaldo`                       | `pg_dump` a `.release/respaldos/`, con los conteos de la base (`.conteos`) y las filas de cada tabla (`.tablas`) al lado                                                                                                                                                                                                                                                                | No                                   |
 | `estado`                         | `prisma migrate status`                                                                                                                                                                                                                                                                                                                                                                 | No                                   |
 | `migrar`                         | `precheck` otra vez, y si pasa, `prisma migrate deploy` y `estado`                                                                                                                                                                                                                                                                                                                      | **Sí**                               |
 | `resolver-revertida <migración>` | Después de un `migrar` fallido: comprueba que la migración falló, muestra el error que dejó Prisma y que no quedó nada de lo que crea, y la marca revertida (`prisma migrate resolve --rolled-back`). Si quedó algo, aborta                                                                                                                                                             | **Sí**, solo `_prisma_migrations`    |
@@ -666,7 +735,7 @@ bash scripts/release/release.sh <preview|ensayo|prod> <sha> <modo> [arg]
 | `verificar`                      | `verificar.ts`: firmas y membrete de cada centro                                                                                                                                                                                                                                                                                                                                        | No                                   |
 | `fichas-en-cero`                 | Lista los expedientes cuyo deudor tiene ingresos en 0 (bug F6, #223) en un CSV de `.release/informes/`, con centro, número de caso y fecha, sin nombres. Se corre después de migrar                                                                                                                                                                                                     | No                                   |
 | `probar-rollback [sha]`          | Solo en `preview` o `ensayo`. Corre el `migrate deploy` del código de producción contra la base ya migrada; lo esperado es «No pending migrations»                                                                                                                                                                                                                                      | Solo fuera de prod, sin aplicar nada |
-| `probar-restauracion <dump>`     | Restaura el dump en un Postgres descartable local y compara los conteos con los que guardó `respaldo`                                                                                                                                                                                                                                                                                   | No, es local                         |
+| `probar-restauracion <dump>`     | Restaura el dump en un Postgres descartable local y compara tabla por tabla las filas y los conteos con los que guardó `respaldo`                                                                                                                                                                                                                                                       | No, es local                         |
 
 **Guardas del script:**
 
@@ -932,7 +1001,7 @@ R=scripts/release/release.sh
 6. **Cierre**, el mismo día. Lo que queda en la máquina tiene datos personales
    de expedientes:
    - borrar los respaldos de producción y del ensayo, incluidos los
-     `.conteos` y cualquier `.parcial`:
+     `.conteos`, los `.tablas` y cualquier `.parcial`:
      `rm .release/respaldos/neon-prod-* .release/respaldos/neon-ensayo-*`;
    - borrar `.release/informes/` una vez entregada la lista de fichas en cero
      a los centros;
@@ -982,14 +1051,14 @@ respaldo: … · migrar: … · probar-restauracion: … (pasarlos a §3.1)
 
 ## Cierre (paso 6)
 
-| Qué se borró                                 | Quién | Cuándo |
-| -------------------------------------------- | ----- | ------ |
-| dumps de prod y ensayo, .conteos, .parcial   |       |        |
-| .release/informes/                           |       |        |
-| privado/.env.production, privado/.env.ensayo |       |        |
-| rama ensayo-<fecha> en Neon                  |       |        |
-| rama backup-pre-release-<fecha> en Neon      |       |        |
-| worktrees de .release/worktrees/             |       |        |
+| Qué se borró                                        | Quién | Cuándo |
+| --------------------------------------------------- | ----- | ------ |
+| dumps de prod y ensayo, .conteos, .tablas, .parcial |       |        |
+| .release/informes/                                  |       |        |
+| privado/.env.production, privado/.env.ensayo        |       |        |
+| rama ensayo-<fecha> en Neon                         |       |        |
+| rama backup-pre-release-<fecha> en Neon             |       |        |
+| worktrees de .release/worktrees/                    |       |        |
 ```
 
 ---
