@@ -3,7 +3,7 @@
 Qué tiene que cumplir INSOLVENTIC para darse por entregado, y en qué estado
 está cada criterio. Es la base del [acta de entrega](./ACTA_ENTREGA.md).
 
-**Estado al 2026-12-03, sobre `dev` en `2ddffa4`.** Cada criterio tiene uno
+**Estado al 2026-12-03, sobre `dev` en `43642b0`.** Cada criterio tiene uno
 de estos estados:
 
 - ✅ **Verificado:** hay una prueba o una corrida concreta que lo muestra, y
@@ -35,29 +35,29 @@ Lo que no tiene evidencia no se marca como verificado.
 
 ## 2. Seguridad y datos
 
-| #   | Criterio                                                       | Estado | Evidencia o qué falta                                                                                      |
-| --- | -------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| S1  | Un centro nunca ve ni modifica datos de otro                   | ✅     | Toda consulta va filtrada por centro; tests de aislamiento en las acciones                                 |
-| S2  | Cada acción exige sesión y el permiso que corresponde          | ✅     | Tests de permisos por acción                                                                               |
-| S3  | Nadie puede darse más permisos de los que tiene                | ✅     | Tests de los límites de usuarios y roles                                                                   |
-| S4  | Las firmas no están en el código y solo un módulo las lee      | ✅     | Guardián `tests/unit/security/imagenes-privadas-acceso.test.ts`                                            |
-| S5  | Los datos del caso que terminan en un documento se escapan     | ✅     | Escapado en el punto de fusión del mapeo y escenario de inyección en el golden master                      |
-| S6  | Los errores de producción llegan a Sentry sin datos personales | ✅     | Redacción del logger y `src/lib/sentry-scrub.ts`, con tests                                                |
-| S7  | El inicio de sesión limita los intentos                        | ⏳     | Cuenta solo los fallos, con tests (`login-solo-fallidos.test.ts`). ⏳ Faltan las variables de Upstash (P3) |
-| S8  | Revisión de seguridad independiente                            | ✅     | Auditoría independiente del 2026-12-01: sin regresiones; sus hallazgos de código, corregidos en #225–#229  |
+| #   | Criterio                                                       | Estado | Evidencia o qué falta                                                                                                                                                                      |
+| --- | -------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1  | Un centro nunca ve ni modifica datos de otro                   | ✅     | Toda consulta va filtrada por centro; tests de aislamiento en las acciones                                                                                                                 |
+| S2  | Cada acción exige sesión y el permiso que corresponde          | ✅     | Tests de permisos por acción                                                                                                                                                               |
+| S3  | Nadie puede darse más permisos de los que tiene                | ✅     | Tests de los límites de usuarios y roles                                                                                                                                                   |
+| S4  | Las firmas no están en el código y solo un módulo las lee      | ✅     | Guardián `tests/unit/security/imagenes-privadas-acceso.test.ts`                                                                                                                            |
+| S5  | Los datos del caso que terminan en un documento se escapan     | ✅     | Escapado en el punto de fusión del mapeo y escenario de inyección en el golden master                                                                                                      |
+| S6  | Los errores de producción llegan a Sentry sin datos personales | ✅     | Redacción del logger y `src/lib/sentry-scrub.ts`, con tests                                                                                                                                |
+| S7  | El inicio de sesión limita los intentos                        | ⏳     | Cuenta solo los fallos y no se salta con peticiones en paralelo (#241), con tests (`login-solo-fallidos.test.ts`, `login-limite-upstash.test.ts`). ⏳ Faltan las variables de Upstash (P3) |
+| S8  | Revisión de seguridad independiente                            | ✅     | Auditoría independiente del 2026-12-01: sin regresiones; sus hallazgos de código, corregidos en #225–#229                                                                                  |
 
 ## 3. Operación y continuidad
 
-| #   | Criterio                                                                 | Estado | Evidencia o qué falta                                                                                                               |
-| --- | ------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| O1  | Cada cambio pasa lint, tipos, tests, build y E2E antes de llegar a `dev` | ✅     | Workflows `pr.yml` y `e2e.yml` en cada PR; `npm run lint` en 0 avisos                                                               |
-| O2  | La suite completa en verde sobre lo que se entrega                       | ✅     | 260 suites y 3642 tests en `dev` (`2ddffa4`), el 2026-12-03. Se repite sobre el commit de la versión                                |
-| O3  | Procedimiento de release con respaldo, ensayo y guardas                  | ✅ ⏳  | ✅ `scripts/release/release.sh` y RUNBOOK §8. ⏳ El ensayo sobre una rama de producción necesita el acceso a Neon (P4)              |
-| O4  | El respaldo se puede restaurar entero                                    | ✅ ⏳  | ✅ Procedimiento probado sobre preview el 2026-12-03: 29 tablas iguales (RUNBOOK §3.1). ⏳ Falta con un respaldo de producción (P4) |
-| O5  | Hay un runbook para los incidentes conocidos                             | ✅     | `docs/RUNBOOK.md`                                                                                                                   |
-| O6  | Inventario de servicios y de quién queda a cargo                         | ✅ ⏳  | ✅ Inventario en el RUNBOOK §0.2. ⏳ Planes, dueños y contactos (P5)                                                                |
-| O7  | Las migraciones reproducen la base desde cero                            | ⚠️     | Deriva conocida (L4)                                                                                                                |
-| O8  | Comportamiento bajo carga medido                                         | ⏳     | Los escenarios de k6 existen (`tests/load/`) pero no se corrieron contra un entorno con datos                                       |
+| #   | Criterio                                                                 | Estado | Evidencia o qué falta                                                                                                                                                           |
+| --- | ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | Cada cambio pasa lint, tipos, tests, build y E2E antes de llegar a `dev` | ✅     | Workflows `pr.yml` y `e2e.yml` en cada PR; `npm run lint` en 0 avisos                                                                                                           |
+| O2  | La suite completa en verde sobre lo que se entrega                       | ✅     | 267 suites y 3703 tests sobre `dev` en `43642b0`, el 2026-12-03, y E2E con `test:db` en verde sobre el mismo SHA (corrida 47221128606). Se repite sobre el commit de la versión |
+| O3  | Procedimiento de release con respaldo, ensayo y guardas                  | ✅ ⏳  | ✅ `scripts/release/release.sh` y RUNBOOK §8. ⏳ El ensayo sobre una rama de producción necesita el acceso a Neon (P4)                                                          |
+| O4  | El respaldo se puede restaurar entero                                    | ✅ ⏳  | ✅ Procedimiento probado sobre preview el 2026-12-03: 29 tablas iguales (RUNBOOK §3.1). ⏳ Falta con un respaldo de producción (P4)                                             |
+| O5  | Hay un runbook para los incidentes conocidos                             | ✅     | `docs/RUNBOOK.md`                                                                                                                                                               |
+| O6  | Inventario de servicios y de quién queda a cargo                         | ✅ ⏳  | ✅ Inventario en el RUNBOOK §0.2. ⏳ Planes, dueños y contactos (P5)                                                                                                            |
+| O7  | Las migraciones reproducen la base desde cero                            | ⚠️     | Deriva conocida (L4)                                                                                                                                                            |
+| O8  | Comportamiento bajo carga medido                                         | ⏳     | Los escenarios de k6 existen (`tests/load/`) pero no se corrieron contra un entorno con datos                                                                                   |
 
 ## 4. Documentación
 
