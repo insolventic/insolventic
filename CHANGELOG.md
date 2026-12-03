@@ -121,6 +121,10 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - **La Solicitud de Insolvencia ya no imprime «Invalid Date»** en el mes del pago extraordinario cuando la fecha es un texto, como «Diciembre de cada año». El texto queda en la fecha y el mes muestra «—». (#221, #227)
 - **Los ocho datos que se dictan en la audiencia salen como un blanco para llenar a mano**, y no como un hueco: el día, mes y hora de la próxima audiencia, la persona a la que se cede la palabra, las pruebas y los tres hechos del Fracaso por Impugnación, cuya sección HECHOS salía vacía. (#222)
 - **La cobertura de placeholders cuenta como vacío cualquier blanco**, `''` y `N/A`. Antes, los blancos de 20 guiones bajos contaban como llenos y la cobertura salía más alta de lo real. (#227)
+- **Reporte Estado de Casos** (#PR):
+  - El rango de fechas corta en los días de Colombia. Cortaba en los de la zona del servidor, UTC en Vercel: un caso creado después de las 19:00 del último día quedaba fuera, y uno de después de las 19:00 del día anterior al primero quedaba dentro. Lo mismo en el Excel, cuya columna «Fecha Creación» también sale ahora en hora de Colombia.
+  - Los casos sin fase se suman a la fila «Inicial». Aparecían como una segunda fila «Inicial».
+  - Una fecha mal formada en el filtro devuelve un error, en vez de consultar con una fecha inválida.
 
 ### Observabilidad
 

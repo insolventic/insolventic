@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { CASO_ACTIVO } from '@/lib/papelera';
+import { formatDateColombia, rangoDeDiasColombia } from '@/lib/date-colombia';
 import { authenticateUser } from '@/features/auth/actions';
 import { P } from '@/lib/permissions';
 import {
@@ -83,6 +84,32 @@ function getTypeContext(type: string) {
 // Case Status Report
 // ---------------------------------------------------------------------------
 
+/**
+ * Un caso sin fase se muestra como «Inicial». La base los agrupa aparte de los
+ * que dicen «Inicial», así que sin sumarlos acá la pantalla mostraba dos filas
+ * «Inicial». Respeta el orden en que llegan.
+ */
+function porFase(
+  grupos: Array<{
+    phase: string | null;
+    _count: { id: number };
+    _sum: { totalDebt: unknown };
+  }>,
+): Array<{ phase: string; count: number; amount: number }> {
+  const filas = new Map<
+    string,
+    { phase: string; count: number; amount: number }
+  >();
+  for (const g of grupos) {
+    const phase = g.phase ?? 'Inicial';
+    const fila = filas.get(phase) ?? { phase, count: 0, amount: 0 };
+    fila.count += g._count.id;
+    fila.amount += g._sum.totalDebt ? Number(g._sum.totalDebt) : 0;
+    filas.set(phase, fila);
+  }
+  return [...filas.values()];
+}
+
 const caseStatusFilterSchema = z.object({
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
@@ -105,16 +132,12 @@ export async function getCaseStatusReport(
       ...caseWhereOrNothing(visibility),
     };
 
-    if (validated.dateFrom || validated.dateTo) {
-      const createdDate: Record<string, Date> = {};
-      if (validated.dateFrom) createdDate.gte = new Date(validated.dateFrom);
-      if (validated.dateTo) {
-        const endDate = new Date(validated.dateTo);
-        endDate.setHours(23, 59, 59, 999);
-        createdDate.lte = endDate;
-      }
-      where.createdDate = createdDate;
-    }
+    // Días de Colombia, no de la zona del servidor (ver rangoDeDiasColombia).
+    const createdDate = rangoDeDiasColombia(
+      validated.dateFrom,
+      validated.dateTo,
+    );
+    if (createdDate) where.createdDate = createdDate;
 
     const [byPhase, byType, insolvencyAggregate, totalCases] =
       await Promise.all([
@@ -145,11 +168,7 @@ export async function getCaseStatusReport(
         totalAmount: insolvencyAggregate._sum.totalDebt
           ? Number(insolvencyAggregate._sum.totalDebt)
           : 0,
-        byPhase: byPhase.map((g) => ({
-          phase: g.phase ?? 'Inicial',
-          count: g._count.id,
-          amount: g._sum.totalDebt ? Number(g._sum.totalDebt) : 0,
-        })),
+        byPhase: porFase(byPhase),
         byType: byType.map((g) => {
           const typeName = TYPE_MAP[g.type] ?? g.type;
           const ctx = getTypeContext(typeName);
@@ -344,21 +363,19 @@ export async function exportCasesToExcel(
       };
     }
 
+    const validated = caseStatusFilterSchema.parse(filters);
     const visibility = await resolveCaseVisibility(user, tenantId);
     const where: Record<string, unknown> = {
       tenantId,
       ...caseWhereOrNothing(visibility),
     };
-    if (filters.dateFrom || filters.dateTo) {
-      const createdDate: Record<string, Date> = {};
-      if (filters.dateFrom) createdDate.gte = new Date(filters.dateFrom);
-      if (filters.dateTo) {
-        const endDate = new Date(filters.dateTo);
-        endDate.setHours(23, 59, 59, 999);
-        createdDate.lte = endDate;
-      }
-      where.createdDate = createdDate;
-    }
+    // El mismo rango que el reporte en pantalla: el Excel tiene que dar los
+    // mismos casos que se ven.
+    const createdDate = rangoDeDiasColombia(
+      validated.dateFrom,
+      validated.dateTo,
+    );
+    if (createdDate) where.createdDate = createdDate;
 
     const cases = await prisma.case.findMany({
       where,
@@ -462,7 +479,14 @@ export async function exportCasesToExcel(
           totalDebt: Number(c.totalDebt),
           creditors: c.creditors,
           city: c.city ?? '',
-          createdDate: c.createdDate.toLocaleDateString('es-CO'),
+          // En hora de Colombia: con la zona del servidor (UTC en Vercel), un
+          // caso creado después de las 19:00 salía con la fecha del día
+          // siguiente.
+          createdDate: formatDateColombia(c.createdDate, {
+            day: 'numeric',
+            month: 'numeric',
+            year: 'numeric',
+          }),
           hearingDate: formatearAudiencia(audienciaVigente(c)),
         });
       }

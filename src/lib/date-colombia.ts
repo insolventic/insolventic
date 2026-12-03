@@ -157,4 +157,54 @@ export function formatDateColombia(
   });
 }
 
+// ---------------------------------------------------------------------------
+// Rango de días para filtrar INSTANTES (createdDate, createdAt)
+// ---------------------------------------------------------------------------
+
+/**
+ * Colombia no tiene horario de verano desde 1993: el desfase es fijo. Si eso
+ * cambiara, este rango y `nowColombia` habría que revisarlos juntos.
+ */
+const DESFASE_COLOMBIA = '-05:00';
+
+const FECHA_SIN_HORA = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Filtro Prisma para «creado entre el día `desde` y el día `hasta`, en hora de
+ * Colombia», sobre una columna que guarda el instante real.
+ *
+ * POR QUÉ EXISTE. Los reportes hacían `new Date(desde)` y, para el final,
+ * `setHours(23, 59, 59, 999)` sobre `new Date(hasta)`. Las dos cosas anclan el
+ * día en la zona del servidor, que en Vercel es UTC: un caso creado a las 20:00
+ * de Colombia del último día quedaba fuera, y uno de las 20:00 del día anterior
+ * al primero quedaba dentro. Un día de Colombia va de las 05:00 UTC a las 04:59
+ * del día siguiente.
+ *
+ * No sirve para columnas de fecha-sin-hora guardadas a mediodía UTC
+ * (`parseDateOnly`): con esas el rango UTC ya da el día correcto.
+ *
+ * Recibe `"AAAA-MM-DD"`, lo que manda un `<input type="date">`. Cualquier otra
+ * forma lanza, en vez de filtrar con una fecha inválida.
+ */
+export function rangoDeDiasColombia(
+  desde?: string,
+  hasta?: string,
+): { gte?: Date; lte?: Date } | undefined {
+  if (!desde && !hasta) return undefined;
+  const instante = (dia: string, hora: string) => {
+    if (!FECHA_SIN_HORA.test(dia)) {
+      throw new Error(`Fecha inválida: «${dia}». Use AAAA-MM-DD.`);
+    }
+    const d = new Date(`${dia}T${hora}${DESFASE_COLOMBIA}`);
+    if (isNaN(d.getTime())) {
+      throw new Error(`Fecha inválida: «${dia}». Use AAAA-MM-DD.`);
+    }
+    return d;
+  };
+  return {
+    ...(desde ? { gte: instante(desde, '00:00:00.000') } : {}),
+    ...(hasta ? { lte: instante(hasta, '23:59:59.999') } : {}),
+  };
+}
+
 export { COLOMBIA_TZ };
