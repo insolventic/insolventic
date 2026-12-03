@@ -52,14 +52,19 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
 
 **S-2. «Demasiados intentos de inicio de sesión. Intente nuevamente en N minutos.»**
 
-- El límite es de **5 intentos cada 15 minutos por conexión a internet**, y
-  cuenta todos los intentos, también los correctos. En una oficina donde
-  todos salen por la misma conexión, los ingresos de todas las personas
-  suman.
+- Aparece tras **5 contraseñas equivocadas en 15 minutos** con un mismo
+  correo desde una misma conexión a internet. Los ingresos correctos no
+  cuentan, y uno correcto borra los fallos anteriores de esa cuenta.
+- El bloqueo es de ese correo en esa conexión: las demás personas de la
+  oficina siguen entrando con normalidad.
+- También aparece, para todos los de una conexión, tras **30 fallos en 15
+  minutos** desde esa conexión, sumando todos los correos.
 - **Se resuelve acá:** esperar los minutos que indica el mensaje. No hay
-  forma de desbloquearlo antes.
-- **Escalar** si pasa seguido en un mismo centro: es una configuración, y el
-  límite puede ser demasiado bajo para el tamaño de la oficina.
+  forma de desbloquearlo antes. Si la persona no recuerda la contraseña,
+  mientras espera puede pedir una nueva con **¿Olvidaste tu contraseña?**.
+- **Escalar** si le pasa a varias personas de un mismo centro a la vez, o a
+  alguien que asegura no haberse equivocado: puede ser alguien probando
+  contraseñas ajenas (RUNBOOK §3.7).
 
 **S-3. «No me llegó el correo de activación.»**
 
@@ -198,4 +203,4 @@ correo no está activado.
 
 - Preguntar si les pasa a otras personas, y si les pasa en los dos centros.
 - **Escalar de inmediato** (RUNBOOK §1). No pedir que vuelvan a intentar en
-  bucle: no ayuda, y en el inicio de sesión gasta los intentos (S-2).
+  bucle: no ayuda.

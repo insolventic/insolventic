@@ -16,8 +16,11 @@ import { seedRequestContextFromHeaders } from '@/lib/request-context';
 import { headers } from 'next/headers';
 import {
   checkRateLimit,
+  clavesLoginFallido,
   getRateLimitKey,
+  peekRateLimit,
   RATE_LIMIT_CONFIGS,
+  resetRateLimit,
 } from '@/lib/rate-limit';
 
 import prisma from '@/lib/prisma';
@@ -154,23 +157,54 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
     // Action no autenticada: sembrar el contexto aquí directamente.
     await seedRequestContextFromHeaders();
 
-    // Rate limiting
+    const validatedInput = loginSchema.parse(input);
+    const { email, password, tenantId } = validatedInput;
+    const tenantIdValue = tenantId as TenantId;
+
+    // Límite de intentos: cuentan solo los FALLIDOS, por cuenta y por IP
+    // (ver RATE_LIMIT_CONFIGS.loginFallidosPorCuenta). Se consulta sin
+    // consumir; cada fallo se registra abajo, y un ingreso correcto reinicia
+    // el contador de su cuenta.
     const ip = await getClientIp();
-    const rateLimitResult = await checkRateLimit(
-      getRateLimitKey('login', ip),
-      RATE_LIMIT_CONFIGS.login,
-    );
-    if (!rateLimitResult.allowed) {
-      const minutesRemaining = Math.ceil(rateLimitResult.resetInMs / 60000);
+    const claves = clavesLoginFallido(ip, tenantIdValue, email);
+    const [porCuenta, porIp] = await Promise.all([
+      peekRateLimit(claves.cuenta, RATE_LIMIT_CONFIGS.loginFallidosPorCuenta),
+      peekRateLimit(claves.ip, RATE_LIMIT_CONFIGS.loginFallidosPorIp),
+    ]);
+    if (!porCuenta.allowed || !porIp.allowed) {
+      const esperaMs = Math.max(
+        porCuenta.allowed ? 0 : porCuenta.resetInMs,
+        porIp.allowed ? 0 : porIp.resetInMs,
+      );
+      const minutesRemaining = Math.max(1, Math.ceil(esperaMs / 60000));
+      // Una cuenta bloqueada casi siempre es alguien que olvidó su clave
+      // (evento esperado: info). Una conexión entera bloqueada es la señal
+      // de alguien probando claves en muchos correos: warn, llega a Sentry.
+      if (porIp.allowed) {
+        logger.info('Inicio de sesión bloqueado por intentos fallidos', {
+          action: 'login-rate-limit',
+          motivo: 'cuenta',
+        });
+      } else {
+        logger.warn('Inicio de sesión bloqueado por intentos fallidos', {
+          action: 'login-rate-limit',
+          motivo: 'ip',
+        });
+      }
       return {
         success: false,
         message: `Demasiados intentos de inicio de sesión. Intente nuevamente en ${minutesRemaining} minutos.`,
       };
     }
 
-    const validatedInput = loginSchema.parse(input);
-    const { email, password, tenantId } = validatedInput;
-    const tenantIdValue = tenantId as TenantId;
+    const registrarFallo = () =>
+      Promise.all([
+        checkRateLimit(
+          claves.cuenta,
+          RATE_LIMIT_CONFIGS.loginFallidosPorCuenta,
+        ),
+        checkRateLimit(claves.ip, RATE_LIMIT_CONFIGS.loginFallidosPorIp),
+      ]);
 
     // Get tenant information
     const tenant = await prisma.tenant.findUnique({
@@ -178,6 +212,7 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
     });
 
     if (!tenant) {
+      await registrarFallo();
       return {
         success: false,
         message: 'Tenant no encontrado.',
@@ -206,6 +241,7 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
     });
 
     if (!user?.password) {
+      await registrarFallo();
       return {
         success: false,
         message: 'Credenciales inválidas. Verifique su correo y contraseña.',
@@ -214,11 +250,20 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
 
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
+      await registrarFallo();
       return {
         success: false,
         message: 'Credenciales inválidas. Verifique su correo y contraseña.',
       };
     }
+
+    // Credenciales correctas: los fallos anteriores de esta cuenta ya no
+    // cuentan. El contador por IP no se toca: un atacante no lo vacía
+    // entrando con una cuenta propia.
+    await resetRateLimit(
+      claves.cuenta,
+      RATE_LIMIT_CONFIGS.loginFallidosPorCuenta,
+    );
 
     // Force password change for accounts created by admin
     if ((user as Record<string, unknown>).mustChangePassword) {

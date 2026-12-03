@@ -87,9 +87,12 @@ No se puede eliminar:
   contraseña. Si no puede, se le pide al administrador técnico que cierre
   sus sesiones: existe la función en el servidor, pero no tiene botón en la
   aplicación.
-- **Bloqueo por intentos:** el inicio de sesión admite **5 intentos cada 15
-  minutos por dirección IP**, y cuenta todos los intentos, no solo los
-  fallidos. Ver la guía de soporte, pregunta S-2.
+- **Bloqueo por intentos fallidos:** con **5 contraseñas equivocadas en 15
+  minutos**, un correo queda bloqueado desde esa conexión a internet hasta
+  que pasan los 15 minutos; los demás usuarios de la oficina siguen
+  entrando. Con **30 fallos en 15 minutos** desde una misma conexión,
+  sumando todos los correos, se bloquea la conexión entera. Los ingresos
+  correctos no cuentan. Ver la guía de soporte, pregunta S-2.
 
 ### 1.5 Términos de uso y política de privacidad
 
