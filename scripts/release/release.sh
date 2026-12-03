@@ -40,7 +40,9 @@
 #   imprimirlas. release.conf no puede definir RELEASE_CONFIRMAR ni
 #   RAMA_NEON_RESPALDO: tienen que venir de la línea de comandos.
 # - respaldo solo deja el dump si pg_restore lo lee entero y tiene datos, y
-#   guarda al lado los conteos de la base; migrar lo vuelve a validar.
+#   guarda al lado los conteos de la base (.conteos) y las filas de cada tabla
+#   (.tablas); migrar lo vuelve a validar y probar-restauracion compara las
+#   filas restauradas tabla por tabla.
 # - Prisma y tsx corren desde un worktree limpio en <sha> (nunca el working
 #   copy), sin .env, sin archivos sin versionar en src/prisma y con npm ci.
 #   Cada archivo de migración en disco tiene que ser byte a byte su blob
@@ -306,6 +308,18 @@ conteos() {
   q "$consulta"
 }
 
+# Filas de cada tabla del esquema public, una por línea (tabla|n), con
+# count(*) exacto y no la estimación de pg_class. Orden con COLLATE "C" para
+# que no dependa del locale del servidor (Neon y el Postgres local difieren).
+# Es lo que compara probar-restauracion tabla por tabla.
+conteos_por_tabla() {
+  q "SELECT c.relname, (xpath('/row/n/text()', query_to_xml(
+       format('SELECT count(*) AS n FROM public.%I', c.relname), false, true, '')))[1]::text
+     FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace
+     WHERE ns.nspname = 'public' AND c.relkind = 'r'
+     ORDER BY c.relname COLLATE \"C\""
+}
+
 # --- precheck ------------------------------------------------------------------
 precheck() {
   local fallas=0 avisos=0
@@ -470,6 +484,7 @@ case "$MODO" in
     echo "pg_dump $(pg_dump --version | tr -d '\r') → .release/respaldos/$(basename "$archivo")"
     # Los conteos, justo antes del dump: probar-restauracion los compara.
     referencia="$(conteos)"
+    por_tabla="$(conteos_por_tabla)"
     # Se escribe aparte y solo toma el nombre final si se puede leer y tiene
     # datos: un dump cortado a mitad no debe contar como el respaldo del día.
     pg_dump "$DIRECT_URL" -Fc --no-owner --no-privileges -f "$archivo.parcial" 2>&1 | ocultar
@@ -477,6 +492,16 @@ case "$MODO" in
     ((tablas > 0)) || { rm -f "$archivo.parcial"; abortar "el dump no se puede leer entero o no tiene datos; no se guardó."; }
     mv "$archivo.parcial" "$archivo"
     printf '%s\n' "$referencia" > "$archivo.conteos"
+    printf '%s\n' "$por_tabla" > "$archivo.tablas"
+    # pg_dump toma su snapshot al empezar: si la base cambió entre el conteo y
+    # el final del dump, la comparación de probar-restauracion puede diferir
+    # sin que el respaldo esté mal. Se avisa acá para no confundirlo después.
+    despues="$(conteos_por_tabla)"
+    if [[ "$despues" != "$por_tabla" ]]; then
+      echo "AVISO  la base cambió mientras se tomaba el respaldo; estas tablas tenían otras filas al terminar:"
+      diff <(printf '%s\n' "$por_tabla") <(printf '%s\n' "$despues") | sed 's/^/       /' || true
+    fi
+    echo "Conteos por tabla: $(printf '%s\n' "$por_tabla" | wc -l | tr -d ' ') tablas, en $(basename "$archivo").tablas"
     echo "Tablas con datos: $tablas"
     echo "Tamaño: $(wc -c < "$archivo") bytes; sha256: $(sha256sum "$archivo" | cut -c1-16)…"
     echo "Contiene datos personales de expedientes: queda en .release/ (ignorado por git) y se borra en el cierre (RUNBOOK §8.3, paso 6)."
@@ -609,7 +634,30 @@ case "$MODO" in
     fi
     export DATABASE_URL="$URL_TMP" DIRECT_URL="$URL_TMP"
     echo "-- pg_restore"
-    set +e; pg_restore --no-owner --no-privileges -d "$DIRECT_URL" "$ARG" 2>&1 | ocultar | tail -5; set -e
+    inicio_restore=$SECONDS
+    set +e
+    salida_restore="$(pg_restore --no-owner --no-privileges -d "$DIRECT_URL" "$ARG" 2>&1; printf '\nrc_restore=%s' "$?")"
+    set -e
+    rc_restore="${salida_restore##*rc_restore=}"
+    salida_restore="$(printf '%s' "${salida_restore%rc_restore=*}" | ocultar | tr -d '\r' | sed '/^[[:space:]]*$/d')"
+    echo "pg_restore: código $rc_restore, $((SECONDS - inicio_restore)) s."
+    # Los errores de pg_restore no abortan por sí solos (Neon trae objetos que
+    # un Postgres local no tiene); deciden los conteos. Pero se muestran todos.
+    if [[ -n "$salida_restore" ]]; then printf '%s\n' "$salida_restore" | sed 's/^/       /'; fi
+    if [[ -f "$ARG.tablas" ]]; then
+      echo "-- conteos por tabla"
+      origen="$(tr -d '\r' < "$ARG.tablas")"
+      restaurados_tabla="$(conteos_por_tabla)"
+      if [[ "$restaurados_tabla" == "$origen" ]]; then
+        echo "OK     las $(printf '%s\n' "$origen" | wc -l | tr -d ' ') tablas tienen las mismas filas que la base al momento del respaldo."
+      else
+        echo "FALLA  hay tablas con otras filas que la base al momento del respaldo (< origen, > restaurado):"
+        diff <(printf '%s\n' "$origen") <(printf '%s\n' "$restaurados_tabla") | sed 's/^/       /' || true
+        exit 1
+      fi
+    else
+      echo "AVISO  el dump no tiene $(basename "$ARG").tablas al lado (es anterior a la comparación tabla por tabla): se comparan solo los conteos de referencia."
+    fi
     echo "-- conteos restaurados"
     restaurados="$(conteos)"
     printf '%s\n' "$restaurados" | sed 's/^/       /'
