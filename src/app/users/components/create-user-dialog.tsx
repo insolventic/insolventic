@@ -84,13 +84,25 @@ export function CreateUserDialog({
 
   const handleCreate = async (data: unknown) => {
     startTransition(async () => {
-      const { success, data: user, error } = await createUser(data);
+      const { success, data: user, error, aviso } = await createUser(data);
 
       if (success && user) {
         clearErrors();
-        toast.success('Usuario creado exitosamente', {
-          description: `El usuario ${user.name} ha sido creado correctamente. Se ha enviado un email con las credenciales de acceso.`,
-        });
+        if (aviso) {
+          // La cuenta existe, pero la persona no recibió cómo entrar: el aviso
+          // se queda más tiempo para que quien la creó alcance a leerlo.
+          toast.warning(
+            `Usuario ${user.name} creado, sin correo de activación`,
+            {
+              description: aviso,
+              duration: 30_000,
+            },
+          );
+        } else {
+          toast.success('Usuario creado exitosamente', {
+            description: `${user.name} recibirá por correo un enlace para crear su contraseña. Vale 48 horas.`,
+          });
+        }
         reset();
         onOpenChange?.(false);
       } else {
@@ -161,43 +173,54 @@ export function CreateUserDialog({
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="phone">Teléfono</Label>
+              <Label htmlFor="phone">Teléfono *</Label>
               <div className="relative">
                 <Phone className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
                 <Input
                   id="phone"
                   placeholder="+57 300 123 4567"
                   {...register('phone')}
-                  className="pl-10"
+                  className={`pl-10 ${errors.phone ? 'border-red-500' : ''}`}
                 />
               </div>
+              {errors.phone && (
+                <p className="text-sm text-red-500">{errors.phone.message}</p>
+              )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="professionalCard">Tarjeta Profesional</Label>
+              <Label htmlFor="professionalCard">Tarjeta Profesional *</Label>
               <div className="relative">
                 <CreditCard className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
                 <Input
                   id="professionalCard"
                   placeholder="123.456"
                   {...register('professionalCard')}
-                  className="pl-10"
+                  className={`pl-10 ${errors.professionalCard ? 'border-red-500' : ''}`}
                 />
               </div>
+              {errors.professionalCard && (
+                <p className="text-sm text-red-500">
+                  {errors.professionalCard.message}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="address">Dirección</Label>
+            <Label htmlFor="address">Dirección *</Label>
             <div className="relative">
               <MapPin className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
               <Input
                 id="address"
                 placeholder="Dirección completa"
                 {...register('address')}
-                className="pl-10"
+                className={`pl-10 ${errors.address ? 'border-red-500' : ''}`}
               />
             </div>
+            {errors.address && (
+              <p className="text-sm text-red-500">{errors.address.message}</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -238,11 +261,11 @@ export function CreateUserDialog({
               </div>
               <div>
                 <h3 className="font-medium text-green-800">
-                  Credenciales Automáticas
+                  Activación por correo
                 </h3>
                 <p className="text-sm text-green-700">
-                  Se generará una contraseña segura y se enviará por correo
-                  electrónico al usuario
+                  El usuario recibirá por correo un enlace para crear su
+                  contraseña. El enlace vale 48 horas.
                 </p>
               </div>
             </div>
