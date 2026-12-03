@@ -823,12 +823,12 @@ Icono de campana en la barra superior muestra notificaciones internas. Dos fuent
 - Caso creado / actualizado / eliminado
 - Acreedor, deudor, usuario, rol (alta/modificación/baja)
 
-**Alertas proactivas (se generan automáticamente cada día a las 08:00 UTC):**
+**Alertas proactivas (se generan automáticamente cada día a las 3:00 a. m., hora de Colombia):**
 
 - **Audiencia próxima** (ícono calendario, ámbar): aparece 48h antes de la fecha de audiencia del caso que tengas asignado.
 - **Pago vencido** (ícono triángulo, rojo): aparece cuando un pago programado pasa su fecha límite sin registrarse. El estado del pago pasa automáticamente a "vencido".
 
-Al hacer click se marcan como leídas. Si tu administrador activa `ALERTS_EMAIL_ENABLED`, también recibirás un correo.
+Al hacer click se marcan como leídas. Por ahora estas alertas llegan solo a la campana: el envío por correo no está activado.
 
 La página **Notificaciones** las lista todas; **Marcar todas como leídas** las marca de una vez (ver [Figura 12-1](#figura-12-1)).
 
