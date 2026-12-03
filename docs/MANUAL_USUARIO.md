@@ -718,6 +718,8 @@ Los filtros (estado, fechas, comprobante y búsqueda) están en la vista **Todos
 
 Los dos reportes se exportan a Excel (.xlsx) con el botón **Exportar Excel** (ver [Figura 9-1](#figura-9-1)).
 
+En **Estado de Casos**, el rango de fechas filtra por la fecha de creación del caso, en hora de Colombia, e incluye los dos días elegidos. Los casos de la papelera no cuentan. Los casos sin fase se cuentan como «Inicial». El Excel trae los mismos casos que la pantalla, con una hoja **Resumen** y una por servicio; a diferencia de la pantalla, su resumen suma el monto de los tres servicios, no solo el de insolvencia.
+
 <a id="figura-9-1"></a>
 <img src="manual-usuario/img/09-reportes/09-reportes-01-estado-casos.png" alt="Pestaña Estado de Casos del módulo Reportes, con los filtros de fecha, los botones Filtrar y Exportar Excel, los totales de casos y de monto en insolvencia, y la tabla Casos por Fase." width="1440">
 
