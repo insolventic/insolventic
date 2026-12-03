@@ -67,7 +67,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 
 ### Fixed
 
-- **Alta y baja de usuarios** (#PR):
+- **Alta y baja de usuarios** (#239):
   - Si el correo de activación no sale, la cuenta se crea igual y quien la creó ve un aviso con qué hacer. Antes la pantalla decía que el correo se había enviado, y si el envío fallaba con una excepción, el alta ya hecha se informaba como error.
   - Los seis campos obligatorios del alta están marcados con `*` y muestran su error. Antes se marcaban tres, y guardar con el teléfono, la tarjeta profesional o la dirección vacíos no mostraba nada.
   - Eliminar a quien opera casos, incluidos los de la papelera, se niega con un mensaje que dice cuántos son y qué hacer, en lugar del error de clave foránea de la base.
