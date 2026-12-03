@@ -68,6 +68,8 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
   **¿Olvidaste tu contraseña?** con el correo con que se la dio de alta.
 - El enlace de activación vale 48 horas. Si venció, también sirve
   **¿Olvidaste tu contraseña?**.
+- Si al crear la cuenta el administrador vio el aviso amarillo «sin correo de
+  activación», el correo nunca salió: es el mismo camino.
 - **Escalar** si tampoco llega el correo de recuperación (RUNBOOK §3.5).
 
 **S-4. «Me sacó del sistema.»**

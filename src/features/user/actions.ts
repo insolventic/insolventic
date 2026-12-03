@@ -6,6 +6,11 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 
 import prisma from '@/lib/prisma';
+import { incluyendoPapelera, soloPapelera } from '@/lib/papelera';
+import {
+  avisoCorreoDeActivacionNoEnviado,
+  mensajeOperadorConCasos,
+} from './mensajes';
 import { P } from '@/lib/permissions';
 import { authenticateUser } from '@/features/auth/actions';
 import { emailService } from '@/lib/email';
@@ -173,6 +178,8 @@ export async function createUser(input: unknown): Promise<{
   success: boolean;
   data?: UserSummaryData;
   error?: string;
+  /** Presente si la cuenta se creó pero el correo de activación no salió. */
+  aviso?: string;
 }> {
   try {
     const { user, tenantId, tenantSlug } = await authenticateUser();
@@ -268,20 +275,39 @@ export async function createUser(input: unknown): Promise<{
     // guarda con `tenantId`, que es con lo que `resetPassword` lo compara.
     const activationUrl = `${process.env.APP_URL || 'http://localhost:3000'}/reset-password?token=${activationToken}&db=${tenantSlug}`;
 
-    await emailService.sendUserCreatedEmail(createdUser.email, {
-      name: createdUser.name,
-      email: createdUser.email,
-      activationUrl,
-      roleName: createdUser.role.name,
-      database: tenantSlug,
-      createdBy: user.name,
-      expiresIn: '48 horas',
-    });
+    // El envío no puede convertir un alta hecha en un error: la cuenta ya
+    // existe. Si el correo no sale (devuelve false, o lanza), se avisa a quien
+    // la creó para que le diga a la persona cómo entrar. El detalle del fallo
+    // ya queda en Sentry desde `emailService`.
+    let correoEnviado: boolean;
+    try {
+      correoEnviado = await emailService.sendUserCreatedEmail(
+        createdUser.email,
+        {
+          name: createdUser.name,
+          email: createdUser.email,
+          activationUrl,
+          roleName: createdUser.role.name,
+          database: tenantSlug,
+          createdBy: user.name,
+          expiresIn: '48 horas',
+        },
+      );
+    } catch (error) {
+      logger.error('Falló el envío del correo de activación', error, {
+        action: 'create-user',
+        userId: createdUser.id,
+      });
+      correoEnviado = false;
+    }
 
     const validated = userSummarySchema.parse(createdUser);
     return {
       success: true,
       data: validated,
+      ...(correoEnviado
+        ? {}
+        : { aviso: avisoCorreoDeActivacionNoEnviado(createdUser.email) }),
     };
   } catch (error) {
     console.error('Error creating user:', error);
@@ -576,6 +602,24 @@ export async function deleteUser(id: string): Promise<{
       },
     });
     if (!cuenta) return { success: false, error: 'Usuario no encontrado' };
+
+    // Un operador de casos no se puede borrar: `Case.operatorId` es RESTRICT,
+    // y antes la base lo rechazaba con un error de clave foránea en crudo. Los
+    // casos de la papelera cuentan igual, porque también lo referencian.
+    const [casos, enPapelera] = await Promise.all([
+      prisma.case.count({
+        where: { operatorId: id, tenantId, ...incluyendoPapelera },
+      }),
+      prisma.case.count({
+        where: { operatorId: id, tenantId, ...soloPapelera },
+      }),
+    ]);
+    if (casos > 0) {
+      return {
+        success: false,
+        error: mensajeOperadorConCasos(cuenta.name, casos, enPapelera),
+      };
+    }
 
     const contexto = { action: 'delete-user', actorId: user.id, userId: id };
     const deLaCuenta = cuenta.role.permissions.map((rp) => rp.permission.name);

@@ -67,6 +67,10 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 
 ### Fixed
 
+- **Alta y baja de usuarios** (#PR):
+  - Si el correo de activación no sale, la cuenta se crea igual y quien la creó ve un aviso con qué hacer. Antes la pantalla decía que el correo se había enviado, y si el envío fallaba con una excepción, el alta ya hecha se informaba como error.
+  - Los seis campos obligatorios del alta están marcados con `*` y muestran su error. Antes se marcaban tres, y guardar con el teléfono, la tarjeta profesional o la dirección vacíos no mostraba nada.
+  - Eliminar a quien opera casos, incluidos los de la papelera, se niega con un mensaje que dice cuántos son y qué hacer, en lugar del error de clave foránea de la base.
 - **La edición de un caso guarda y quita procesos judiciales.** Antes los mostraba, pero los descartaba al guardar. Si al quitar uno ya hay documentos generados que lo citan, se pide confirmación. (#209)
 - **Las reglas de 40 y 150 SMMLV leen bien los montos con separador** en el servidor: `"80.000.000"` se leía como 80. Los montos de los pagos también aceptan separador. (#189)
 - **La firma y el pie del centro ya no se separan entre páginas** en 9 plantillas, entre ellas la Designación del Conciliador. (#201)

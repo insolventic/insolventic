@@ -114,13 +114,15 @@ export function DeleteUserDialog({
                     )}
                     {user.assignedCases.length > 0 && (
                       <li>
-                        • El usuario tiene {user.assignedCases.length} casos
-                        asignados
+                        • El usuario es operador de {user.assignedCases.length}{' '}
+                        casos, contando los de la papelera
                       </li>
                     )}
                   </ul>
                   <p className="mt-2 text-sm text-yellow-700">
-                    Reasigne los casos o cambie el rol antes de eliminar.
+                    Reasigne los casos o cambie el rol antes de eliminar. Los de
+                    la papelera hay que restaurarlos para reasignarlos, o
+                    eliminarlos definitivamente.
                   </p>
                 </div>
               </div>

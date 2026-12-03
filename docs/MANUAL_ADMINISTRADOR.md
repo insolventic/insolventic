@@ -28,10 +28,8 @@ según la acción.
 
 ### 1.1 Dar de alta a una persona
 
-1. **Usuarios → Nuevo Usuario.** Hay que llenar todos los campos: nombre,
-   correo, teléfono, tarjeta profesional, dirección y rol. La pantalla marca
-   con `*` solo nombre, correo y rol, pero sin los otros tres no deja crear la
-   cuenta.
+1. **Usuarios → Nuevo Usuario.** Hay que llenar todos los campos, marcados
+   con `*`: nombre, correo, teléfono, tarjeta profesional, dirección y rol.
 2. El sistema crea la cuenta **sin contraseña** y le envía a esa persona un
    correo con un enlace de activación. El enlace vale **48 horas**, y con él
    la persona fija su contraseña.
@@ -47,9 +45,15 @@ El correo sale de la cuenta de Google del sistema (RUNBOOK §0). Si no llega:
 - **Si tampoco llega ese correo,** es un problema del envío: avisar al
   administrador técnico (RUNBOOK §3.5).
 
-**La aplicación no avisa si el correo de alta no salió.** La cuenta queda
-creada igual. Si alguien dice que no recibió nada, el camino es el de arriba.
-No hace falta borrar la cuenta y crearla otra vez.
+**Si el correo de alta no salió,** la aplicación lo avisa al crear la cuenta,
+con un aviso amarillo en lugar del de éxito. La cuenta queda creada igual: hay
+que decirle a la persona que use **¿Olvidaste tu contraseña?** como arriba. No
+hace falta borrar la cuenta y crearla otra vez. Si el aviso aparece en todas
+las altas, el envío de correo está caído: avisar al administrador técnico
+(RUNBOOK §3.5).
+
+Que el correo haya salido no asegura que llegue: si alguien dice que no
+recibió nada, el camino es el de arriba.
 
 ### 1.2 Editar una cuenta
 
@@ -70,9 +74,11 @@ No se puede eliminar:
 - una cuenta con permisos que quien elimina no tiene;
 - al último Administrador del centro;
 - **una cuenta que es operadora de algún caso**, incluidos los que están en
-  la papelera. La base lo impide, y el mensaje que muestra la aplicación es
-  técnico. Hay que reasignar antes el operador de esos casos, desde la
-  edición del caso.
+  la papelera. El diálogo de eliminar muestra cuántos casos son y no deja
+  continuar, y si la lista estaba desactualizada el mensaje dice cuántos
+  casos son y cuántos están en la papelera. Hay que reasignar antes el
+  operador de esos casos, desde la edición del caso. Los de la papelera se
+  restauran para reasignarlos, o se eliminan definitivamente (§3).
 
 ### 1.4 Contraseñas y sesiones
 
