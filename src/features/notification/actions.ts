@@ -471,6 +471,14 @@ export async function createNotificationForAction(
           },
           select: { email: true, name: true },
         });
+        if (adminUsers.length === 0) return;
+
+        // El correo nombra al centro por su slug: `tenantId` es el cuid, y el
+        // asunto lo mostraba tal cual.
+        const centro = await prisma.tenant.findUnique({
+          where: { id: tenantId },
+          select: { slug: true },
+        });
 
         for (const admin of adminUsers) {
           await emailService.sendActionNotificationEmail(admin.email, {
@@ -481,7 +489,7 @@ export async function createNotificationForAction(
             action: action,
             entity: entity,
             entityName: entityName,
-            database: tenantId,
+            database: centro?.slug ?? tenantId,
             date: new Date(),
           });
         }

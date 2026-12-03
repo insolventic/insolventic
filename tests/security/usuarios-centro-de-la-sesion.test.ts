@@ -109,8 +109,10 @@ describe('creación de usuarios — el centro sale de la sesión', () => {
     const inicio = fuente.indexOf('export async function createUser(');
     const fin = fuente.indexOf('\nexport ', inicio + 1);
     const cuerpo = fuente.slice(inicio, fin);
+    // `tenantSlug` es solo para el enlace y el correo de activación; el centro
+    // de la cuenta es `tenantId`, como comprueba la línea siguiente.
     expect(cuerpo).toMatch(
-      /const \{ user, tenantId \} = await authenticateUser\(\)/,
+      /const \{ user, tenantId(, tenantSlug)? \} = await authenticateUser\(\)/,
     );
     expect(cuerpo).toMatch(/tenant: \{ connect: \{ id: tenantId \} \}/);
     // El centro no se lee del input en ninguna forma.
