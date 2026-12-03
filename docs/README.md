@@ -34,13 +34,17 @@ general del repositorio es el [`README.md`](../README.md) de la raíz.
 
 ## Usuario final, requisitos y pruebas
 
-| Documento                                                        | Contenido                                        |
-| ---------------------------------------------------------------- | ------------------------------------------------ |
-| [`MANUAL_USUARIO.md`](./MANUAL_USUARIO.md)                       | Manual de usuario; capturas en `manual-usuario/` |
-| [`REVISION_MANUAL.md`](./REVISION_MANUAL.md)                     | Revisión del manual de usuario                   |
-| [`REQUISITOS_INSOLVENTIC.xlsx`](./REQUISITOS_INSOLVENTIC.xlsx)   | Requisitos funcionales                           |
-| [`TESTS.md`](./TESTS.md)                                         | Plan de pruebas y reporte de ejecución           |
-| [`PENDIENTES_DECISION_LEGAL.md`](./PENDIENTES_DECISION_LEGAL.md) | Puntos que requieren decisión legal              |
+| Documento                                                        | Contenido                                                                              |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`MANUAL_USUARIO.md`](./MANUAL_USUARIO.md)                       | Manual de usuario; capturas en `manual-usuario/`                                       |
+| [`MANUAL_ADMINISTRADOR.md`](./MANUAL_ADMINISTRADOR.md)           | Manual de administrador: usuarios, roles, papelera, firmas, alertas, tareas periódicas |
+| [`GUIA_SOPORTE.md`](./GUIA_SOPORTE.md)                           | Guía de soporte y preguntas frecuentes: qué responder y cuándo escalar                 |
+| [`CRITERIOS_ACEPTACION.md`](./CRITERIOS_ACEPTACION.md)           | Criterios de aceptación de la 1.0.0: verificado, pendiente y limitaciones              |
+| [`ACTA_ENTREGA.md`](./ACTA_ENTREGA.md)                           | Plantilla del acta de entrega (la firmada no se versiona)                              |
+| [`REVISION_MANUAL.md`](./REVISION_MANUAL.md)                     | Revisión del manual de usuario                                                         |
+| [`REQUISITOS_INSOLVENTIC.xlsx`](./REQUISITOS_INSOLVENTIC.xlsx)   | Requisitos funcionales                                                                 |
+| [`TESTS.md`](./TESTS.md)                                         | Plan de pruebas y reporte de ejecución                                                 |
+| [`PENDIENTES_DECISION_LEGAL.md`](./PENDIENTES_DECISION_LEGAL.md) | Puntos que requieren decisión legal                                                    |
 
 ## Gestión del proyecto
 

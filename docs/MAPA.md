@@ -108,6 +108,9 @@ Para no leer los 3 MB a ciegas:
 - `VALIDACIONES_Y_GENERACION.md` — reglas de validación y su relación con la generación
 - `TESTS.md` — cómo correr cada suite (§2.1: `test:db`)
 - `MANUAL_USUARIO.md` — manual funcional
+- `MANUAL_ADMINISTRADOR.md` — administración del centro y tareas del administrador técnico
+- `GUIA_SOPORTE.md` — soporte de primer nivel: qué responder y cuándo escalar
+- `CRITERIOS_ACEPTACION.md` y `ACTA_ENTREGA.md` — entrega: qué está verificado, qué falta y la plantilla del acta
 
 **Operación** (runbooks — leer antes de tocar producción)
 
