@@ -35,6 +35,10 @@ export const programarAudienciaSchema = datosAudienciaSchema.extend({
   version: z.number().int().optional(),
 });
 
+export const buscarChoquesSchema = datosAudienciaSchema.extend({
+  caseId: z.string().min(1),
+});
+
 export const cancelarAudienciaSchema = z.object({
   caseId: z.string().min(1),
   version: z.number().int().optional(),

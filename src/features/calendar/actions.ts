@@ -11,6 +11,8 @@ import {
   assertCaseAccessOnRow,
   findUserIdsWhoCanSeeCase,
   isCaseAccessError,
+  resolveCaseVisibility,
+  type CaseVisibility,
 } from '@/features/case/case-access';
 import { createNotificationForAction } from '@/features/notification/actions';
 import {
@@ -28,8 +30,14 @@ import {
   hoyColombia,
   tieneAudienciaPendiente,
   whereAudienciaEntre,
+  whereCasoAbierto,
 } from './audiencia';
-import { cancelarAudienciaSchema, programarAudienciaSchema } from './schemas';
+import { detectarChoques, type Choque } from './choque-audiencias';
+import {
+  buscarChoquesSchema,
+  cancelarAudienciaSchema,
+  programarAudienciaSchema,
+} from './schemas';
 
 const hearingSchema = z.object({
   id: z.string(),
@@ -386,6 +394,106 @@ export async function programarAudiencia(input: {
           ? error.message
           : 'Error al programar la audiencia',
     };
+  }
+}
+
+/** ¿Quien tiene este alcance ve el caso? Mismo criterio que el listado. */
+function alcanzaAVer(
+  visibilidad: CaseVisibility,
+  caso: { operatorId: string | null; debtorId: string | null },
+): boolean {
+  switch (visibilidad.scope) {
+    case 'all':
+      return true;
+    case 'own':
+      return caso.operatorId === visibilidad.operatorId;
+    case 'client':
+      return caso.debtorId === visibilidad.debtorId;
+    case 'none':
+      return false;
+  }
+}
+
+/**
+ * Las audiencias del mismo operador que chocan con la que se quiere programar
+ * (regla en `choque-audiencias.ts`). Es un aviso: no impide guardar.
+ *
+ * Mismo permiso y mismo control de acceso al caso que `programarAudiencia`. La
+ * búsqueda queda dentro del centro y entre casos abiertos (los de la papelera
+ * los excluye la extensión de Prisma). De un caso que el usuario no alcanza a
+ * ver se devuelve solo la hora.
+ */
+export async function buscarChoquesDeAudiencia(input: {
+  caseId: string;
+  fecha: string;
+  hora: string;
+}): Promise<{ success: boolean; choques?: Choque[]; error?: string }> {
+  try {
+    const { user, tenantId } = await authenticateUser();
+    if (!user.permissions.includes(P.EDITAR_CASOS)) {
+      return {
+        success: false,
+        error: 'No tienes permisos para programar audiencias',
+      };
+    }
+
+    const entrada = buscarChoquesSchema.safeParse(input);
+    if (!entrada.success) {
+      return { success: false, error: entrada.error.issues[0].message };
+    }
+    const { caseId, fecha, hora } = entrada.data;
+
+    const caso = await leerCasoParaAudiencia(caseId, user, tenantId);
+    if (!caso) return { success: false, error: 'Caso no encontrado' };
+    if (!caso.operatorId) return { success: true, choques: [] };
+
+    // Un día a cada lado: las filas viejas guardan 00:00 UTC y las nuevas
+    // mediodía UTC. El día exacto lo decide `detectarChoques` con `claveDia`.
+    const dia = parseDateOnly(fecha);
+    if (!dia) return { success: false, error: 'La fecha no es válida' };
+    const UN_DIA = 24 * 60 * 60 * 1000;
+    const candidatos = await prisma.case.findMany({
+      where: {
+        tenantId,
+        operatorId: caso.operatorId,
+        id: { not: caso.id },
+        AND: [
+          whereCasoAbierto(),
+          whereAudienciaEntre(
+            new Date(dia.getTime() - UN_DIA),
+            new Date(dia.getTime() + UN_DIA),
+          ),
+        ],
+      },
+      select: COLUMNAS_AUDIENCIA,
+    });
+
+    const visibilidad = await resolveCaseVisibility(user, tenantId);
+    return {
+      success: true,
+      choques: detectarChoques({
+        fecha,
+        hora,
+        candidatos,
+        esVisible: (c) => alcanzaAVer(visibilidad, c),
+      }),
+    };
+  } catch (error) {
+    if (isCaseAccessError(error)) {
+      logger.info('Búsqueda de choques de audiencia denegada', {
+        action: 'buscarChoquesDeAudiencia',
+        caseId: input.caseId,
+        reason: error.reason,
+      });
+      return { success: false, error: 'Caso no encontrado' };
+    }
+    // Es un aviso: si falla, el diálogo sigue funcionando sin él.
+    logger.warn('No se pudieron buscar choques de audiencia', {
+      action: 'buscarChoquesDeAudiencia',
+      caseId: input.caseId,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return { success: false, error: 'No se pudo revisar si la hora choca' };
   }
 }
 

@@ -10,9 +10,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const mockProgramar = jest.fn();
 const mockCancelar = jest.fn();
+const mockChoques = jest.fn();
 jest.mock('@/features/calendar/actions', () => ({
   programarAudiencia: (...args: unknown[]) => mockProgramar(...args),
   cancelarAudiencia: (...args: unknown[]) => mockCancelar(...args),
+  buscarChoquesDeAudiencia: (...args: unknown[]) => mockChoques(...args),
 }));
 jest.mock('sonner', () => ({
   toast: { success: jest.fn(), error: jest.fn() },
@@ -43,6 +45,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockProgramar.mockResolvedValue({ success: true });
   mockCancelar.mockResolvedValue({ success: true });
+  mockChoques.mockResolvedValue({ success: true, choques: [] });
 });
 
 describe('HearingDialog', () => {
@@ -154,5 +157,80 @@ describe('HearingDialog', () => {
     await waitFor(() =>
       expect(screen.queryByText('La fecha es requerida')).toBeNull(),
     );
+  });
+
+  describe('choque con otra audiencia del mismo operador', () => {
+    const llenar = () => {
+      fireEvent.change(screen.getByLabelText('Fecha *'), {
+        target: { value: '2099-11-20' },
+      });
+      fireEvent.change(screen.getByLabelText('Hora *'), {
+        target: { value: '10:30' },
+      });
+    };
+
+    it('avisa con el caso que choca y consulta con la fecha y la hora elegidas', async () => {
+      mockChoques.mockResolvedValue({
+        success: true,
+        choques: [
+          {
+            hora: '10:00',
+            caso: { caseNumber: 'INS-9', debtorName: 'Ana Gil' },
+          },
+        ],
+      });
+      abrir();
+      llenar();
+
+      expect(
+        await screen.findByText(/ya tiene otra audiencia cerca de esa hora/),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/10:00 — Caso INS-9 \(Ana Gil\)/),
+      ).toBeInTheDocument();
+      expect(mockChoques).toHaveBeenLastCalledWith({
+        caseId: 'caso-1',
+        fecha: '2099-11-20',
+        hora: '10:30',
+      });
+    });
+
+    it('de un caso que no se alcanza a ver muestra solo la hora', async () => {
+      mockChoques.mockResolvedValue({
+        success: true,
+        choques: [{ hora: '11:00', caso: null }],
+      });
+      abrir();
+      llenar();
+
+      expect(
+        await screen.findByText(/11:00 — en un caso que no tienes asignado/),
+      ).toBeInTheDocument();
+    });
+
+    it('es solo un aviso: se puede guardar igual', async () => {
+      mockChoques.mockResolvedValue({
+        success: true,
+        choques: [{ hora: '10:00', caso: null }],
+      });
+      abrir();
+      llenar();
+      await screen.findByText(/ya tiene otra audiencia/);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Programar|Guardar/ }),
+      );
+
+      await waitFor(() => expect(mockProgramar).toHaveBeenCalledTimes(1));
+    });
+
+    it('sin choques no muestra nada', async () => {
+      abrir();
+      llenar();
+      await waitFor(() => expect(mockChoques).toHaveBeenCalled());
+      expect(
+        screen.queryByText(/ya tiene otra audiencia/),
+      ).not.toBeInTheDocument();
+    });
   });
 });
