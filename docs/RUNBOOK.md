@@ -805,9 +805,11 @@ R=scripts/release/release.sh
      `CHANGELOG` con el encabezado `## [x.y.z] - <fecha>`, `package.json` con
      esa versión y los conteos de tests de `CLAUDE.md`, `README.md` y
      `docs/TESTS.md`. Ese SHA es el que llega a `main`;
-   - `dev` congelado en ese SHA, con CI, Vercel y
-     `gh workflow run e2e.yml --ref dev` en `success` sobre él. Confirmar que
-     **corrieron**, no solo que no están en rojo;
+   - `dev` congelado en ese SHA, con CI, Vercel y `e2e.yml` en `success`
+     sobre él. `e2e.yml` corre solo en cada push a `dev`; si no aparece, o
+     para repetirlo, `gh workflow run e2e.yml --ref dev`. Confirmar que
+     **corrieron**, no solo que no están en rojo, y que «DB smoke tests» no
+     quedó en `skipped`;
    - en Vercel → Settings → Environment Variables (Production), que **existan**:
      - `HEALTH_DETAILS_TOKEN`, que hace falta para la verificación (paso 4);
      - `CRON_SECRET`: sin ella el cron de alertas responde 503 todos los días;
