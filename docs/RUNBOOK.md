@@ -368,6 +368,12 @@ porque `src/lib/google-drive.ts` lo registra con `console.error`.
   `timedOut: true` indica que el escaneo excedió los 60s.
 - **Impacto**: sin cron no salen avisos de audiencias próximas ni pagos
   vencidos. No corrompe datos; se puede disparar a mano.
+- **Correos** (`ALERTS_EMAIL_ENABLED=true`): cada escaneo espera sus correos
+  antes de terminar, de a 3 a la vez. Antes salían sin esperar y en
+  serverless se podían perder sin rastro. Esperar cuesta tiempo de la corrida:
+  con muchos correos el cron puede llegar al deadline (`timedOut: true`) y
+  dejar centros sin revisar. Un correo que falla queda en Sentry (`No se pudo
+enviar el correo de …`) y no cuenta en `totalErrors`.
 
 **Cómo se detecta** (antes no se detectaba: se descubría cuando un operador
 notaba que no le llegaban avisos). Dos cosas distintas vigilan dos cosas
@@ -432,6 +438,17 @@ o contra un preview.
   warn `Inicio de sesión bloqueado por intentos fallidos` con
   `motivo: 'ip'`. El bloqueo de una sola cuenta (`motivo: 'cuenta'`) es casi
   siempre alguien que olvidó su clave, y va a `info`, no a Sentry.
+- **Qué es «una conexión»:** la IPv4, o el prefijo /64 de una IPv6
+  (`conexionParaLimite`), porque un cliente con IPv6 tiene un /64 entero y
+  podría estrenar una dirección por intento. La IP sale de `x-forwarded-for`,
+  que Vercel sobrescribe para que no se pueda falsificar. **Si algún día se
+  pone otro proxy delante de Vercel** (Cloudflare, por ejemplo), esa cabecera
+  trae la IP del proxy: todos compartirían un contador y la oficina entera se
+  bloquearía junta. Hay que revisarlo antes de hacer ese cambio.
+- **Límite conocido:** no hay tope por cuenta sumando todas las conexiones.
+  Quien tenga muchas IP puede probar 5 contraseñas por conexión cada 15
+  minutos. Un tope global por cuenta permitiría a cualquiera bloquearle la
+  cuenta a otro desde afuera; es una decisión pendiente (issue #242, B4).
 
 ---
 

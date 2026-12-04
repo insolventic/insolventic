@@ -219,6 +219,20 @@ describe('límite de inicio de sesión', () => {
     consola.mockRestore();
   });
 
+  it('estrenar una dirección IPv6 del mismo /64 en cada intento no da más intentos', async () => {
+    for (let i = 1; i <= 5; i++) {
+      mockHeaders.set('x-forwarded-for', `2001:db8:1:2::${i.toString(16)}`);
+      expect(bloqueado(await entrar('victima@centro.test', 'mala'))).toBe(
+        false,
+      );
+    }
+    mockHeaders.set('x-forwarded-for', '2001:db8:1:2::ff');
+    expect(bloqueado(await entrar('victima@centro.test'))).toBe(true);
+    // Otra red sí entra: el bloqueo es de esa conexión.
+    mockHeaders.set('x-forwarded-for', '2001:db8:9:9::1');
+    expect((await entrar('victima@centro.test')).success).toBe(true);
+  });
+
   it('el correo cuenta igual con mayúsculas o espacios', async () => {
     for (let i = 0; i < 5; i++) await entrar('Victima@Centro.test', 'mala');
     expect(bloqueado(await entrar('victima@centro.test'))).toBe(true);
