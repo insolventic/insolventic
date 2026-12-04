@@ -10,7 +10,7 @@
  * el correo la persona no tiene cómo entrar si nadie le avisa.
  */
 export function avisoCorreoDeActivacionNoEnviado(email: string): string {
-  return `No se pudo enviar el correo de activación a ${email}. Pídale que entre a la aplicación, elija su centro y use «¿Olvidaste tu contraseña?» con ese correo.`;
+  return `No se pudo enviar el correo de activación a ${email}. Pídale que entre a la aplicación, elija su centro y use «¿Olvidó su contraseña?» con ese correo. Si tampoco le llega ese correo, avise al soporte técnico.`;
 }
 
 /**

@@ -96,6 +96,7 @@ beforeEach(() => {
       ...FILA_USUARIO,
       role: { ...ROL, permissions: PERMISOS },
       assignedCases: [{ id: 'caso-1' }],
+      _count: { assignedCases: 2 },
     },
   ]);
   mockPrisma.role.findMany.mockResolvedValue([
@@ -111,12 +112,18 @@ describe('/users — props de los componentes cliente', () => {
     expect(contenido).toBeDefined();
 
     const { initialUsers, roles } = contenido!.props as {
-      initialUsers: Array<{ id: string; assignedCases: unknown[] }>;
+      initialUsers: Array<{
+        id: string;
+        assignedCases: unknown[];
+        casosEnPapelera: number;
+      }>;
       roles: Array<{ users: Array<{ id: string }> }>;
     };
     // Sin esto, una lista vacía pasaría las comprobaciones de abajo.
     expect(initialUsers.map((u) => u.id)).toEqual(['usuario-1']);
     expect(initialUsers[0].assignedCases).toEqual([{ id: 'caso-1' }]);
+    expect(initialUsers[0].casosEnPapelera).toBe(2);
+    expect(JSON.stringify(contenido!.props)).not.toContain('_count');
     expect(roles[0].users.map((u) => u.id)).toEqual(['usuario-1']);
 
     const serializado = JSON.stringify(contenido!.props);

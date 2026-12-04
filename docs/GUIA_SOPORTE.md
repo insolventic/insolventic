@@ -45,13 +45,13 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
 - Confirmar que eligió **su** centro en la pantalla de inicio. Las cuentas
   son por centro: un correo dado de alta en Armonía no entra por
   Constructores de Paz.
-- Si no recuerda la contraseña: **¿Olvidaste tu contraseña?** El enlace
+- Si no recuerda la contraseña: **¿Olvidó su contraseña?** El enlace
   llega por correo y vale 30 minutos.
 - **Si es una cuenta nueva,** puede que todavía no la haya activado. Hasta
   entonces la cuenta tiene una contraseña al azar que nadie conoce, y el
   sistema responde «Credenciales inválidas» a cualquier contraseña: no dice
   que falte activarla. La contraseña se fija con el enlace del correo de
-  activación (48 horas) o con **¿Olvidaste tu contraseña?** (30 minutos); si
+  activación (48 horas) o con **¿Olvidó su contraseña?** (30 minutos); si
   no le llegó el correo, ver S-3.
 - Cada intento con «Credenciales inválidas» cuenta para el bloqueo: si ya
   ve «Demasiados intentos», ver S-2. Puede fijar la contraseña mientras
@@ -68,7 +68,7 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
   minutos** desde esa conexión, sumando todos los correos.
 - **Se resuelve acá:** esperar los minutos que indica el mensaje. No hay
   forma de desbloquearlo antes. Si la persona no recuerda la contraseña,
-  mientras espera puede pedir una nueva con **¿Olvidaste tu contraseña?**.
+  mientras espera puede pedir una nueva con **¿Olvidó su contraseña?**.
 - **Escalar** si le pasa a varias personas de un mismo centro a la vez, o a
   alguien que asegura no haberse equivocado: puede ser alguien probando
   contraseñas ajenas (RUNBOOK §3.7).
@@ -77,9 +77,9 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
 
 - Mirar la carpeta de spam.
 - Si no está, la persona entra a la aplicación, elige su centro y usa
-  **¿Olvidaste tu contraseña?** con el correo con que se la dio de alta.
+  **¿Olvidó su contraseña?** con el correo con que se la dio de alta.
 - El enlace de activación vale 48 horas. Si venció, también sirve
-  **¿Olvidaste tu contraseña?**.
+  **¿Olvidó su contraseña?**.
 - Si al crear la cuenta el administrador vio el aviso amarillo «sin correo de
   activación», el correo nunca salió: es el mismo camino.
 - **Escalar** si tampoco llega el correo de recuperación (RUNBOOK §3.5).
