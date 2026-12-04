@@ -46,9 +46,11 @@ export function DeleteUserDialog({
     });
   };
 
+  const casosActivos = user.assignedCases.length;
+  const casosEnPapelera = user.casosEnPapelera;
+  const casosTotales = casosActivos + casosEnPapelera;
   const canDelete =
-    user.role.name !== 'Operadora de Insolvencia' &&
-    user.assignedCases.length === 0;
+    user.role.name !== 'Operadora de Insolvencia' && casosTotales === 0;
 
   const getRoleColor = (role: string) => {
     switch (role) {
@@ -92,7 +94,9 @@ export function DeleteUserDialog({
                   {user.role.name}
                 </Badge>
                 <span className="text-muted-foreground text-xs">
-                  {user.assignedCases.length} casos asignados
+                  {casosActivos} casos asignados
+                  {casosEnPapelera > 0 &&
+                    ` y ${casosEnPapelera} en la papelera`}
                 </span>
               </div>
             </div>
@@ -112,10 +116,12 @@ export function DeleteUserDialog({
                         • No se puede eliminar al operador principal del sistema
                       </li>
                     )}
-                    {user.assignedCases.length > 0 && (
+                    {casosTotales > 0 && (
                       <li>
-                        • El usuario es operador de {user.assignedCases.length}{' '}
-                        casos, contando los de la papelera
+                        • El usuario es operador de {casosTotales}{' '}
+                        {casosTotales === 1 ? 'caso' : 'casos'}
+                        {casosEnPapelera > 0 &&
+                          ` (${casosEnPapelera} en la papelera)`}
                       </li>
                     )}
                   </ul>

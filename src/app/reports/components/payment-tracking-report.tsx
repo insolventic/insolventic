@@ -62,6 +62,7 @@ import {
   MAX_ARCHIVO_MB,
 } from '@/lib/limite-archivos';
 import { registrarRechazoPorTamano } from '@/lib/rechazo-tamano';
+import { formatDateColombia } from '@/lib/date-colombia';
 import type {
   PaymentTrackingData,
   PaymentWithRelations,
@@ -179,14 +180,15 @@ export function PaymentTrackingReport() {
       minimumFractionDigits: 0,
     }).format(value);
 
-  const formatDate = (date: Date | string | null) => {
-    if (!date) return '—';
-    return new Date(date).toLocaleDateString('es-CO', {
+  // Día de Colombia, con las fechas-sin-hora leídas como día del calendario
+  // (ver formatDateColombia). Con la zona del navegador, un pago guardado a la
+  // medianoche UTC se veía un día antes.
+  const formatDate = (date: Date | string | null) =>
+    formatDateColombia(date, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
-    });
-  };
+    }) || '—';
 
   const fetchReport = async () => {
     setLoading(true);

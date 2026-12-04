@@ -202,8 +202,6 @@ export function AuditLogManagement() {
   const handleExport = async () => {
     try {
       const result = await exportAuditLogToExcel({
-        page: 1,
-        pageSize: 10000,
         entityType: entityType !== 'all' ? entityType : undefined,
         action: action !== 'all' ? action : undefined,
         userId: userId !== 'all' ? userId : undefined,

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { authenticateUser } from '@/features/auth/actions';
 import { P } from '@/lib/permissions';
+import { COLOMBIA_TZ, rangoDeDiasColombia } from '@/lib/date-colombia';
 
 // ---------------------------------------------------------------------------
 // Query: getAuditLogs (paginated, filterable)
@@ -22,6 +23,19 @@ const getAuditLogsInputSchema = z.object({
 });
 
 export type GetAuditLogsInput = z.infer<typeof getAuditLogsInputSchema>;
+
+/**
+ * Los filtros de la pantalla, sin la paginación. La exportación validaba con
+ * `getAuditLogsInputSchema` y `pageSize: 10000`, que pasa el tope de 100 de la
+ * pantalla: la validación fallaba siempre y el Excel nunca se generó.
+ */
+const exportAuditLogInputSchema = getAuditLogsInputSchema.omit({
+  page: true,
+  pageSize: true,
+});
+
+/** Tope de filas del Excel de la auditoría. */
+const MAX_FILAS_EXPORTACION = 10000;
 
 export async function getAuditLogs(
   input: GetAuditLogsInput = { page: 1, pageSize: 20 },
@@ -56,16 +70,9 @@ export async function getAuditLogs(
     if (action) where.action = action;
     if (userId) where.userId = userId;
 
-    if (dateFrom || dateTo) {
-      const createdAt: Record<string, Date> = {};
-      if (dateFrom) createdAt.gte = new Date(dateFrom);
-      if (dateTo) {
-        const endDate = new Date(dateTo);
-        endDate.setHours(23, 59, 59, 999);
-        createdAt.lte = endDate;
-      }
-      where.createdAt = createdAt;
-    }
+    // Días de Colombia, no de la zona del servidor (ver rangoDeDiasColombia).
+    const createdAt = rangoDeDiasColombia(dateFrom, dateTo);
+    if (createdAt) where.createdAt = createdAt;
 
     if (search) {
       where.OR = [
@@ -152,7 +159,7 @@ export async function getAuditLogUsers() {
 // ---------------------------------------------------------------------------
 
 export async function exportAuditLogToExcel(
-  input: GetAuditLogsInput = { page: 1, pageSize: 10000 },
+  input: z.input<typeof exportAuditLogInputSchema> = {},
 ): Promise<{ success: boolean; data?: string; error?: string }> {
   try {
     const { user, tenantId } = await authenticateUser();
@@ -161,27 +168,16 @@ export async function exportAuditLogToExcel(
       return { success: false, error: 'No tienes permisos para exportar' };
     }
 
-    const validated = getAuditLogsInputSchema.parse({
-      ...input,
-      page: 1,
-      pageSize: 10000,
-    });
+    const validated = exportAuditLogInputSchema.parse(input);
 
     const where: Record<string, unknown> = { tenantId };
     if (validated.entityType) where.entityType = validated.entityType;
     if (validated.action) where.action = validated.action;
     if (validated.userId) where.userId = validated.userId;
 
-    if (validated.dateFrom || validated.dateTo) {
-      const createdAt: Record<string, Date> = {};
-      if (validated.dateFrom) createdAt.gte = new Date(validated.dateFrom);
-      if (validated.dateTo) {
-        const endDate = new Date(validated.dateTo);
-        endDate.setHours(23, 59, 59, 999);
-        createdAt.lte = endDate;
-      }
-      where.createdAt = createdAt;
-    }
+    // Los mismos días de Colombia que la pantalla.
+    const createdAt = rangoDeDiasColombia(validated.dateFrom, validated.dateTo);
+    if (createdAt) where.createdAt = createdAt;
 
     if (validated.search) {
       where.OR = [
@@ -194,7 +190,7 @@ export async function exportAuditLogToExcel(
     const logs = await prisma.auditLog.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      take: 10000,
+      take: MAX_FILAS_EXPORTACION,
     });
 
     const ExcelJS = await import('exceljs');
@@ -221,7 +217,11 @@ export async function exportAuditLogToExcel(
 
     for (const log of logs) {
       sheet.addRow({
-        createdAt: log.createdAt.toLocaleString('es-CO'),
+        // En Vercel el servidor está en UTC: sin la zona, la hora salía 5
+        // horas adelantada.
+        createdAt: log.createdAt.toLocaleString('es-CO', {
+          timeZone: COLOMBIA_TZ,
+        }),
         action: log.action,
         entityType: log.entityType,
         entityName: log.entityName,
