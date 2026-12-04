@@ -7,31 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Seguridad
-
-- **El límite de inicio de sesión cuenta una IPv6 por su /64**, no por dirección. Quien tiene IPv6 tiene un /64 entero, y podía estrenar una dirección por intento. (#245)
-
-### Fixed
-
-- **La exportación de la auditoría a Excel funciona.** Nunca había generado el archivo: validaba con el tope de 100 registros de la pantalla y pedía 10.000, así que fallaba siempre con un error técnico. El Excel, además, trae la hora de Colombia, no la del servidor. (#243)
-- **La auditoría filtra por días de Colombia**, como el reporte de Estado de Casos desde #240: lo hecho después de las 19:00 del último día ya entra, y lo de la noche anterior al primero ya no. (#243)
-- **La fecha de un pago registrado a mano se ve en el día que se escribió.** Se guardaba a la medianoche UTC, y en Colombia la pantalla lo mostraba un día antes. Las pantallas de pagos y su Excel leen ahora las fechas en hora de Colombia, también las de los pagos ya guardados. (#243)
-- **Un día que no existe, como el 30 de febrero, se rechaza** en los filtros de fechas de los reportes y la auditoría, en vez de correrse al mes siguiente. (#243)
-- **Los textos que mandan a recuperar la contraseña nombran el enlace como se ve en la pantalla de inicio**, «¿Olvidó su contraseña?», y no «¿Olvidaste tu contraseña?». Vale para los mensajes del sistema, el manual de usuario, el de administrador, la guía de soporte y el RUNBOOK. El aviso de correo de activación no enviado agrega qué hacer si tampoco llega el de recuperación. (#244)
-- **Las pantallas de usuarios cuentan solo los casos activos** de cada persona. Antes sumaban los de la papelera. La baja sigue teniéndolos en cuenta, y el diálogo dice cuántos están en la papelera. (#244)
-- **Eliminar una cuenta con más permisos que los propios se niega antes de contar sus casos**, sin decir cuántos opera. (#244)
-- **Los correos de las alertas del cron se esperan antes de terminar**, de a 3 a la vez. Salían sin esperar, y en serverless se podían perder en silencio. Hace falta antes de activar `ALERTS_EMAIL_ENABLED`; hoy está apagado. (#245)
-- **La «Vista previa» de `/documents` muestra el archivo.** La política de seguridad del sitio no dejaba incrustar el visor de Google Drive y el recuadro salía vacío. Se permite solo `drive.google.com`. (#247)
-- **La tabla de casos separa bien las cédulas de más de nueve dígitos**: «10.000.836.001» y no «10000.836.001». (#247)
-- **Después de crear un deudor con el «+» del asistente, el selector lo muestra elegido**, en vez de «Seleccione un deudor existente». (#247)
-- La pantalla de selección de centro ya no habla de «ambas bases de datos» (hay una sola, y cada centro ve solo lo suyo) y dice «© 2025–2026». (#247)
-
-### Interno
-
-- Los errores de las acciones de usuarios van por `logger` (y a Sentry), no por `console.error`. (#244)
-- **El E2E y los tests contra Postgres corren en cada push a `dev`**, sobre el commit que deja el merge, no solo sobre la rama del PR. En un PR, un push nuevo cancela la corrida anterior; en `dev`, no. (#246)
-- Los errores de validación del alta de caso van por `logger.debug`, con solo los nombres de los campos, y no por `console.error`. (#247)
-
 ## [1.0.0] - 2026-12-04
 
 Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3), siguiendo el procedimiento de release del §8.
@@ -93,6 +68,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - **El límite de inicio de sesión cuenta solo los intentos fallidos.** Eran 5 intentos cada 15 minutos por IP, contando también los correctos: con Upstash activo, una oficina que sale por una sola conexión se habría bloqueado al sexto ingreso. Ahora son 5 fallos por correo y conexión, y 30 por conexión sumando todos los correos, cada 15 minutos. Un ingreso correcto reinicia el contador de esa cuenta, y nadie puede bloquear la cuenta de otro desde otra conexión. (#238)
 - **El límite de inicio de sesión ya no se salta con peticiones en paralelo.** La versión de #238 consultaba el contador sin consumirlo y registraba el fallo después de comparar la contraseña: N peticiones simultáneas probaban N contraseñas. Ahora cada intento se consume antes de comparar y se devuelve si no fue un fallo (ingreso correcto, intento bloqueado o error interno), así que los ingresos correctos siguen sin gastar cupo. Igual con Upstash que con el contador en memoria. (#241)
 - `zod` queda fijado en 4.1.12 exacto: 4.6 cambia cómo se validan los campos opcionales con preprocess y `updateCase` empieza a rechazar ediciones válidas (58 tests en rojo). Subirlo es un cambio propio, no una actualización de rutina.
+- **El límite de inicio de sesión cuenta una IPv6 por su /64**, no por dirección. Quien tiene IPv6 tiene un /64 entero, y podía estrenar una dirección por intento. (#245)
 
 ### Fixed
 
@@ -159,6 +135,18 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
   - El rango de fechas corta en los días de Colombia. Cortaba en los de la zona del servidor, UTC en Vercel: un caso creado después de las 19:00 del último día quedaba fuera, y uno de después de las 19:00 del día anterior al primero quedaba dentro. Lo mismo en el Excel, cuya columna «Fecha Creación» también sale ahora en hora de Colombia.
   - Los casos sin fase se suman a la fila «Inicial». Aparecían como una segunda fila «Inicial».
   - Una fecha mal formada en el filtro devuelve un error, en vez de consultar con una fecha inválida.
+- **La exportación de la auditoría a Excel funciona.** Nunca había generado el archivo: validaba con el tope de 100 registros de la pantalla y pedía 10.000, así que fallaba siempre con un error técnico. El Excel, además, trae la hora de Colombia, no la del servidor. (#243)
+- **La auditoría filtra por días de Colombia**, como el reporte de Estado de Casos desde #240: lo hecho después de las 19:00 del último día ya entra, y lo de la noche anterior al primero ya no. (#243)
+- **La fecha de un pago registrado a mano se ve en el día que se escribió.** Se guardaba a la medianoche UTC, y en Colombia la pantalla lo mostraba un día antes. Las pantallas de pagos y su Excel leen ahora las fechas en hora de Colombia, también las de los pagos ya guardados. (#243)
+- **Un día que no existe, como el 30 de febrero, se rechaza** en los filtros de fechas de los reportes y la auditoría, en vez de correrse al mes siguiente. (#243)
+- **Los textos que mandan a recuperar la contraseña nombran el enlace como se ve en la pantalla de inicio**, «¿Olvidó su contraseña?», y no «¿Olvidaste tu contraseña?». Vale para los mensajes del sistema, el manual de usuario, el de administrador, la guía de soporte y el RUNBOOK. El aviso de correo de activación no enviado agrega qué hacer si tampoco llega el de recuperación. (#244)
+- **Las pantallas de usuarios cuentan solo los casos activos** de cada persona. Antes sumaban los de la papelera. La baja sigue teniéndolos en cuenta, y el diálogo dice cuántos están en la papelera. (#244)
+- **Eliminar una cuenta con más permisos que los propios se niega antes de contar sus casos**, sin decir cuántos opera. (#244)
+- **Los correos de las alertas del cron se esperan antes de terminar**, de a 3 a la vez. Salían sin esperar, y en serverless se podían perder en silencio. Hace falta antes de activar `ALERTS_EMAIL_ENABLED`; hoy está apagado. (#245)
+- **La «Vista previa» de `/documents` muestra el archivo.** La política de seguridad del sitio no dejaba incrustar el visor de Google Drive y el recuadro salía vacío. Se permite solo `drive.google.com`. (#247)
+- **La tabla de casos separa bien las cédulas de más de nueve dígitos**: «10.000.836.001» y no «10000.836.001». (#247)
+- **Después de crear un deudor con el «+» del asistente, el selector lo muestra elegido**, en vez de «Seleccione un deudor existente». (#247)
+- La pantalla de selección de centro ya no habla de «ambas bases de datos» (hay una sola, y cada centro ve solo lo suyo) y dice «© 2025–2026». (#247)
 
 ### Observabilidad
 
@@ -179,6 +167,9 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
   (#224)
 
 - **Las notas del GitHub Release salen solo de esta sección del CHANGELOG.** El workflow falla si no existe. El caso de prueba de la verificación se purga, y su carpeta de Drive se borra, al terminar. (#229)
+- Los errores de las acciones de usuarios van por `logger` (y a Sentry), no por `console.error`. (#244)
+- **El E2E y los tests contra Postgres corren en cada push a `dev`**, sobre el commit que deja el merge, no solo sobre la rama del PR. En un PR, un push nuevo cancela la corrida anterior; en `dev`, no. (#246)
+- Los errores de validación del alta de caso van por `logger.debug`, con solo los nombres de los campos, y no por `console.error`. (#247)
 
 ## [1.0.0-rc.2] - 2026-11-08
 

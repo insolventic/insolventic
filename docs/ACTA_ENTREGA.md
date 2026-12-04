@@ -4,7 +4,7 @@
 > nombres, documentos de identidad y firmas, se guarda fuera de él. Lo que
 > está marcado `⟨COMPLETAR⟩` lo llena el dueño del proyecto al momento de la
 > entrega. El estado de §4 y §5 está tomado de los
-> [criterios de aceptación](./CRITERIOS_ACEPTACION.md) al 2026-12-03, y hay
+> [criterios de aceptación](./CRITERIOS_ACEPTACION.md) al 2026-12-04, y hay
 > que actualizarlo el día de la firma.
 
 ## 1. Partes
@@ -89,8 +89,8 @@ el gestor de contraseñas del centro⟩, nunca dentro de este documento.
 - **Revisión independiente:** una revisión de seguridad independiente
   (2026-12-01), con sus hallazgos de código corregidos.
 - **Controles del código:** cada cambio pasa lint, tipos, tests, build y
-  E2E. La suite completa estaba en verde el 2026-12-03, con 267 suites y
-  3703 tests, y el E2E con los tests contra Postgres también, sobre el
+  E2E. La suite completa estaba en verde el 2026-12-04, con 270 suites y
+  3727 tests, y el E2E con los tests contra Postgres también, sobre el
   mismo código.
 - **Respaldo:** el procedimiento de restauración se probó sobre la base de
   preview: las 29 tablas restauradas son iguales al original.
