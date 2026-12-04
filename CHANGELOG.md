@@ -145,7 +145,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - **Los correos de las alertas del cron se esperan antes de terminar**, de a 3 a la vez. Salían sin esperar, y en serverless se podían perder en silencio. Hace falta antes de activar `ALERTS_EMAIL_ENABLED`; hoy está apagado. (#245)
 - **La «Vista previa» de `/documents` muestra el archivo.** La política de seguridad del sitio no dejaba incrustar el visor de Google Drive y el recuadro salía vacío. Se permite solo `drive.google.com`. (#247)
 - **La tabla de casos separa bien las cédulas de más de nueve dígitos**: «10.000.836.001» y no «10000.836.001». (#247)
-- **Después de crear un deudor con el «+» del asistente, el selector lo muestra elegido**, en vez de «Seleccione un deudor existente». (#247)
+- **Después de crear un deudor con el «+» del asistente, el selector lo muestra elegido**, en vez de «Seleccione un deudor existente» con la ficha del deudor ya a la vista. El selector se vaciaba solo: dentro del formulario, al llegar juntos el deudor nuevo y su elección, el componente de la lista emitía un valor vacío que borraba la elección. Ahora ese valor se ignora. Pasaba en el alta y en la edición del caso. (#247, #248)
 - La pantalla de selección de centro ya no habla de «ambas bases de datos» (hay una sola, y cada centro ve solo lo suyo) y dice «© 2025–2026». (#247)
 
 ### Observabilidad
