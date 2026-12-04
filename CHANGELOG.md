@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Seguridad
+
+- **El límite de inicio de sesión cuenta una IPv6 por su /64**, no por dirección. Quien tiene IPv6 tiene un /64 entero, y podía estrenar una dirección por intento. (#PR)
+
+### Fixed
+
+- **Los correos de las alertas del cron se esperan antes de terminar**, de a 3 a la vez. Salían sin esperar, y en serverless se podían perder en silencio. Hace falta antes de activar `ALERTS_EMAIL_ENABLED`; hoy está apagado. (#PR)
+
 ## [1.0.0] - 2026-12-04
 
 Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3), siguiendo el procedimiento de release del §8.

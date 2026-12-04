@@ -39,6 +39,7 @@ import {
   checkRateLimit,
   checkRateLimitInMemory,
   clavesLoginFallido,
+  conexionParaLimite,
   devolverIntento,
   getRateLimitKey,
   RATE_LIMIT_CONFIGS,
@@ -367,6 +368,36 @@ describe('Rate Limiting — src/lib/rate-limit.ts', () => {
       await expect(
         resetRateLimit('dev:caido', config),
       ).resolves.toBeUndefined();
+    });
+
+    it('la conexión del límite: IPv4 tal cual, IPv6 por su /64', () => {
+      expect(conexionParaLimite('200.1.1.1')).toBe('200.1.1.1');
+      expect(conexionParaLimite(' 200.1.1.1 ')).toBe('200.1.1.1');
+      expect(conexionParaLimite('::ffff:200.1.1.1')).toBe('200.1.1.1');
+      expect(conexionParaLimite('2001:db8:85a3:12:8a2e:370:7334:1')).toBe(
+        '2001:db8:85a3:12::/64',
+      );
+      // Comprimida, con ceros a la izquierda, mayúsculas y zona.
+      expect(conexionParaLimite('2001:0DB8:0:12::1%eth0')).toBe(
+        '2001:db8:0:12::/64',
+      );
+      expect(conexionParaLimite('2001:db8::')).toBe('2001:db8:0:0::/64');
+      expect(conexionParaLimite('::1')).toBe('0:0:0:0::/64');
+      // Lo que no es una IP queda igual: no se inventa una conexión.
+      expect(conexionParaLimite('unknown')).toBe('unknown');
+    });
+
+    it('dos direcciones IPv6 del mismo /64 comparten contador; las de otro /64, no', () => {
+      const a = clavesLoginFallido('2001:db8:1:2::a', 'armonia', 'ana@x.co');
+      const b = clavesLoginFallido(
+        '2001:db8:1:2:ffff:ffff:ffff:ffff',
+        'armonia',
+        'ana@x.co',
+      );
+      const otra = clavesLoginFallido('2001:db8:1:3::a', 'armonia', 'ana@x.co');
+      expect(b).toEqual(a);
+      expect(otra.cuenta).not.toBe(a.cuenta);
+      expect(otra.ip).not.toBe(a.ip);
     });
 
     it('las claves de login separan cuenta e IP y normalizan el correo', () => {
