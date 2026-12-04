@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 
 import prisma from '@/lib/prisma';
-import { incluyendoPapelera, soloPapelera } from '@/lib/papelera';
+import { CASO_ACTIVO, incluyendoPapelera, soloPapelera } from '@/lib/papelera';
 import {
   avisoCorreoDeActivacionNoEnviado,
   mensajeOperadorConCasos,
@@ -144,15 +144,21 @@ export async function getAllUsers(): Promise<{
             },
           },
         },
-        assignedCases: { select: { id: true } },
+        // Lectura anidada: no pasa por el filtro de la papelera de
+        // src/lib/prisma.ts, así que se filtra a mano.
+        assignedCases: { where: CASO_ACTIVO, select: { id: true } },
+        _count: {
+          select: { assignedCases: { where: soloPapelera } },
+        },
       },
       orderBy: {
         name: 'asc',
       },
     });
 
-    const formattedUsers = users.map((user) => ({
+    const formattedUsers = users.map(({ _count, ...user }) => ({
       ...user,
+      casosEnPapelera: _count.assignedCases,
       role: {
         ...user.role,
         permissions: user.role.permissions.map((rp) => rp.permission.name),
@@ -165,7 +171,7 @@ export async function getAllUsers(): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error fetching users:', error);
+    logger.error('Error fetching users', error, { action: 'get-users' });
     return {
       success: false,
       error:
@@ -310,7 +316,7 @@ export async function createUser(input: unknown): Promise<{
         : { aviso: avisoCorreoDeActivacionNoEnviado(createdUser.email) }),
     };
   } catch (error) {
-    console.error('Error creating user:', error);
+    logger.error('Error creating user', error, { action: 'create-user' });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al crear usuario',
@@ -563,7 +569,7 @@ export async function updateUser(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error updating user:', error);
+    logger.error('Error updating user', error, { action: 'update-user' });
     return {
       success: false,
       error:
@@ -603,6 +609,17 @@ export async function deleteUser(id: string): Promise<{
     });
     if (!cuenta) return { success: false, error: 'Usuario no encontrado' };
 
+    const contexto = { action: 'delete-user', actorId: user.id, userId: id };
+    const deLaCuenta = cuenta.role.permissions.map((rp) => rp.permission.name);
+    if (permisosQueLeFaltan(deLaCuenta, user.permissions).length > 0) {
+      return rechazoPorLimite(
+        'cuenta-con-mas-permisos',
+        noPuedeModificarCuenta(cuenta.name, 'eliminar'),
+        contexto,
+      );
+    }
+    // Después del límite de permisos: a quien no puede tocar la cuenta no se
+    // le dice cuántos casos opera, ni se consulta.
     // Un operador de casos no se puede borrar: `Case.operatorId` es RESTRICT,
     // y antes la base lo rechazaba con un error de clave foránea en crudo. Los
     // casos de la papelera cuentan igual, porque también lo referencian.
@@ -621,15 +638,6 @@ export async function deleteUser(id: string): Promise<{
       };
     }
 
-    const contexto = { action: 'delete-user', actorId: user.id, userId: id };
-    const deLaCuenta = cuenta.role.permissions.map((rp) => rp.permission.name);
-    if (permisosQueLeFaltan(deLaCuenta, user.permissions).length > 0) {
-      return rechazoPorLimite(
-        'cuenta-con-mas-permisos',
-        noPuedeModificarCuenta(cuenta.name, 'eliminar'),
-        contexto,
-      );
-    }
     // Como en `updateUser`: hoy lo implican las reglas de arriba, y queda
     // explícita por si alguna se relaja.
     if (
@@ -686,7 +694,7 @@ export async function deleteUser(id: string): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error deleting user:', error);
+    logger.error('Error deleting user', error, { action: 'delete-user' });
     return {
       success: false,
       error:
@@ -797,7 +805,7 @@ export async function getProfile(): Promise<{
       },
     };
   } catch (error) {
-    console.error('Error getting profile:', error);
+    logger.error('Error getting profile', error, { action: 'get-profile' });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al obtener perfil',
@@ -841,7 +849,7 @@ export async function updateProfile(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error updating profile:', error);
+    logger.error('Error updating profile', error, { action: 'update-profile' });
     return {
       success: false,
       error:

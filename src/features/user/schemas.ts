@@ -35,20 +35,29 @@ export const userSchema = z.object({
   assignedCases: z.array(z.object({ id: z.string() })),
 });
 
-/** Usuario tal como sale hacia el cliente. Nunca lleva `password`. */
-export const userOutputSchema = userSchema.pick({
-  id: true,
-  name: true,
-  email: true,
-  professionalCard: true,
-  phone: true,
-  address: true,
-  roleId: true,
-  lastLogin: true,
-  createdDate: true,
-  role: true,
-  assignedCases: true,
-});
+/**
+ * Usuario tal como sale hacia el cliente. Nunca lleva `password`.
+ *
+ * `assignedCases` son los casos activos que opera; los de la papelera van
+ * aparte, contados en `casosEnPapelera`. Las pantallas muestran los activos, y
+ * la baja necesita los dos: no se puede eliminar a quien opera casos, estén o
+ * no en la papelera.
+ */
+export const userOutputSchema = userSchema
+  .pick({
+    id: true,
+    name: true,
+    email: true,
+    professionalCard: true,
+    phone: true,
+    address: true,
+    roleId: true,
+    lastLogin: true,
+    createdDate: true,
+    role: true,
+    assignedCases: true,
+  })
+  .extend({ casosEnPapelera: z.number().int().min(0) });
 
 export type User = z.infer<typeof userOutputSchema>;
 
@@ -84,6 +93,7 @@ export type UpdateUserData = z.infer<typeof updateUserSchema>;
 export const userSummarySchema = userOutputSchema.omit({
   role: true,
   assignedCases: true,
+  casosEnPapelera: true,
 });
 
 export type UserSummaryData = z.infer<typeof userSummarySchema>;

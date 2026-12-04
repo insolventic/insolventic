@@ -38,7 +38,7 @@ _Figura 1-3. Mensaje cuando el correo o la contraseña no coinciden._
 
 - ① Mensaje de credenciales inválidas.
 
-Mientras la cuenta tenga pendiente fijar su contraseña (ver el paso 4), el formulario responde «Credenciales inválidas» a cualquier contraseña, como en la [Figura 1-3](#figura-1-3): la cuenta nace con una contraseña al azar que nadie conoce. No pruebes contraseñas: cada intento cuenta para el bloqueo de 5 intentos en 15 minutos. Abre el correo de activación o usa **¿Olvidaste tu contraseña?**. El aviso de la [Figura 1-4](#figura-1-4) solo aparece si se escribe la contraseña provisional, algo que no pasa con las cuentas creadas desde **Usuarios**.
+Mientras la cuenta tenga pendiente fijar su contraseña (ver el paso 4), el formulario responde «Credenciales inválidas» a cualquier contraseña, como en la [Figura 1-3](#figura-1-3): la cuenta nace con una contraseña al azar que nadie conoce. No pruebes contraseñas: cada intento cuenta para el bloqueo de 5 intentos en 15 minutos. Abre el correo de activación o usa **¿Olvidó su contraseña?**. El aviso de la [Figura 1-4](#figura-1-4) solo aparece si se escribe la contraseña provisional, algo que no pasa con las cuentas creadas desde **Usuarios**.
 
 <a id="figura-1-4"></a>
 <img src="manual-usuario/img/01-ingreso/01-ingreso-04-contrasena-pendiente.png" alt="Formulario de inicio de sesión con el aviso Debe establecer una nueva contraseña, que remite al enlace de activación enviado por correo o a la recuperación de contraseña." width="488">
@@ -47,7 +47,7 @@ _Figura 1-4. Aviso al ingresar con la contraseña pendiente de fijar._
 
 - ① Aviso: la contraseña se fija desde el enlace del correo o con la recuperación de contraseña.
 
-**Olvidaste tu contraseña:** link "¿Olvidó su contraseña?" envía un email con un enlace válido por 30 minutos (ver [Figura 1-5](#figura-1-5)).
+**Recuperar la contraseña:** link "¿Olvidó su contraseña?" envía un email con un enlace válido por 30 minutos (ver [Figura 1-5](#figura-1-5)).
 
 <a id="figura-1-5"></a>
 <img src="manual-usuario/img/01-ingreso/01-ingreso-05-recuperar-contrasena.png" alt="Formulario Recuperar Contraseña del centro Constructores de Paz con el correo de la usuaria escrito y el botón Enviar Instrucciones." width="488">
@@ -734,7 +734,7 @@ _Figura 9-1. Reporte Estado de Casos._
 
 `Usuarios` (permiso requerido; ver [Figura 10-1](#figura-10-1) y [Figura 10-2](#figura-10-2)):
 
-- Crear usuario: nombre completo, correo electrónico, teléfono, tarjeta profesional, dirección y rol. Todos son obligatorios y están marcados con `*`. El sistema le envía al usuario un correo con un enlace de activación, válido por 48 horas, para que fije su contraseña. Si ese correo no se pudo enviar, al crear la cuenta aparece un aviso amarillo: la cuenta queda creada, y el usuario entra con **¿Olvidaste tu contraseña?**.
+- Crear usuario: nombre completo, correo electrónico, teléfono, tarjeta profesional, dirección y rol. Todos son obligatorios y están marcados con `*`. El sistema le envía al usuario un correo con un enlace de activación, válido por 48 horas, para que fije su contraseña. Si ese correo no se pudo enviar, al crear la cuenta aparece un aviso amarillo: la cuenta queda creada, y el usuario entra con **¿Olvidó su contraseña?**.
 - Asignar rol.
 - **Columna Términos:** muestra si cada usuario aceptó la versión vigente de los términos y de la política (ver 1.1). Dice **Al día** o **Pendiente**, y debajo, por documento, si la aceptó, si la que aceptó es una versión anterior o si está pendiente, con la versión y la fecha.
 - **Cambio de correo:** si se cambia el correo de un usuario, la dirección anterior recibe un aviso, y la auditoría registra el correo anterior y el nuevo.
@@ -804,7 +804,9 @@ _Figura 10-4. Permisos de un rol, agrupados por módulo._
 
 El inicio y el cierre de sesión no quedan registrados.
 
-Filtrable por texto (nombre o usuario), tipo de entidad, acción, usuario y rango de fechas (ver [Figura 11-1](#figura-11-1)).
+Filtrable por texto (nombre o usuario), tipo de entidad, acción, usuario y rango de fechas (ver [Figura 11-1](#figura-11-1)). El rango toma días completos en hora de Colombia, de las 00:00 del primero a las 23:59 del último.
+
+**Exportar** descarga un Excel con los registros que cumplen los filtros, hasta 10.000, con la fecha y la hora de Colombia.
 
 <a id="figura-11-1"></a>
 <img src="manual-usuario/img/11-auditoria/11-auditoria-01-bitacora.png" alt="Registro de Auditoría con los filtros de texto, entidad, acción, usuario y fechas, y la tabla de registros con fecha, acción, entidad, descripción, usuario y cédula." width="1440">

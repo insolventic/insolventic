@@ -282,7 +282,7 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
       return {
         success: false,
         message:
-          'Debe establecer una nueva contraseña. Revise su correo para el enlace de activación, o solicite un nuevo enlace usando "¿Olvidaste tu contraseña?".',
+          'Debe establecer una nueva contraseña. Revise su correo para el enlace de activación, o solicite un nuevo enlace usando "¿Olvidó su contraseña?".',
       };
     }
 
