@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **La exportación de la auditoría a Excel funciona.** Nunca había generado el archivo: validaba con el tope de 100 registros de la pantalla y pedía 10.000, así que fallaba siempre con un error técnico. El Excel, además, trae la hora de Colombia, no la del servidor. (#PR)
-- **La auditoría filtra por días de Colombia**, como el reporte de Estado de Casos desde #240: lo hecho después de las 19:00 del último día ya entra, y lo de la noche anterior al primero ya no. (#PR)
-- **La fecha de un pago registrado a mano se ve en el día que se escribió.** Se guardaba a la medianoche UTC, y en Colombia la pantalla lo mostraba un día antes. Las pantallas de pagos y su Excel leen ahora las fechas en hora de Colombia, también las de los pagos ya guardados. (#PR)
-- **Un día que no existe, como el 30 de febrero, se rechaza** en los filtros de fechas de los reportes y la auditoría, en vez de correrse al mes siguiente. (#PR)
+- **La exportación de la auditoría a Excel funciona.** Nunca había generado el archivo: validaba con el tope de 100 registros de la pantalla y pedía 10.000, así que fallaba siempre con un error técnico. El Excel, además, trae la hora de Colombia, no la del servidor. (#243)
+- **La auditoría filtra por días de Colombia**, como el reporte de Estado de Casos desde #240: lo hecho después de las 19:00 del último día ya entra, y lo de la noche anterior al primero ya no. (#243)
+- **La fecha de un pago registrado a mano se ve en el día que se escribió.** Se guardaba a la medianoche UTC, y en Colombia la pantalla lo mostraba un día antes. Las pantallas de pagos y su Excel leen ahora las fechas en hora de Colombia, también las de los pagos ya guardados. (#243)
+- **Un día que no existe, como el 30 de febrero, se rechaza** en los filtros de fechas de los reportes y la auditoría, en vez de correrse al mes siguiente. (#243)
 
 ## [1.0.0] - 2026-12-04
 
