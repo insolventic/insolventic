@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Interno
+
+- **El E2E y los tests contra Postgres corren en cada push a `dev`**, sobre el commit que deja el merge, no solo sobre la rama del PR. En un PR, un push nuevo cancela la corrida anterior; en `dev`, no. (#PR)
+
 ## [1.0.0] - 2026-12-04
 
 Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3), siguiendo el procedimiento de release del §8.
