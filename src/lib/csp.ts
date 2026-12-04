@@ -53,6 +53,10 @@ export function buildContentSecurityPolicy(
     "img-src 'self' data: blob: https://drive.google.com",
     "font-src 'self'",
     `connect-src ${connectSrc.join(' ')}`,
+    // La «Vista previa» de /documents incrusta el visor de Drive
+    // (`drive.google.com/file/d/<id>/preview`). Sin esta directiva el iframe
+    // caía en `default-src 'self'` y el navegador lo bloqueaba siempre.
+    'frame-src https://drive.google.com',
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

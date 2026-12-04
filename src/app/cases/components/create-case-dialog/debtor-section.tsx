@@ -64,6 +64,15 @@ export function DebtorSection({
   loading = false,
 }: Readonly<DebtorSectionProps>) {
   const form = useFormContext();
+  // Un deudor recién creado con el «+» queda seleccionado, pero la lista que
+  // trajo el diálogo al abrirse no lo tiene. Sin una opción con su id, el
+  // Select mostraba el placeholder aunque la tarjeta de abajo y el caso usaran
+  // al deudor nuevo.
+  const opciones =
+    selectedDebtor && !debtors.some((d) => d.id === selectedDebtor.id)
+      ? [selectedDebtor, ...debtors]
+      : debtors;
+
   const renderSelectContent = () => {
     if (loading) {
       return [
@@ -73,7 +82,7 @@ export function DebtorSection({
       ];
     }
 
-    if (debtors.length === 0) {
+    if (opciones.length === 0) {
       return [
         <SelectItem key="no-debtors" value="no-debtors" disabled>
           No hay deudores registrados
@@ -81,7 +90,7 @@ export function DebtorSection({
       ];
     }
 
-    return debtors.map((debtor) => (
+    return opciones.map((debtor) => (
       <SelectItem key={debtor.id} value={debtor.id}>
         {debtor.name} - CC: {debtor.idNumber}
       </SelectItem>

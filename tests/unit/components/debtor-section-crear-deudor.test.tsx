@@ -21,6 +21,7 @@ import '@testing-library/jest-dom';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { DebtorSection } from '@/app/cases/components/create-case-dialog/debtor-section';
+import type { DebtorOption } from '@/features/case/schemas';
 
 // Radix (Checkbox) mide con ResizeObserver, que jsdom no trae.
 class ResizeObserverMock {
@@ -74,5 +75,47 @@ describe('DebtorSection — botón "Crear nuevo deudor"', () => {
 
     expect(onCreateDebtorClick).toHaveBeenCalledTimes(1);
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('DebtorSection — deudor recién creado', () => {
+  it('el selector muestra al deudor nuevo aunque no esté en la lista cargada', () => {
+    // La lista se trae al abrir el diálogo; el deudor creado con el «+» no
+    // está en ella. Antes el Select quedaba en «Seleccione un deudor
+    // existente» con el deudor nuevo ya elegido (QA del Preview, 2026-12-04).
+    const nuevo: DebtorOption = {
+      id: 'deudor-nuevo',
+      name: 'PRUEBA Deudor Nuevo',
+      idNumber: '9999000301',
+      email: 'prueba@insolventic.test',
+      phone: '3000000000',
+      address: 'Calle Ficticia 1',
+      city: 'Bogotá',
+      department: 'Cundinamarca',
+      monthlyIncome: 0,
+      monthlyExpenses: 0,
+    } as DebtorOption;
+
+    function ConDeudorNuevo() {
+      const form = useForm({ defaultValues: { totalDebt: '', causes: [] } });
+      return (
+        <FormProvider {...form}>
+          <DebtorSection
+            debtors={[]}
+            selectedDebtorId={nuevo.id}
+            selectedDebtor={nuevo}
+            onDebtorSelect={() => {}}
+            onCreateDebtorClick={() => {}}
+            onCauseChange={() => {}}
+          />
+        </FormProvider>
+      );
+    }
+
+    render(<ConDeudorNuevo />);
+
+    const selector = screen.getAllByRole('combobox')[0];
+    expect(selector).toHaveTextContent('PRUEBA Deudor Nuevo - CC: 9999000301');
+    expect(selector).not.toHaveTextContent('Seleccione un deudor existente');
   });
 });

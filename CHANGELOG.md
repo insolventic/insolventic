@@ -21,11 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Las pantallas de usuarios cuentan solo los casos activos** de cada persona. Antes sumaban los de la papelera. La baja sigue teniéndolos en cuenta, y el diálogo dice cuántos están en la papelera. (#244)
 - **Eliminar una cuenta con más permisos que los propios se niega antes de contar sus casos**, sin decir cuántos opera. (#244)
 - **Los correos de las alertas del cron se esperan antes de terminar**, de a 3 a la vez. Salían sin esperar, y en serverless se podían perder en silencio. Hace falta antes de activar `ALERTS_EMAIL_ENABLED`; hoy está apagado. (#245)
+- **La «Vista previa» de `/documents` muestra el archivo.** La política de seguridad del sitio no dejaba incrustar el visor de Google Drive y el recuadro salía vacío. Se permite solo `drive.google.com`. (#247)
+- **La tabla de casos separa bien las cédulas de más de nueve dígitos**: «10.000.836.001» y no «10000.836.001». (#247)
+- **Después de crear un deudor con el «+» del asistente, el selector lo muestra elegido**, en vez de «Seleccione un deudor existente». (#247)
+- La pantalla de selección de centro ya no habla de «ambas bases de datos» (hay una sola, y cada centro ve solo lo suyo) y dice «© 2025–2026». (#247)
 
 ### Interno
 
 - Los errores de las acciones de usuarios van por `logger` (y a Sentry), no por `console.error`. (#244)
 - **El E2E y los tests contra Postgres corren en cada push a `dev`**, sobre el commit que deja el merge, no solo sobre la rama del PR. En un PR, un push nuevo cancela la corrida anterior; en `dev`, no. (#246)
+- Los errores de validación del alta de caso van por `logger.debug`, con solo los nombres de los campos, y no por `console.error`. (#247)
 
 ## [1.0.0] - 2026-12-04
 

@@ -7,10 +7,7 @@
  * sin aflojar el resto de las directivas.
  */
 
-import {
-  buildContentSecurityPolicy,
-  getSentryIngestOrigin,
-} from '@/lib/csp';
+import { buildContentSecurityPolicy, getSentryIngestOrigin } from '@/lib/csp';
 
 const DSN = 'https://abc123@o4507.ingest.us.sentry.io/4508';
 
@@ -23,7 +20,9 @@ function directive(csp: string, name: string): string {
 
 describe('getSentryIngestOrigin', () => {
   it('derives the ingest origin from a well-formed DSN', () => {
-    expect(getSentryIngestOrigin(DSN)).toBe('https://o4507.ingest.us.sentry.io');
+    expect(getSentryIngestOrigin(DSN)).toBe(
+      'https://o4507.ingest.us.sentry.io',
+    );
   });
 
   it('supports DSNs without a region segment', () => {
@@ -85,6 +84,15 @@ describe('buildContentSecurityPolicy', () => {
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");
     expect(directive(csp, 'img-src')).toContain('https://drive.google.com');
+  });
+
+  it('permite incrustar solo el visor de Drive (Vista previa de /documents)', () => {
+    const csp = buildContentSecurityPolicy(DSN);
+    expect(directive(csp, 'frame-src')).toBe(
+      'frame-src https://drive.google.com',
+    );
+    // Que esta página no se pueda incrustar en otra sigue igual.
+    expect(directive(csp, 'frame-ancestors')).toBe("frame-ancestors 'none'");
   });
 
   it('adds the Sentry origin only to connect-src, not to script-src', () => {

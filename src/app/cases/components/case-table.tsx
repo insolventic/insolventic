@@ -28,6 +28,7 @@ import {
   audienciaVigente,
   formatearAudiencia,
 } from '@/features/calendar/audiencia';
+import { formatIdNumber } from '@/features/document/placeholders/format';
 
 import type { CaseListItem } from '@/features/case/schemas';
 
@@ -67,15 +68,6 @@ export function CaseTable({
       default:
         return 'bg-muted text-foreground';
     }
-  };
-
-  const formatIdNumber = (idNumber: string) => {
-    const cleaned = idNumber.replace(/\D/g, '');
-    if (cleaned.length <= 3) return cleaned;
-    if (cleaned.length <= 6) {
-      return `${cleaned.slice(0, -3)}.${cleaned.slice(-3)}`;
-    }
-    return `${cleaned.slice(0, -6)}.${cleaned.slice(-6, -3)}.${cleaned.slice(-3)}`;
   };
 
   if (isLoading) {
