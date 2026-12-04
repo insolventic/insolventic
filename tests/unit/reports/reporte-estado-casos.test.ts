@@ -87,6 +87,18 @@ describe('rangoDeDiasColombia', () => {
     expect(() => rangoDeDiasColombia('03/12/2026')).toThrow(/AAAA-MM-DD/);
     expect(() => rangoDeDiasColombia('2026-13-45')).toThrow(/AAAA-MM-DD/);
   });
+
+  it('rechaza un día que no existe en vez de correrlo al mes siguiente', () => {
+    expect(() => rangoDeDiasColombia('2026-02-30')).toThrow(/AAAA-MM-DD/);
+    expect(() => rangoDeDiasColombia(undefined, '2026-04-31')).toThrow(
+      /AAAA-MM-DD/,
+    );
+    expect(() => rangoDeDiasColombia('2026-02-29')).toThrow(/AAAA-MM-DD/);
+    // 2028 es bisiesto.
+    expect(rangoDeDiasColombia('2028-02-29')?.gte?.toISOString()).toBe(
+      '2028-02-29T05:00:00.000Z',
+    );
+  });
 });
 
 describe('getCaseStatusReport — números', () => {

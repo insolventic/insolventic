@@ -804,7 +804,9 @@ _Figura 10-4. Permisos de un rol, agrupados por módulo._
 
 El inicio y el cierre de sesión no quedan registrados.
 
-Filtrable por texto (nombre o usuario), tipo de entidad, acción, usuario y rango de fechas (ver [Figura 11-1](#figura-11-1)).
+Filtrable por texto (nombre o usuario), tipo de entidad, acción, usuario y rango de fechas (ver [Figura 11-1](#figura-11-1)). El rango toma días completos en hora de Colombia, de las 00:00 del primero a las 23:59 del último.
+
+**Exportar** descarga un Excel con los registros que cumplen los filtros, hasta 10.000, con la fecha y la hora de Colombia.
 
 <a id="figura-11-1"></a>
 <img src="manual-usuario/img/11-auditoria/11-auditoria-01-bitacora.png" alt="Registro de Auditoría con los filtros de texto, entidad, acción, usuario y fechas, y la tabla de registros con fecha, acción, entidad, descripción, usuario y cédula." width="1440">
