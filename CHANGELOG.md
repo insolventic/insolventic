@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Interno
 
 - Los errores de las acciones de usuarios van por `logger` (y a Sentry), no por `console.error`. (#244)
+- **El E2E y los tests contra Postgres corren en cada push a `dev`**, sobre el commit que deja el merge, no solo sobre la rama del PR. En un PR, un push nuevo cancela la corrida anterior; en `dev`, no. (#246)
 
 ## [1.0.0] - 2026-12-04
 
