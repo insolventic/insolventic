@@ -17,6 +17,8 @@
 
 import type { Ratelimit as RatelimitType } from '@upstash/ratelimit';
 
+import { isIPv4, isIPv6 } from 'node:net';
+
 import { logger } from '@/lib/logger';
 
 interface RateLimitEntry {
@@ -360,8 +362,47 @@ export async function resetRateLimit(
 }
 
 /**
+ * La «conexión» que cuenta el límite de inicio de sesión.
+ *
+ * - IPv4: la dirección tal cual.
+ * - IPv6: el prefijo /64. Un proveedor le asigna a cada cliente al menos un
+ *   /64, así que quien prueba contraseñas puede estrenar una dirección por
+ *   intento sin salir de su red; contar por dirección le daba 5 intentos por
+ *   cuenta en cada una (B4 del issue #242).
+ * - IPv4 dentro de IPv6 (`::ffff:1.2.3.4`): la IPv4.
+ * - Cualquier otra cosa (`unknown`, vacío): tal cual, en minúsculas.
+ */
+export function conexionParaLimite(ip: string): string {
+  const limpia = ip.trim().toLowerCase().replace(/%.*$/, '');
+  const mapeada = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(limpia);
+  if (mapeada && isIPv4(mapeada[1])) return mapeada[1];
+  if (isIPv4(limpia) || !isIPv6(limpia)) return limpia;
+
+  // Expandir `::` para quedarse con los 4 primeros grupos.
+  const [cabeza, cola = ''] = limpia.split('::');
+  const izquierda = cabeza ? cabeza.split(':') : [];
+  const derecha = limpia.includes('::') && cola ? cola.split(':') : [];
+  const relleno = limpia.includes('::')
+    ? Array(8 - izquierda.length - derecha.length).fill('0')
+    : [];
+  const grupos = [...izquierda, ...relleno, ...derecha];
+  const prefijo = grupos
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ''))
+    .join(':');
+  return `${prefijo}::/64`;
+}
+
+/**
  * Claves de los dos contadores de intentos fallidos de inicio de sesión.
- * El correo se normaliza para que `Ana@X.co` y `ana@x.co ` cuenten juntos.
+ * El correo se normaliza para que `Ana@X.co` y `ana@x.co ` cuenten juntos, y la
+ * IP con `conexionParaLimite`.
+ *
+ * La IP viene de `x-forwarded-for`, que en Vercel fija la plataforma: según su
+ * documentación, sobrescribe la cabecera y no reenvía IPs externas, para que
+ * nadie la falsifique. Si algún día se pone otro proxy delante de Vercel, esa
+ * cabecera pasa a traer la IP del proxy y todo el tráfico compartiría un
+ * contador: hay que revisar este punto (N4 del issue #242).
  */
 export function clavesLoginFallido(
   ip: string,
@@ -369,9 +410,10 @@ export function clavesLoginFallido(
   email: string,
 ): { cuenta: string; ip: string } {
   const correo = email.trim().toLowerCase();
+  const conexion = conexionParaLimite(ip);
   return {
-    cuenta: getRateLimitKey('login-fallos', `${ip}:${centro}:${correo}`),
-    ip: getRateLimitKey('login-fallos-ip', ip),
+    cuenta: getRateLimitKey('login-fallos', `${conexion}:${centro}:${correo}`),
+    ip: getRateLimitKey('login-fallos-ip', conexion),
   };
 }
 

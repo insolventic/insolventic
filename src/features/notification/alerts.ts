@@ -56,6 +56,34 @@ const DEDUPE_WINDOW_HOURS = Number(
  */
 const SCAN_LIMIT = 500;
 
+/**
+ * Correos de alerta que se mandan a la vez. Antes salían con `void`, sin
+ * esperar: en serverless la función puede terminar (y congelarse) apenas
+ * responde, y los envíos pendientes se pierden en silencio. Ahora cada escaneo
+ * espera sus correos antes de devolver, de a pocos para no abrir decenas de
+ * conexiones SMTP contra Gmail.
+ */
+const CORREOS_EN_PARALELO = 3;
+
+/** Corre los envíos de a `CORREOS_EN_PARALELO`. Cada uno atrapa sus errores. */
+async function enviarCorreos(
+  envios: Array<() => Promise<void>>,
+): Promise<void> {
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < envios.length) {
+      const envio = envios[siguiente++];
+      await envio();
+    }
+  };
+  await Promise.all(
+    Array.from(
+      { length: Math.min(CORREOS_EN_PARALELO, envios.length) },
+      trabajador,
+    ),
+  );
+}
+
 export interface AlertScanResult {
   tenantId: string;
   created: number;
@@ -146,6 +174,7 @@ export async function scanUpcomingHearings(
     errors: 0,
     truncated: false,
   };
+  const correos: Array<() => Promise<void>> = [];
 
   try {
     const cases = await prisma.case.findMany({
@@ -220,14 +249,16 @@ export async function scanUpcomingHearings(
 
         // Best-effort email
         if (process.env.ALERTS_EMAIL_ENABLED === 'true') {
-          void sendHearingAlertEmail(prisma, {
-            tenantId,
-            centro,
-            operatorId: c.operatorId,
-            caseNumber: c.caseNumber,
-            debtorName: c.debtorName,
-            when,
-          });
+          correos.push(() =>
+            sendHearingAlertEmail(prisma, {
+              tenantId,
+              centro,
+              operatorId: c.operatorId,
+              caseNumber: c.caseNumber,
+              debtorName: c.debtorName,
+              when,
+            }),
+          );
         }
       } catch (error) {
         result.errors += 1;
@@ -246,6 +277,7 @@ export async function scanUpcomingHearings(
     });
   }
 
+  await enviarCorreos(correos);
   return result;
 }
 
@@ -273,6 +305,7 @@ export async function scanOverduePayments(
     errors: 0,
     truncated: false,
   };
+  const correos: Array<() => Promise<void>> = [];
 
   try {
     const overdue = await prisma.payment.findMany({
@@ -358,15 +391,17 @@ export async function scanOverduePayments(
         result.created += 1;
 
         if (process.env.ALERTS_EMAIL_ENABLED === 'true') {
-          void sendPaymentOverdueEmail(prisma, {
-            tenantId,
-            centro,
-            operatorId: p.case.operatorId,
-            caseNumber: p.case.caseNumber,
-            debtorName: p.case.debtorName,
-            amount,
-            dueDate: p.dueDate,
-          });
+          correos.push(() =>
+            sendPaymentOverdueEmail(prisma, {
+              tenantId,
+              centro,
+              operatorId: p.case.operatorId,
+              caseNumber: p.case.caseNumber,
+              debtorName: p.case.debtorName,
+              amount,
+              dueDate: p.dueDate,
+            }),
+          );
         }
       } catch (error) {
         result.errors += 1;
@@ -385,6 +420,7 @@ export async function scanOverduePayments(
     });
   }
 
+  await enviarCorreos(correos);
   return result;
 }
 
