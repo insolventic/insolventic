@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { FormProvider, useForm } from 'react-hook-form';
 
@@ -80,9 +80,9 @@ describe('DebtorSection — botón "Crear nuevo deudor"', () => {
 
 describe('DebtorSection — deudor recién creado', () => {
   it('el selector muestra al deudor nuevo aunque no esté en la lista cargada', () => {
-    // La lista se trae al abrir el diálogo; el deudor creado con el «+» no
-    // está en ella. Antes el Select quedaba en «Seleccione un deudor
-    // existente» con el deudor nuevo ya elegido (QA del Preview, 2026-12-04).
+    // Respaldo: si la recarga de la lista tras crear el deudor falla, el
+    // deudor elegido igual tiene su opción. La causa del bug del QA era otra
+    // (ver el describe siguiente).
     const nuevo: DebtorOption = {
       id: 'deudor-nuevo',
       name: 'PRUEBA Deudor Nuevo',
@@ -117,5 +117,76 @@ describe('DebtorSection — deudor recién creado', () => {
     const selector = screen.getAllByRole('combobox')[0];
     expect(selector).toHaveTextContent('PRUEBA Deudor Nuevo - CC: 9999000301');
     expect(selector).not.toHaveTextContent('Seleccione un deudor existente');
+  });
+});
+
+describe('DebtorSection — el deudor nuevo y la lista llegan en el mismo render', () => {
+  // Lo que pasaba en el Preview (QA de e79acc2, 2026-12-04): al crear un
+  // deudor con el «+», el diálogo del caso recarga la lista y elige al nuevo
+  // en el mismo render. Dentro de un <form>, el Select de Radix sincroniza su
+  // <select> nativo oculto con el valor nuevo antes de registrar el <option>
+  // del ítem nuevo (eso ocurre un render después). El navegador deja el
+  // <select> en '', dispara `change` y Radix llama a onValueChange(''): la
+  // tarjeta mostraba al deudor y el selector volvía a «Seleccione un deudor
+  // existente», con `debtorId` vacío para el envío.
+  const viejo = {
+    id: 'deudor-viejo',
+    name: 'PRUEBA Deudor Viejo',
+    idNumber: '9999000300',
+    email: 'viejo@insolventic.test',
+    phone: '3000000000',
+    address: 'Calle Ficticia 1',
+    city: 'Bogotá',
+    department: 'Cundinamarca',
+    monthlyIncome: 0,
+    monthlyExpenses: 0,
+  } as DebtorOption;
+  const nuevo = {
+    ...viejo,
+    id: 'deudor-nuevo',
+    name: 'PRUEBA Deudor Nuevo',
+    idNumber: '9999000301',
+    email: 'nuevo@insolventic.test',
+  } as DebtorOption;
+
+  it('el selector queda en el deudor nuevo y no se borra la elección', () => {
+    const elecciones: string[] = [];
+    let crearYElegir: () => void = () => {};
+
+    function DialogoDelCaso() {
+      const form = useForm({ defaultValues: { totalDebt: '', causes: [] } });
+      const [debtors, setDebtors] = React.useState<DebtorOption[]>([viejo]);
+      const [elegido, setElegido] = React.useState('');
+      crearYElegir = () => {
+        // Igual que handleCreateDebtor: lista recargada y elección juntas.
+        setDebtors([viejo, nuevo]);
+        setElegido(nuevo.id);
+      };
+      return (
+        <FormProvider {...form}>
+          <form onSubmit={(e) => e.preventDefault()}>
+            <DebtorSection
+              debtors={debtors}
+              selectedDebtorId={elegido}
+              selectedDebtor={debtors.find((d) => d.id === elegido) ?? null}
+              onDebtorSelect={(id) => {
+                elecciones.push(id);
+                setElegido(id);
+              }}
+              onCreateDebtorClick={() => {}}
+              onCauseChange={() => {}}
+            />
+          </form>
+        </FormProvider>
+      );
+    }
+
+    render(<DialogoDelCaso />);
+    act(() => crearYElegir());
+
+    const selector = screen.getAllByRole('combobox')[0];
+    expect(selector).toHaveTextContent('PRUEBA Deudor Nuevo - CC: 9999000301');
+    expect(selector).not.toHaveTextContent('Seleccione un deudor existente');
+    expect(elecciones).not.toContain('');
   });
 });

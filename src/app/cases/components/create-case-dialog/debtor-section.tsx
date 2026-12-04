@@ -112,7 +112,13 @@ export function DebtorSection({
             <div className="flex gap-2">
               <Select
                 value={selectedDebtorId}
-                onValueChange={onDebtorSelect}
+                // Ningún ítem vale '': ese valor solo llega cuando Radix, dentro
+                // de un <form>, sincroniza su <select> nativo antes de tener el
+                // <option> de un deudor recién creado, y borraría la elección.
+                // Limpiar la selección no pasa por acá (setSelectedDebtorId('')).
+                onValueChange={(id) => {
+                  if (id) onDebtorSelect(id);
+                }}
                 disabled={loading}
               >
                 {/* Sin FormControl (el deudor se fija con setValue): aria-invalid
