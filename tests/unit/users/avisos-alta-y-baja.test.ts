@@ -39,7 +39,7 @@ jest.mock('@/lib/email', () => ({
   },
 }));
 
-import { createUser, deleteUser } from '@/features/user/actions';
+import { createUser, deleteUser, getAllUsers } from '@/features/user/actions';
 import {
   avisoCorreoDeActivacionNoEnviado,
   mensajeOperadorConCasos,
@@ -113,7 +113,9 @@ describe('createUser — correo de activación', () => {
     expect(mockPrisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
     expect(r.aviso).toBe(avisoCorreoDeActivacionNoEnviado(NUEVO.email));
     expect(r.aviso).toContain(NUEVO.email);
-    expect(r.aviso).toContain('¿Olvidaste tu contraseña?');
+    // La etiqueta exacta del enlace de la pantalla de inicio.
+    expect(r.aviso).toContain('«¿Olvidó su contraseña?»');
+    expect(r.aviso).toMatch(/soporte técnico/);
   });
 
   it('si el envío lanza, el alta ya hecha no se informa como error', async () => {
@@ -195,6 +197,71 @@ describe('deleteUser — operador de casos', () => {
 
     expect(r.success).toBe(true);
     expect(mockPrisma.user.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('a quien no puede tocar la cuenta no le dice cuántos casos opera', async () => {
+    // La cuenta tiene un permiso que quien elimina no tiene.
+    mockPrisma.user.findFirst.mockResolvedValue({
+      name: 'Pedro Ruiz',
+      role: {
+        permissions: [{ permission: { name: P.VER_AUDITORIA } }],
+      },
+    });
+    casos(3, 1);
+
+    const r = await deleteUser('pedro');
+
+    expect(r.success).toBe(false);
+    expect(r.error).not.toMatch(/caso/);
+    expect(mockPrisma.case.count).not.toHaveBeenCalled();
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('getAllUsers — casos activos y de la papelera, por separado', () => {
+  beforeEach(() => {
+    mockAuthenticateUser.mockResolvedValue({
+      user: { id: 'admin', name: 'Admin', permissions: [P.VER_USUARIOS] },
+      tenantId: CENTRO,
+    });
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: 'pedro',
+        name: 'Pedro Ruiz',
+        email: 'pedro@armonia.test',
+        phone: '3000000000',
+        address: 'Calle 2',
+        professionalCard: '654.321',
+        roleId: 'rol',
+        lastLogin: null,
+        createdDate: new Date(),
+        role: {
+          id: 'rol',
+          name: 'Usuario',
+          description: '',
+          color: '',
+          permissions: [],
+        },
+        assignedCases: [{ id: 'caso-1' }, { id: 'caso-2' }],
+        _count: { assignedCases: 1 },
+      },
+    ]);
+  });
+
+  it('assignedCases trae solo los activos, y los de la papelera van contados aparte', async () => {
+    const r = await getAllUsers();
+
+    expect(r.success).toBe(true);
+    expect(r.data![0].assignedCases).toHaveLength(2);
+    expect(r.data![0].casosEnPapelera).toBe(1);
+    expect(r.data![0]).not.toHaveProperty('_count');
+
+    const { select } = (mockPrisma.user.findMany as jest.Mock).mock.calls[0][0];
+    // Lectura anidada: la extensión de la papelera no la filtra.
+    expect(select.assignedCases.where).toEqual({ deletedAt: null });
+    expect(select._count.select.assignedCases.where).toEqual({
+      deletedAt: { not: null },
+    });
   });
 });
 

@@ -606,7 +606,7 @@ una tarea manual del dueño, aparte de este arreglo.
 - **Opt-in para otra base**: `SEED_PERMITIR_BASE_REAL=1`. Solo si de verdad
   hace falta poblar una base que no es de prueba local. En ese caso las cuentas
   quedan con `mustChangePassword: true`: el login las rechaza hasta que su
-  dueño fije una contraseña propia por "¿Olvidaste tu contraseña?". En una base
+  dueño fije una contraseña propia por "¿Olvidó su contraseña?". En una base
   de prueba local quedan en `false`, porque los E2E entran con ellas.
 
 **Nunca** usar el opt-in contra la base de producción: los centros reales no

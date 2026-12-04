@@ -40,21 +40,21 @@ según la acción.
    contraseñas, que abra el correo.
 4. **Si quedó bloqueada** por probar, que espere los minutos que indica el
    mensaje. Mientras tanto puede fijar su contraseña con el enlace de
-   activación o con **¿Olvidaste tu contraseña?**, que no dependen de ese
+   activación o con **¿Olvidó su contraseña?**, que no dependen de ese
    bloqueo; el del inicio de sesión sigue hasta que pasen esos minutos.
 
 El correo sale de la cuenta de Google del sistema (RUNBOOK §0). Si no llega:
 
 - **Pedirle a la persona que mire la carpeta de spam.**
 - **Si no está ahí:** que entre a la aplicación, elija su centro y use
-  **¿Olvidaste tu contraseña?** con el correo con que se la dio de alta. Ese
+  **¿Olvidó su contraseña?** con el correo con que se la dio de alta. Ese
   enlace vale **30 minutos**.
 - **Si tampoco llega ese correo,** es un problema del envío: avisar al
   administrador técnico (RUNBOOK §3.5).
 
 **Si el correo de alta no salió,** la aplicación lo avisa al crear la cuenta,
 con un aviso amarillo en lugar del de éxito. La cuenta queda creada igual: hay
-que decirle a la persona que use **¿Olvidaste tu contraseña?** como arriba. No
+que decirle a la persona que use **¿Olvidó su contraseña?** como arriba. No
 hace falta borrar la cuenta y crearla otra vez. Si el aviso aparece en todas
 las altas, el envío de correo está caído: avisar al administrador técnico
 (RUNBOOK §3.5).
@@ -90,7 +90,7 @@ No se puede eliminar:
 ### 1.4 Contraseñas y sesiones
 
 - **La contraseña la fija cada persona.** El administrador no la ve ni la
-  puede escribir. Para recuperarla, la persona usa **¿Olvidaste tu
+  puede escribir. Para recuperarla, la persona usa **¿Olvidó su
   contraseña?**.
 - **La sesión se cierra a los 15 minutos sin actividad,** con un aviso 2
   minutos antes que permite extenderla. Con uso continuo dura como máximo 7
