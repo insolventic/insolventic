@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **La auditoría filtra por días de Colombia**, como el reporte de Estado de Casos desde #240: lo hecho después de las 19:00 del último día ya entra, y lo de la noche anterior al primero ya no. (#243)
 - **La fecha de un pago registrado a mano se ve en el día que se escribió.** Se guardaba a la medianoche UTC, y en Colombia la pantalla lo mostraba un día antes. Las pantallas de pagos y su Excel leen ahora las fechas en hora de Colombia, también las de los pagos ya guardados. (#243)
 - **Un día que no existe, como el 30 de febrero, se rechaza** en los filtros de fechas de los reportes y la auditoría, en vez de correrse al mes siguiente. (#243)
+- **La «Vista previa» de `/documents` muestra el archivo.** La política de seguridad del sitio no dejaba incrustar el visor de Google Drive y el recuadro salía vacío. Se permite solo `drive.google.com`. (#247)
+- **La tabla de casos separa bien las cédulas de más de nueve dígitos**: «10.000.836.001» y no «10000.836.001». (#247)
+- **Después de crear un deudor con el «+» del asistente, el selector lo muestra elegido**, en vez de «Seleccione un deudor existente». (#247)
+- La pantalla de selección de centro ya no habla de «ambas bases de datos» (hay una sola, y cada centro ve solo lo suyo) y dice «© 2025–2026». (#247)
+
+### Interno
+
+- Los errores de validación del alta de caso van por `logger.debug`, con solo los nombres de los campos, y no por `console.error`. (#247)
 
 ## [1.0.0] - 2026-12-04
 
