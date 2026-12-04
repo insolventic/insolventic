@@ -15,7 +15,7 @@
  *     Vercel escribe en Neon. La única salida es un opt-in explícito
  *     (`SEED_PERMITIR_BASE_REAL=1`), y aun así las cuentas quedan con
  *     `mustChangePassword: true`, o sea inutilizables hasta que alguien pase
- *     por "¿Olvidaste tu contraseña?".
+ *     por "¿Olvidó su contraseña?".
  *  2. **Contraseña.** No hay literal: se lee de `SEED_PASSWORD` y, si falta, se
  *     genera una aleatoria que el seed imprime una sola vez. Costo 12, el de la
  *     aplicación.

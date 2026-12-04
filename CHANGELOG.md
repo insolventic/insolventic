@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Los textos que mandan a recuperar la contraseña nombran el enlace como se ve en la pantalla de inicio**, «¿Olvidó su contraseña?», y no «¿Olvidaste tu contraseña?». Vale para los mensajes del sistema, el manual de usuario, el de administrador, la guía de soporte y el RUNBOOK. El aviso de correo de activación no enviado agrega qué hacer si tampoco llega el de recuperación. (#PR)
+- **Las pantallas de usuarios cuentan solo los casos activos** de cada persona. Antes sumaban los de la papelera. La baja sigue teniéndolos en cuenta, y el diálogo dice cuántos están en la papelera. (#PR)
+- **Eliminar una cuenta con más permisos que los propios se niega antes de contar sus casos**, sin decir cuántos opera. (#PR)
+
+### Interno
+
+- Los errores de las acciones de usuarios van por `logger` (y a Sentry), no por `console.error`. (#PR)
+
 ## [1.0.0] - 2026-12-04
 
 Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3), siguiendo el procedimiento de release del §8.
