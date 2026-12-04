@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { CASO_ACTIVO } from '@/lib/papelera';
+import { formatDateColombia, parseDateOnly } from '@/lib/date-colombia';
 import { authenticateUser } from '@/features/auth/actions';
 import {
   assertCaseAccess,
@@ -609,6 +610,13 @@ export async function markPaymentPaid(
 // registerPayment (manual payment, not tied to scheduled installment)
 // ---------------------------------------------------------------------------
 
+/** `3/12/2026`, el mismo formato que daba `toLocaleDateString('es-CO')`. */
+const FECHA_EXCEL: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'numeric',
+  year: 'numeric',
+};
+
 const registerPaymentInput = z.object({
   caseId: z.string(),
   amount: z.number().positive(),
@@ -627,6 +635,14 @@ export async function registerPayment(
   try {
     const validated = registerPaymentInput.parse(input);
     const { user, tenantId } = await authenticateUser();
+
+    // El día que escribe el operador, al mediodía UTC (`parseDateOnly`).
+    // `new Date('2026-12-03')` es la medianoche UTC, que en Colombia todavía es
+    // el 2 de diciembre: la pantalla mostraba el pago un día antes.
+    const paymentDate = parseDateOnly(validated.paymentDate);
+    if (!paymentDate) {
+      return { success: false, error: 'La fecha de pago no es válida' };
+    }
 
     if (!user.permissions.includes(P.REGISTRAR_PAGOS)) {
       return {
@@ -681,7 +697,7 @@ export async function registerPayment(
         debtorId: caseData.debtorId,
         tenantId,
         amount: validated.amount,
-        paymentDate: new Date(validated.paymentDate),
+        paymentDate,
         paymentMethod: validated.paymentMethod ?? null,
         observations: validated.observations ?? null,
         status: 'pagado',
@@ -1301,10 +1317,10 @@ export async function exportPaymentTrackingToExcel(
         caseNumber: p.case.caseNumber,
         debtorName: p.debtor.name,
         amount: Number(p.amount),
-        paymentDate: p.paymentDate
-          ? p.paymentDate.toLocaleDateString('es-CO')
-          : '',
-        dueDate: p.dueDate ? p.dueDate.toLocaleDateString('es-CO') : '',
+        // Día de Colombia: el servidor está en UTC y un pago marcado como
+        // pagado después de las 19:00 salía con el día siguiente.
+        paymentDate: formatDateColombia(p.paymentDate, FECHA_EXCEL),
+        dueDate: formatDateColombia(p.dueDate, FECHA_EXCEL),
         status: STATUS_LABELS[p.status] ?? p.status,
         paymentMethod: p.paymentMethod ?? '',
         receipt: p.receiptFileId ? 'Sí' : 'No',

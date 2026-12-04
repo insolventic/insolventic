@@ -184,15 +184,29 @@ const FECHA_SIN_HORA = /^\d{4}-\d{2}-\d{2}$/;
  * (`parseDateOnly`): con esas el rango UTC ya da el día correcto.
  *
  * Recibe `"AAAA-MM-DD"`, lo que manda un `<input type="date">`. Cualquier otra
- * forma lanza, en vez de filtrar con una fecha inválida.
+ * forma lanza, en vez de filtrar con una fecha inválida. También lanza con un
+ * día que no existe, como `2026-02-30`: `new Date` no da Invalid Date con él,
+ * sino que lo corre al 2 de marzo. Desde la UI no llega, pero las server
+ * actions se pueden llamar directo.
  */
+/** `2026-02-28` sí, `2026-02-30` no: el día tiene que existir en ese mes. */
+function esDiaDelCalendario(dia: string): boolean {
+  const [anio, mes, d] = dia.split('-').map(Number);
+  const fecha = new Date(Date.UTC(anio, mes - 1, d));
+  return (
+    fecha.getUTCFullYear() === anio &&
+    fecha.getUTCMonth() === mes - 1 &&
+    fecha.getUTCDate() === d
+  );
+}
+
 export function rangoDeDiasColombia(
   desde?: string,
   hasta?: string,
 ): { gte?: Date; lte?: Date } | undefined {
   if (!desde && !hasta) return undefined;
   const instante = (dia: string, hora: string) => {
-    if (!FECHA_SIN_HORA.test(dia)) {
+    if (!FECHA_SIN_HORA.test(dia) || !esDiaDelCalendario(dia)) {
       throw new Error(`Fecha inválida: «${dia}». Use AAAA-MM-DD.`);
     }
     const d = new Date(`${dia}T${hora}${DESFASE_COLOMBIA}`);
