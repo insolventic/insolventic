@@ -89,6 +89,7 @@ import { ConciliationDetailsSection } from './create-case-dialog/conciliation-de
 import { SupportAgreementPartiesSection } from './create-case-dialog/support-agreement-parties-section';
 import { SupportAgreementDetailsSection } from './create-case-dialog/support-agreement-details-section';
 import { parsearMonto } from '@/features/case/monto';
+import { logger } from '@/lib/logger';
 
 type CaseTypeChoice = 'INSOLVENCY' | 'CONCILIATION' | 'SUPPORT_AGREEMENT';
 
@@ -751,7 +752,12 @@ export function CreateCaseWizard({
 
   // Handler called when react-hook-form validation FAILS (zodResolver errors)
   const onInvalid = (errors: Record<string, unknown>) => {
-    console.error('[CreateCase] Validation errors:', errors);
+    // Que falten campos es lo esperado en un formulario largo, no un fallo:
+    // va en `debug` (no llega a Sentry), y solo con los nombres de los campos.
+    logger.debug('Create case validation failed', {
+      action: 'create-case-validation',
+      campos: Object.keys(errors),
+    });
 
     // Collect user-friendly error messages
     const errorMessages: string[] = [];

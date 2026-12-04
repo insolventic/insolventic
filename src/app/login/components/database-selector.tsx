@@ -183,9 +183,9 @@ export function DatabaseSelector() {
                   Información Importante
                 </h4>
                 <p className="text-muted-foreground text-sm">
-                  Ambas bases de datos contienen la misma funcionalidad completa
-                  del sistema INSOLVENTIC. La selección determina qué
-                  organización y datos específicos se mostrarán en el sistema.
+                  Los dos centros usan el mismo sistema INSOLVENTIC. El centro
+                  que elija determina con qué cuenta entra y qué expedientes ve:
+                  cada centro ve solo los suyos.
                 </p>
               </div>
             </div>
@@ -194,7 +194,8 @@ export function DatabaseSelector() {
 
         <div className="mt-8 text-center">
           <p className="text-muted-foreground text-sm">
-            © 2025 INSOLVENTIC - Sistema de Gestión de Procesos de Insolvencia
+            © 2025–2026 INSOLVENTIC - Sistema de Gestión de Procesos de
+            Insolvencia
           </p>
         </div>
       </div>
