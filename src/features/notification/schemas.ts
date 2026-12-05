@@ -103,8 +103,12 @@ export const createNotificationSchema = notificationSchema.omit({
 
 export type CreateNotificationData = z.infer<typeof createNotificationSchema>;
 
+// Sin `userId`: cada usuario lee solo sus propias notificaciones, y el dueño
+// sale de la sesión, nunca de la entrada. Antes la action aceptaba un
+// `userId` del cliente y con él cualquiera con «Ver notificaciones» leía las
+// de otro usuario del mismo centro (revisión general 2026-12-05, 🟡-1). Un
+// `userId` que llegue igual lo descarta `z.object` (claves desconocidas).
 export const getNotificationsInputSchema = z.object({
-  userId: z.string().optional(),
   type: notificationTypeSchema.optional(),
   limit: z.number().min(1).max(100).default(50),
   offset: z.number().min(0).default(0),
@@ -123,9 +127,8 @@ export const deleteNotificationOutputSchema = z.object({
   success: z.boolean(),
 });
 
-export const getNotificationStatsInputSchema = z.object({
-  userId: z.string().optional(),
-});
+// Sin `userId`, por la misma razón que `getNotificationsInputSchema`.
+export const getNotificationStatsInputSchema = z.object({});
 
 /**
  * Stats breakdown by type. Uses a record keyed by NotificationType so that
