@@ -197,8 +197,26 @@ const FIELD_TAB_MAP: Record<string, (typeof TAB_ORDER)[number]> = {
   attorney: 'legal',
 };
 
-function getTabForField(fieldName: string): (typeof TAB_ORDER)[number] | null {
+// Campos de conciliación y apoyo que pueden fallar la validación (las filas de
+// los repetidores y las fechas reales). Sin esto `getTabForField` devolvía
+// null: "Crear Caso" no llevaba a la pestaña ni marcaba su ícono, y el aviso
+// no decía qué faltaba (revisión general 2026-12-05, 🟡-13).
+const TYPE_FIELD_TAB_MAP: Record<string, string> = {
+  concFechaSolicitud: 'conc-details',
+  concFechaCitacion: 'conc-details',
+  concFechaDesistimiento: 'conc-details',
+  concMenoresAlimentos: 'conc-details',
+  concMenoresUnion: 'conc-details',
+  concClausulasAcuerdo: 'conc-details',
+  concClausulasAdicionalesAlimentos: 'conc-details',
+  concClausulasAdicionalesUnion: 'conc-details',
+  concClausulasAdicionalesDisolucion: 'conc-details',
+  apoyoClausulas: 'apoyo-details',
+};
+
+function getTabForField(fieldName: string): string | null {
   // Direct match
+  if (fieldName in TYPE_FIELD_TAB_MAP) return TYPE_FIELD_TAB_MAP[fieldName];
   if (fieldName in FIELD_TAB_MAP) return FIELD_TAB_MAP[fieldName];
   // Prefix match (e.g. "debts.0.creditor" → "debts" → creditors)
   for (const prefix of Object.keys(FIELD_TAB_MAP)) {
@@ -226,6 +244,22 @@ const FRIENDLY_ERROR_MESSAGES: Record<string, string> = {
   notificationEmail: 'Correo de notificación requerido',
   applicantSignatureName: 'Nombre del firmante requerido',
   applicantSignatureId: 'Identificación del firmante requerida',
+  // Repetidores de conciliación y apoyo: el error llega por fila, sin mensaje
+  // de primer nivel, así que sin estas entradas el aviso salía genérico.
+  concMenoresAlimentos:
+    'Menores (alimentos): cada registro agregado necesita el nombre',
+  concMenoresUnion:
+    'Menores (unión marital): cada registro agregado necesita el nombre',
+  concClausulasAcuerdo:
+    'Cláusulas del acuerdo: cada cláusula agregada necesita número y texto',
+  concClausulasAdicionalesAlimentos:
+    'Cláusulas adicionales de alimentos: cada una necesita número y texto',
+  concClausulasAdicionalesUnion:
+    'Cláusulas adicionales de unión marital: cada una necesita número y texto',
+  concClausulasAdicionalesDisolucion:
+    'Cláusulas adicionales de disolución: cada una necesita número y texto',
+  apoyoClausulas:
+    'Cláusulas del acuerdo: cada cláusula agregada necesita número y texto',
 };
 
 /**

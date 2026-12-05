@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
+import { errorDeCampo, MensajeDeCampo } from './error-de-campo';
+
 // ---------------------------------------------------------------------------
 // Reusable repeater for minor-name rows
 // ---------------------------------------------------------------------------
@@ -30,7 +32,8 @@ function MinorRepeater({
   label: string;
   placeholder: string;
 }) {
-  const { register, control } = useFormContext();
+  const form = useFormContext();
+  const { register, control } = form;
   const { fields, append, remove } = useFieldArray({ control, name });
 
   return (
@@ -52,24 +55,32 @@ function MinorRepeater({
           Sin registros. Haga clic en &quot;Agregar&quot; para añadir.
         </p>
       )}
-      {fields.map((field, idx) => (
-        <div key={field.id} className="flex items-center gap-2">
-          <Input
-            {...register(`${name}.${idx}.${fieldKey}`)}
-            placeholder={placeholder}
-            className="flex-1"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => remove(idx)}
-            className="text-destructive h-8 w-8 shrink-0"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      ))}
+      {fields.map((field, idx) => {
+        const nombre = errorDeCampo(form, `${name}.${idx}.${fieldKey}`);
+        return (
+          <div key={field.id}>
+            <div className="flex items-center gap-2">
+              <Input
+                {...register(`${name}.${idx}.${fieldKey}`)}
+                {...nombre.aria}
+                placeholder={placeholder}
+                className="flex-1"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => remove(idx)}
+                className="text-destructive h-8 w-8 shrink-0"
+                aria-label="Quitar este registro"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+            <MensajeDeCampo error={nombre.error} id={nombre.idMensaje} />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -88,7 +99,8 @@ function ClauseRepeater({
   textKey: string;
   label: string;
 }) {
-  const { register, control } = useFormContext();
+  const form = useFormContext();
+  const { register, control } = form;
   const { fields, append, remove } = useFieldArray({ control, name });
 
   return (
@@ -110,31 +122,46 @@ function ClauseRepeater({
           Sin cláusulas. Haga clic en &quot;Agregar&quot; para añadir.
         </p>
       )}
-      {fields.map((field, idx) => (
-        <div key={field.id} className="flex gap-2">
-          <div className="w-28 shrink-0">
-            <Input
-              {...register(`${name}.${idx}.${numberKey}`)}
-              placeholder="CUARTO"
-            />
+      {fields.map((field, idx) => {
+        const numero = errorDeCampo(form, `${name}.${idx}.${numberKey}`);
+        const texto = errorDeCampo(form, `${name}.${idx}.${textKey}`);
+        return (
+          <div key={field.id} className="flex gap-2">
+            <div className="w-28 shrink-0">
+              {/* "Ej.:" porque un «CUARTO» gris a secas se leía como un
+                  valor ya escrito, y el campo vacío bloqueaba el alta. */}
+              <Input
+                {...register(`${name}.${idx}.${numberKey}`)}
+                {...numero.aria}
+                placeholder="Ej.: CUARTO"
+                aria-label={`Número de la cláusula ${idx + 1}`}
+              />
+              <MensajeDeCampo error={numero.error} id={numero.idMensaje} />
+            </div>
+            <div className="flex-1">
+              <Textarea
+                {...register(`${name}.${idx}.${textKey}`)}
+                {...texto.aria}
+                placeholder="Texto de la cláusula..."
+                rows={2}
+                className="resize-y"
+                aria-label={`Texto de la cláusula ${idx + 1}`}
+              />
+              <MensajeDeCampo error={texto.error} id={texto.idMensaje} />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => remove(idx)}
+              className="text-destructive h-8 w-8 shrink-0 self-start"
+              aria-label={`Quitar la cláusula ${idx + 1}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
-          <Textarea
-            {...register(`${name}.${idx}.${textKey}`)}
-            placeholder="Texto de la cláusula..."
-            rows={2}
-            className="flex-1 resize-y"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => remove(idx)}
-            className="text-destructive h-8 w-8 shrink-0 self-start"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -143,7 +170,12 @@ function ClauseRepeater({
 // Main component
 // ---------------------------------------------------------------------------
 export function ConciliationDetailsSection() {
-  const { register, setValue, watch } = useFormContext();
+  const form = useFormContext();
+  const { register, setValue, watch } = form;
+  // Las fechas reales no pueden ser futuras (fechaHistoricaOpcional).
+  const fechaSolicitud = errorDeCampo(form, 'concFechaSolicitud');
+  const fechaCitacion = errorDeCampo(form, 'concFechaCitacion');
+  const fechaDesistimiento = errorDeCampo(form, 'concFechaDesistimiento');
 
   const causaTerminacion = watch('concCausaTerminacion') ?? '';
   const resultadoInforme = watch('concResultadoInforme') ?? '';
@@ -192,8 +224,8 @@ export function ConciliationDetailsSection() {
           Fechas reales del trámite
         </legend>
         <p className="text-muted-foreground mb-3 text-xs">
-          Fechas en que efectivamente ocurrieron estos hechos. Déjelas en
-          blanco si aún no han ocurrido o no aplican.
+          Fechas en que efectivamente ocurrieron estos hechos. Déjelas en blanco
+          si aún no han ocurrido o no aplican.
         </p>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
@@ -202,6 +234,11 @@ export function ConciliationDetailsSection() {
               id="concFechaSolicitud"
               type="date"
               {...register('concFechaSolicitud')}
+              {...fechaSolicitud.aria}
+            />
+            <MensajeDeCampo
+              error={fechaSolicitud.error}
+              id={fechaSolicitud.idMensaje}
             />
           </div>
           <div>
@@ -210,6 +247,11 @@ export function ConciliationDetailsSection() {
               id="concFechaCitacion"
               type="date"
               {...register('concFechaCitacion')}
+              {...fechaCitacion.aria}
+            />
+            <MensajeDeCampo
+              error={fechaCitacion.error}
+              id={fechaCitacion.idMensaje}
             />
           </div>
           <div>
@@ -220,6 +262,11 @@ export function ConciliationDetailsSection() {
               id="concFechaDesistimiento"
               type="date"
               {...register('concFechaDesistimiento')}
+              {...fechaDesistimiento.aria}
+            />
+            <MensajeDeCampo
+              error={fechaDesistimiento.error}
+              id={fechaDesistimiento.idMensaje}
             />
           </div>
         </div>
@@ -238,8 +285,8 @@ export function ConciliationDetailsSection() {
         </legend>
         <p className="text-muted-foreground mb-4 text-sm">
           Si la audiencia se va a realizar por Zoom, complete estos datos para
-          que la Notificación de Convocatoria los incluya. Déjelos en blanco
-          si la audiencia es presencial.
+          que la Notificación de Convocatoria los incluya. Déjelos en blanco si
+          la audiencia es presencial.
         </p>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
@@ -637,8 +684,8 @@ export function ConciliationDetailsSection() {
           Aclaración de Acta
         </legend>
         <p className="text-muted-foreground mb-3 text-xs">
-          Solo aplica si el trámite es una aclaración de un acta de
-          conciliación ya expedida.
+          Solo aplica si el trámite es una aclaración de un acta de conciliación
+          ya expedida.
         </p>
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

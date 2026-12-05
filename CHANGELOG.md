@@ -146,6 +146,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - **La «Vista previa» de `/documents` muestra el archivo.** La política de seguridad del sitio no dejaba incrustar el visor de Google Drive y el recuadro salía vacío. Se permite solo `drive.google.com`. (#247)
 - **La tabla de casos separa bien las cédulas de más de nueve dígitos**: «10.000.836.001» y no «10000.836.001». (#247)
 - **Después de crear un deudor con el «+» del asistente, el selector lo muestra elegido**, en vez de «Seleccione un deudor existente» con la ficha del deudor ya a la vista. El selector se vaciaba solo: dentro del formulario, al llegar juntos el deudor nuevo y su elección, el componente de la lista emitía un valor vacío que borraba la elección. Ahora ese valor se ignora. Pasaba en el alta y en la edición del caso. (#247, #248)
+- **En Conciliación y Acuerdo de apoyo, una cláusula agregada a medias ya no bloquea el alta en silencio.** Una cláusula sin número (o sin texto), un menor sin nombre o una fecha futura impedían crear el caso con el aviso genérico «complete todos los campos requeridos» y nada marcado en pantalla. Ahora el campo se marca en rojo con su mensaje, recibe el foco, la pestaña muestra el ícono de error y el aviso dice qué falta.
 - La pantalla de selección de centro ya no habla de «ambas bases de datos» (hay una sola, y cada centro ve solo lo suyo) y dice «© 2025–2026». (#247)
 
 ### Observabilidad
