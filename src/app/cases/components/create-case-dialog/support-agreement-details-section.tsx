@@ -16,6 +16,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { MoneyInput } from '@/components/ui/money-input';
 
+import { errorDeCampo, MensajeDeCampo } from './error-de-campo';
+
 const TIPO_APOYO_OPTIONS = [
   'Apoyo económico mensual',
   'Apoyo económico por única vez',
@@ -27,7 +29,8 @@ const TIPO_APOYO_OPTIONS = [
 
 /** Reusable repeater for clause rows: numero + texto */
 function ClauseRepeater() {
-  const { register, control } = useFormContext();
+  const form = useFormContext();
+  const { register, control } = form;
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'apoyoClausulas',
@@ -55,32 +58,53 @@ function ClauseRepeater() {
           para añadir.
         </p>
       )}
-      {fields.map((field, idx) => (
-        <div
-          key={field.id}
-          className="grid grid-cols-[80px_1fr_auto] items-start gap-2"
-        >
-          <Input
-            {...register(`apoyoClausulas.${idx}.NUMERO_CLAUSULA`)}
-            placeholder="N°"
-          />
-          <Textarea
-            {...register(`apoyoClausulas.${idx}.TEXTO_CLAUSULA`)}
-            placeholder="Texto de la cláusula"
-            rows={2}
-            className="resize-none"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => remove(idx)}
-            className="text-destructive mt-1 h-8 w-8 shrink-0"
+      {fields.map((field, idx) => {
+        const numero = errorDeCampo(
+          form,
+          `apoyoClausulas.${idx}.NUMERO_CLAUSULA`,
+        );
+        const texto = errorDeCampo(
+          form,
+          `apoyoClausulas.${idx}.TEXTO_CLAUSULA`,
+        );
+        return (
+          <div
+            key={field.id}
+            className="grid grid-cols-[80px_1fr_auto] items-start gap-2"
           >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      ))}
+            <div>
+              <Input
+                {...register(`apoyoClausulas.${idx}.NUMERO_CLAUSULA`)}
+                {...numero.aria}
+                placeholder="N°"
+                aria-label={`Número de la cláusula ${idx + 1}`}
+              />
+              <MensajeDeCampo error={numero.error} id={numero.idMensaje} />
+            </div>
+            <div>
+              <Textarea
+                {...register(`apoyoClausulas.${idx}.TEXTO_CLAUSULA`)}
+                {...texto.aria}
+                placeholder="Texto de la cláusula"
+                rows={2}
+                className="resize-none"
+                aria-label={`Texto de la cláusula ${idx + 1}`}
+              />
+              <MensajeDeCampo error={texto.error} id={texto.idMensaje} />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => remove(idx)}
+              className="text-destructive mt-1 h-8 w-8 shrink-0"
+              aria-label={`Quitar la cláusula ${idx + 1}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      })}
     </div>
   );
 }
