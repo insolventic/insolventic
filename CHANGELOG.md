@@ -69,7 +69,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 - **El límite de inicio de sesión ya no se salta con peticiones en paralelo.** La versión de #238 consultaba el contador sin consumirlo y registraba el fallo después de comparar la contraseña: N peticiones simultáneas probaban N contraseñas. Ahora cada intento se consume antes de comparar y se devuelve si no fue un fallo (ingreso correcto, intento bloqueado o error interno), así que los ingresos correctos siguen sin gastar cupo. Igual con Upstash que con el contador en memoria. (#241)
 - `zod` queda fijado en 4.1.12 exacto: 4.6 cambia cómo se validan los campos opcionales con preprocess y `updateCase` empieza a rechazar ediciones válidas (58 tests en rojo). Subirlo es un cambio propio, no una actualización de rutina.
 - **El límite de inicio de sesión cuenta una IPv6 por su /64**, no por dirección. Quien tiene IPv6 tiene un /64 entero, y podía estrenar una dirección por intento. (#245)
-- **Cada usuario lee solo sus propias notificaciones.** La bandeja y sus estadísticas aceptaban el usuario a consultar desde la petición. Ninguna pantalla lo enviaba, pero llamando a la acción a mano se leían las notificaciones de otro usuario del mismo centro, con el número de caso y el nombre del deudor. Ahora el usuario sale siempre de la sesión. No cruzaba centros.
+- **Cada usuario lee solo sus propias notificaciones.** La bandeja y sus estadísticas aceptaban el usuario a consultar desde la petición. Ninguna pantalla lo enviaba, pero llamando a la acción a mano se leían las notificaciones de otro usuario del mismo centro, con el número de caso y el nombre del deudor. Ahora el usuario sale siempre de la sesión. No cruzaba centros. (#249)
 
 ### Fixed
 

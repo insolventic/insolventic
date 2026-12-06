@@ -3,7 +3,7 @@
 Qué tiene que cumplir INSOLVENTIC para darse por entregado, y en qué estado
 está cada criterio. Es la base del [acta de entrega](./ACTA_ENTREGA.md).
 
-**Estado al 2026-12-04, sobre `dev` en `40faaa8`.** Cada criterio tiene uno
+**Estado al 2026-12-05, sobre `dev` en `24cafe3`.** Cada criterio tiene uno
 de estos estados:
 
 - ✅ **Verificado:** hay una prueba o una corrida concreta que lo muestra, y
@@ -51,7 +51,7 @@ Lo que no tiene evidencia no se marca como verificado.
 | #   | Criterio                                                                 | Estado | Evidencia o qué falta                                                                                                                                                           |
 | --- | ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | O1  | Cada cambio pasa lint, tipos, tests, build y E2E antes de llegar a `dev` | ✅     | Workflows `pr.yml` y `e2e.yml` en cada PR; `npm run lint` en 0 avisos                                                                                                           |
-| O2  | La suite completa en verde sobre lo que se entrega                       | ✅     | 270 suites y 3728 tests sobre `dev` en `40faaa8`, el 2026-12-04, y E2E con `test:db` en verde sobre el mismo SHA (corrida 47386504581). Se repite sobre el commit de la versión |
+| O2  | La suite completa en verde sobre lo que se entrega                       | ✅     | 272 suites y 3735 tests sobre `dev` en `24cafe3`, el 2026-12-05, y E2E con `test:db` en verde sobre el mismo SHA (corrida 47588197559). Se repite sobre el commit de la versión |
 | O3  | Procedimiento de release con respaldo, ensayo y guardas                  | ✅ ⏳  | ✅ `scripts/release/release.sh` y RUNBOOK §8. ⏳ El ensayo sobre una rama de producción necesita el acceso a Neon (P4)                                                          |
 | O4  | El respaldo se puede restaurar entero                                    | ✅ ⏳  | ✅ Procedimiento probado sobre preview el 2026-12-03: 29 tablas iguales (RUNBOOK §3.1). ⏳ Falta con un respaldo de producción (P4)                                             |
 | O5  | Hay un runbook para los incidentes conocidos                             | ✅     | `docs/RUNBOOK.md`                                                                                                                                                               |
