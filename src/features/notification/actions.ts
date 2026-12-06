@@ -47,10 +47,11 @@ export async function getNotifications(
     }
 
     const validatedInput = getNotificationsInputSchema.parse(input);
-    const { userId, type, limit, offset } = validatedInput;
+    const { type, limit, offset } = validatedInput;
 
+    // Siempre las del usuario de la sesión (ver el esquema).
     const where = {
-      userId: userId || user.id,
+      userId: user.id,
       tenantId,
       ...(type && { type }),
       ...AVISO_SIN_CASO_EN_PAPELERA,
@@ -278,9 +279,9 @@ export async function getNotificationStats(
       };
     }
 
-    const validatedInput = getNotificationStatsInputSchema.parse(input);
-    const { userId } = validatedInput;
-    const finalUserId = userId || user.id;
+    getNotificationStatsInputSchema.parse(input);
+    // Siempre las del usuario de la sesión (ver el esquema).
+    const finalUserId = user.id;
 
     // One groupBy roundtrip instead of 15+ individual counts — scales cleanly
     // as new notification types are added.

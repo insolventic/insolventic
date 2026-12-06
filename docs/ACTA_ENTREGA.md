@@ -89,8 +89,8 @@ el gestor de contraseñas del centro⟩, nunca dentro de este documento.
 - **Revisión independiente:** una revisión de seguridad independiente
   (2026-12-01), con sus hallazgos de código corregidos.
 - **Controles del código:** cada cambio pasa lint, tipos, tests, build y
-  E2E. La suite completa estaba en verde el 2026-12-04, con 270 suites y
-  3728 tests, y el E2E con los tests contra Postgres también, sobre el
+  E2E. La suite completa estaba en verde el 2026-12-05, con 271 suites y
+  3731 tests, y el E2E con los tests contra Postgres también, sobre el
   mismo código.
 - **Respaldo:** el procedimiento de restauración se probó sobre la base de
   preview: las 29 tablas restauradas son iguales al original.
