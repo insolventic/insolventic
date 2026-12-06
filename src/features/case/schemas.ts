@@ -1497,9 +1497,15 @@ export const updateCaseSchema = z.object({
     })
     .optional(),
   totalDebt: montoOpcional(),
+  // Mismo piso que el alta (`createCaseSchema`): 0. Era `min(1)`, una regla de
+  // insolvencia que se colaba en los otros dos tipos: un caso de conciliación o
+  // de apoyo no tiene acreedores, la edición enviaba `creditors: 0` y no había
+  // forma de guardarlo (revisión general 2026-12-05, 🟠-15). Lo que exige
+  // acreedores en insolvencia lo validan las reglas del caso
+  // (`validation-rules.ts`) y la generación de los documentos que los citan.
   creditors: z
     .union([
-      z.number().min(1, 'Debe haber al menos un acreedor'),
+      z.number().min(0, 'El número de acreedores debe ser mayor o igual a 0'),
       z.string().transform((val) => parseInt(val) || 0),
     ])
     .optional(),
