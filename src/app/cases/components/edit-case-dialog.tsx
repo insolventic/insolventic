@@ -7,6 +7,7 @@ import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@/lib/logger';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -71,6 +72,7 @@ import { CaseDetailsSection } from './create-case-dialog/case-details-section';
 import { LegalProcessSection } from './create-case-dialog/legal-process-section';
 import { ApplicantScopeSection } from './create-case-dialog/applicant-scope-section';
 import { IncomeSection } from './create-case-dialog/income-section';
+import { mensajesDeError } from './create-case-dialog/mensajes-de-error';
 import { LibranzasTab } from './edit-case-dialog/libranzas-tab';
 import { SuspendedServicesTab } from './edit-case-dialog/suspended-services-tab';
 import { DependentsTab } from './edit-case-dialog/dependents-tab';
@@ -537,6 +539,25 @@ export function EditCaseDialog({
     });
   };
 
+  // Sin esto, un error de validación dejaba «Guardar Cambios» sin efecto y sin
+  // aviso: las pestañas inactivas están desmontadas, así que el campo con error
+  // podía no estar a la vista (revisión general 2026-12-05, 🟠-15). Mismo aviso
+  // que el alta.
+  const onInvalid = (errors: Record<string, unknown>) => {
+    logger.debug('Update case validation failed', {
+      action: 'update-case-validation',
+      campos: Object.keys(errors),
+    });
+    const mensajes = mensajesDeError(errors);
+    toast.error('Campos incompletos', {
+      description:
+        mensajes.length > 0
+          ? mensajes.slice(0, 4).join(' • ')
+          : 'Revise los campos marcados en rojo en cada pestaña.',
+      duration: 8000,
+    });
+  };
+
   const handleCreateDebtor = async (
     data: QuickDebtorFormData,
   ): Promise<ErrorAlCrearDeudor | null> => {
@@ -642,7 +663,7 @@ export function EditCaseDialog({
           <AvisoBorrador borrador={borrador} />
 
           <FormProvider {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)}>
+            <form onSubmit={form.handleSubmit(handleSubmit, onInvalid)}>
               <Tabs defaultValue="debtor" className="space-y-4">
                 <TabsList className="flex w-full flex-wrap gap-1">
                   <TabsTrigger value="debtor">1. Solicitante</TabsTrigger>

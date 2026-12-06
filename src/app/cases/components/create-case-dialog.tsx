@@ -54,6 +54,7 @@ import {
 } from '@/features/case/libranza-prefill';
 
 import { AssetsSection } from './create-case-dialog/assets-section';
+import { mensajesDeError } from './create-case-dialog/mensajes-de-error';
 import {
   CreateDebtorDialog,
   type QuickDebtorFormData,
@@ -230,37 +231,8 @@ const CASE_FORM_FIELDS = Object.keys(
   createCaseFormSchema.shape,
 ) as (keyof CreateCaseFormData)[];
 
-// User-friendly error messages for common validation errors
-const FRIENDLY_ERROR_MESSAGES: Record<string, string> = {
-  debtorId: 'Debe seleccionar un deudor',
-  type: 'Debe seleccionar el tipo de caso',
-  operatorId: 'Debe asignar un operador',
-  applicantScope: 'Debe seleccionar el ámbito de aplicación',
-  debts: 'Revise la información de acreedores',
-  assets: 'Revise la información de bienes',
-  totalDebt: 'La deuda total es requerida',
-  notificationAddress: 'Dirección de notificación requerida',
-  notificationCity: 'Ciudad de notificación requerida',
-  notificationEmail: 'Correo de notificación requerido',
-  applicantSignatureName: 'Nombre del firmante requerido',
-  applicantSignatureId: 'Identificación del firmante requerida',
-  // Repetidores de conciliación y apoyo: el error llega por fila, sin mensaje
-  // de primer nivel, así que sin estas entradas el aviso salía genérico.
-  concMenoresAlimentos:
-    'Menores (alimentos): cada registro agregado necesita el nombre',
-  concMenoresUnion:
-    'Menores (unión marital): cada registro agregado necesita el nombre',
-  concClausulasAcuerdo:
-    'Cláusulas del acuerdo: cada cláusula agregada necesita número y texto',
-  concClausulasAdicionalesAlimentos:
-    'Cláusulas adicionales de alimentos: cada una necesita número y texto',
-  concClausulasAdicionalesUnion:
-    'Cláusulas adicionales de unión marital: cada una necesita número y texto',
-  concClausulasAdicionalesDisolucion:
-    'Cláusulas adicionales de disolución: cada una necesita número y texto',
-  apoyoClausulas:
-    'Cláusulas del acuerdo: cada cláusula agregada necesita número y texto',
-};
+// Los mensajes del aviso «Campos incompletos» están en `mensajes-de-error.ts`,
+// compartidos con la edición.
 
 /**
  * Versión del borrador del alta de caso. Subirla cuando cambie la forma del
@@ -793,19 +765,7 @@ export function CreateCaseWizard({
       campos: Object.keys(errors),
     });
 
-    // Collect user-friendly error messages
-    const errorMessages: string[] = [];
-    for (const [key, value] of Object.entries(errors)) {
-      const friendly = FRIENDLY_ERROR_MESSAGES[key];
-      if (friendly) {
-        errorMessages.push(friendly);
-      } else {
-        const err = value as { message?: string };
-        if (err?.message) {
-          errorMessages.push(err.message);
-        }
-      }
-    }
+    const errorMessages = mensajesDeError(errors);
 
     // "Crear Caso" bloquea: lleva a la primera pestaña con error del wizard
     // actual (no de la lista de Insolvencia: conciliación y apoyo tienen

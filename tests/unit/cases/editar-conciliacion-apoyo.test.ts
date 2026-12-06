@@ -231,10 +231,10 @@ describe('updateCase — el payload decide si la columna cambia', () => {
     operatorId: 'user-1',
     type: 'CONCILIATION' as const,
     totalDebt: 0,
-    // `updateCaseSchema` exige al menos un acreedor INCLUSO en conciliacion,
-    // donde no hay acreedores: es una regla de insolvencia que se cuela en
-    // los otros dos tipos. Queda anotado; no se arregla aca.
-    creditors: 1,
+    // Un caso de conciliación no tiene acreedores. `updateCaseSchema` exigía
+    // al menos uno y la fixture usaba 1 para esquivarlo; desde 🟠-15 acepta 0,
+    // que es lo que manda la edición.
+    creditors: 0,
   };
 
   beforeEach(() => {
@@ -276,6 +276,15 @@ describe('updateCase — el payload decide si la columna cambia', () => {
       operatorId: 'user-1',
       tenantId: 'tenant-1',
     });
+  });
+
+  it('acepta un caso de conciliación sin acreedores (🟠-15)', async () => {
+    expect(updateCaseSchema.safeParse(payloadBase).success).toBe(true);
+
+    // Antes la validación cortaba con «Debe haber al menos un acreedor» y
+    // la base no se tocaba.
+    await updateCase(payloadBase as never);
+    expect(mockPrisma.case.update).toHaveBeenCalledTimes(1);
   });
 
   it('EL DEFECTO: sin la clave en el payload, la columna no se toca', async () => {
