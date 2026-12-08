@@ -107,7 +107,10 @@ export async function runInitialGenerationJob(params: {
       tenantId,
     );
 
-    await persistGeneratedDocuments(result.documents, caseId, tenantId);
+    await persistGeneratedDocuments(result.documents, caseId, tenantId, {
+      generatedById: requestedById,
+      generationRequestId: requestId,
+    });
 
     const success = result.documents.filter(
       (d) => d.status === 'success',

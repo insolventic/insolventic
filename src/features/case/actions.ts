@@ -3318,7 +3318,7 @@ export async function updateCasePhase(input: {
           const folderId = carpeta.folderId;
           const lock = await runWithGenerationLock(
             { tenantId, caseId, kind, userId: user.id },
-            async () => {
+            async (requestId) => {
               const documents =
                 newPhase === 'Admisión'
                   ? await generateDocumentsForAdmission(caseForDocs, folderId)
@@ -3329,7 +3329,10 @@ export async function updateCasePhase(input: {
                         folderId,
                         subtype ?? fullCase.failureType ?? 'general',
                       );
-              await persistGeneratedDocuments(documents, caseId, tenantId);
+              await persistGeneratedDocuments(documents, caseId, tenantId, {
+                generatedById: user.id,
+                generationRequestId: requestId,
+              });
               return documents;
             },
           );

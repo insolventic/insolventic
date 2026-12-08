@@ -83,6 +83,8 @@ describe('runInitialGenerationJob — P4 background', () => {
       ],
     });
 
+    mockPrisma.document.create.mockResolvedValue({ id: 'doc-1' });
+
     const result = await runInitialGenerationJob({
       requestId: 'req-1',
       caseId: 'case-1',
@@ -120,8 +122,18 @@ describe('runInitialGenerationJob — P4 background', () => {
     expect(
       escrituras.filter(([arg]) => 'driveFolderId' in (arg?.data ?? {})),
     ).toEqual([]);
-    // Documentos exitosos persistidos (createMany vía persistence.ts)
-    expect(mockPrisma.document.createMany).toHaveBeenCalled();
+    // Los dos exitosos quedan registrados, cada uno con el solicitante y la
+    // solicitud que los produjo (persistence.ts → emision.ts).
+    expect(mockPrisma.document.create).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.document.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          googleDriveId: 'f1',
+          generatedById: 'user-1',
+          generationRequestId: 'req-1',
+        }),
+      }),
+    );
     // COMPLETED con lock liberado
     expect(mockPrisma.documentGenerationRequest.update).toHaveBeenCalledWith(
       expect.objectContaining({

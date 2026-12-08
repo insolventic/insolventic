@@ -33,7 +33,8 @@ import { promises as fs } from 'fs';
 
 import { logger } from '@/lib/logger';
 
-import { datosDeEmision, type DatosDeEmision } from './datos-de-emision';
+import { datosDeEmision } from './datos-de-emision';
+import type { ProcedenciaDeEmision } from './emision';
 import { huellaDeContenido, huellaDePresentacion } from './huella-plantilla';
 import {
   renderDocumentHtml,
@@ -45,6 +46,10 @@ import {
   type DocumentTemplate,
 } from './templates-config';
 import type { TemplateVariant } from './template-variants';
+import {
+  fechaDeReferenciaDeVigencia,
+  versionDePlantilla,
+} from './template-versions';
 
 /**
  * La variante vacía: una plantilla que produce un solo documento.
@@ -74,16 +79,13 @@ export interface PreparedTemplate {
   /** Claves que el mapper produjo, pero vacías. */
   empty: string[];
   /**
-   * Huellas de la plantilla tal como se leyó: el HTML (contenido) y las hojas
-   * de estilo que enlaza (presentación). Van a la procedencia de la emisión
-   * (`emision.ts`); ver `huella-plantilla.ts`.
+   * De dónde sale el documento: plantilla, variante, versión elegida por la
+   * fecha de vigencia, huellas del contenido y de la presentación
+   * (`huella-plantilla.ts`) y los datos que recibió el render
+   * (`datos-de-emision.ts`). Cada ruta le agrega la huella del archivo que
+   * produce y lo registra con `registrarEmision` (`emision.ts`).
    */
-  huellas: { contenido: string; presentacion: string };
-  /**
-   * Los datos que recibió el render (placeholders con el overlay y contexto
-   * de bloques), para guardarlos con la emisión. Ver `datos-de-emision.ts`.
-   */
-  datos: DatosDeEmision;
+  procedencia: ProcedenciaDeEmision;
 }
 
 /**
@@ -114,9 +116,16 @@ export function variantDisplayName(
   return variant.label ? `${template.name} — ${variant.label}` : template.name;
 }
 
-/** Datos del expediente para ubicar un fallo de lectura en los logs. */
+/** Datos del expediente que la Fase 1 necesita además de los placeholders. */
 export interface ContextoDePlantilla {
+  /** Para ubicar un fallo de lectura en los logs. */
   caseId?: string;
+  /**
+   * Fecha (`YYYY-MM-DD`) que elige la versión de la plantilla: la de
+   * `fechaDeReferenciaDeVigencia(caso)`. Todas las rutas de generación la
+   * pasan; sin ella (vista previa sin expediente, tests) rige la de hoy.
+   */
+  fechaVigencia?: string;
 }
 
 /**
@@ -220,7 +229,16 @@ export async function prepareTemplate(
   variant: TemplateVariant,
   contexto: ContextoDePlantilla = {},
 ): Promise<PreparedTemplate> {
-  const htmlContent = await readTemplateFile(template, contexto);
+  // La versión vigente para el expediente decide qué archivo se lee. Mientras
+  // una plantilla no tenga más de una versión, es su archivo de siempre.
+  const vigenciaFecha =
+    contexto.fechaVigencia ?? fechaDeReferenciaDeVigencia({});
+  const version = versionDePlantilla(template, vigenciaFecha);
+  const plantillaVigente =
+    version.archivo === template.fileName
+      ? template
+      : { ...template, fileName: version.archivo };
+  const htmlContent = await readTemplateFile(plantillaVigente, contexto);
 
   const variantPlaceholders =
     Object.keys(variant.overlay).length > 0
@@ -245,11 +263,37 @@ export async function prepareTemplate(
     coveragePercentage: coverage.coveragePercentage,
     missing: coverage.missing,
     empty: coverage.empty,
-    huellas: huellasDePlantilla(template, htmlContent),
-    datos: datosDeEmision({
-      placeholders: variantPlaceholders,
-      contexto: extraContext,
-    }),
+    procedencia: procedenciaDeEmision(
+      plantillaVigente,
+      htmlContent,
+      variant,
+      version.version,
+      vigenciaFecha,
+      datosDeEmision({
+        placeholders: variantPlaceholders,
+        contexto: extraContext,
+      }),
+    ),
+  };
+}
+
+function procedenciaDeEmision(
+  template: DocumentTemplate,
+  htmlContent: string,
+  variant: TemplateVariant,
+  templateVersion: string,
+  vigenciaFecha: string,
+  datos: ProcedenciaDeEmision['datos'],
+): ProcedenciaDeEmision {
+  const huellas = huellasDePlantilla(template, htmlContent);
+  return {
+    templateKey: template.id,
+    variantKey: variant.suffix,
+    templateVersion,
+    vigenciaFecha,
+    templateContentSha256: huellas.contenido,
+    templatePresentationSha256: huellas.presentacion,
+    datos,
   };
 }
 
@@ -257,7 +301,7 @@ export async function prepareTemplate(
 export function huellasDePlantilla(
   template: DocumentTemplate,
   htmlContent: string,
-): PreparedTemplate['huellas'] {
+): { contenido: string; presentacion: string } {
   const { assetsBaseDir, docDir } = directoriosDeAssets(template);
   return {
     contenido: huellaDeContenido(htmlContent),

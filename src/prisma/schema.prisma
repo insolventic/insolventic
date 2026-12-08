@@ -549,8 +549,10 @@ model Document {
   // Las escribe `registrarEmision` (src/features/document/emision.ts) y no
   // se modifican después: regenerar crea otra fila y enlaza la anterior por
   // `supersededById`.
-  /// `REGISTRADA` (procedencia completa) | `LEGACY` (generado antes de que
-  /// existiera el registro: sin procedencia, no se infiere) | NULL (adjunto).
+  /// `REGISTRADA` (procedencia completa) | `SIN_PLANTILLA` (generado por
+  /// código, sin plantilla HTML: el consolidado en Excel) | `LEGACY` (generado
+  /// antes de que existiera el registro: sin procedencia, no se infiere) |
+  /// NULL (adjunto).
   provenance                 String?               @map("provenance")
   /// Id de la plantilla en `ALL_TEMPLATES` (templates-config.ts).
   templateKey                String?               @map("template_key")

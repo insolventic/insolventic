@@ -12,6 +12,13 @@
 import type { Prisma } from '@prisma/client';
 
 import prisma from '@/lib/prisma';
+import { logger } from '@/lib/logger';
+import {
+  registrarEmision,
+  registrarEmisionSinPlantilla,
+  type ContextoDeEmision,
+  type FilaDeDocumento,
+} from './emision';
 import type { GeneratedDocument } from './generate-documents';
 import type { CaseWithRelations } from '../case/schemas';
 
@@ -161,22 +168,30 @@ export function inferMimeType(fileName: string): string {
 }
 
 /**
- * Persist successfully generated documents as Document rows.
- * Skips results that failed or were skipped by validation.
- * Returns the number of records created.
+ * Registra como filas `Document` los documentos que se generaron y subieron,
+ * cada uno con su procedencia (`registrarEmision`). Si el caso ya tenía una
+ * revisión vigente del mismo documento, queda reemplazada y enlazada, no
+ * sobrescrita. Omite los que fallaron o la validación saltó.
+ *
+ * Cada documento se registra en su propia transacción: el PDF ya está en
+ * Drive, así que un fallo en uno no debe dejar sin fila a los demás. Si
+ * alguno falla, se registran los otros y al final se lanza el primer error.
+ * Devuelve cuántos se registraron.
  */
 export async function persistGeneratedDocuments(
   docs: GeneratedDocument[],
   caseId: string,
   tenantId: string,
+  contexto: ContextoDeEmision = {},
 ): Promise<number> {
   const successful = docs.filter(
     (d) => d.status === 'success' && d.googleDriveId,
   );
-  if (successful.length === 0) return 0;
 
-  const result = await prisma.document.createMany({
-    data: successful.map((doc) => ({
+  let registrados = 0;
+  let primerError: unknown;
+  for (const doc of successful) {
+    const documento: FilaDeDocumento = {
       // `displayName` distingue los N documentos de una plantilla con
       // variantes (un oficio por juzgado): sin el, las N filas se llamarian
       // igual y el operador no sabria cual es cual. Ver `template-variants.ts`.
@@ -184,14 +199,42 @@ export async function persistGeneratedDocuments(
       type: 'generated',
       status: 'completed',
       url: doc.googleDriveUrl,
-      caseId,
-      tenantId,
       googleDriveId: doc.googleDriveId,
       fileName: doc.fileName,
       mimeType: inferMimeType(doc.fileName),
-      isGenerated: true,
       section: 'GENERADO',
-    })),
-  });
-  return result.count;
+    };
+    try {
+      if (doc.procedencia) {
+        await registrarEmision({
+          tenantId,
+          caseId,
+          documento,
+          procedencia: doc.procedencia,
+          contexto,
+        });
+      } else {
+        // Solo el consolidado en Excel llega sin procedencia: no sale de una
+        // plantilla HTML.
+        await registrarEmisionSinPlantilla({
+          tenantId,
+          caseId,
+          documento,
+          contexto,
+        });
+      }
+      registrados++;
+    } catch (error) {
+      logger.error('No se pudo registrar un documento generado', error, {
+        action: 'persist-generated-documents',
+        caseId,
+        templateId: doc.templateId,
+        googleDriveId: doc.googleDriveId,
+      });
+      primerError ??= error;
+    }
+  }
+
+  if (primerError !== undefined) throw primerError;
+  return registrados;
 }
