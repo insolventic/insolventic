@@ -33,6 +33,7 @@ import { promises as fs } from 'fs';
 
 import { logger } from '@/lib/logger';
 
+import { datosDeEmision, type DatosDeEmision } from './datos-de-emision';
 import { huellaDeContenido, huellaDePresentacion } from './huella-plantilla';
 import {
   renderDocumentHtml,
@@ -78,6 +79,11 @@ export interface PreparedTemplate {
    * (`emision.ts`); ver `huella-plantilla.ts`.
    */
   huellas: { contenido: string; presentacion: string };
+  /**
+   * Los datos que recibió el render (placeholders con el overlay y contexto
+   * de bloques), para guardarlos con la emisión. Ver `datos-de-emision.ts`.
+   */
+  datos: DatosDeEmision;
 }
 
 /**
@@ -240,6 +246,10 @@ export async function prepareTemplate(
     missing: coverage.missing,
     empty: coverage.empty,
     huellas: huellasDePlantilla(template, htmlContent),
+    datos: datosDeEmision({
+      placeholders: variantPlaceholders,
+      contexto: extraContext,
+    }),
   };
 }
 
