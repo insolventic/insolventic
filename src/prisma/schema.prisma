@@ -59,6 +59,7 @@ model Tenant {
   conciliationCenters ConciliationCenter[]
   generationRequests  DocumentGenerationRequest[]
   imagenesPrivadas    ImagenPrivada[]
+  dataSnapshots       DocumentDataSnapshot[]
 }
 
 /// Centro de Conciliación — escalable, reemplaza el mapping hard-coded.
@@ -509,6 +510,7 @@ model Case {
   apoderados         Apoderado[]
   payments           Payment[]
   generationRequests DocumentGenerationRequest[]
+  dataSnapshots      DocumentDataSnapshot[]
 
   @@unique([caseNumber, tenantId])
   @@index([tenantId, deletedAt])
@@ -525,6 +527,10 @@ model Document {
   tenantId           String
   case               Case              @relation(fields: [caseId], references: [id])
   tenant             Tenant            @relation(fields: [tenantId], references: [id])
+  /// OBSOLETO para documentos generados: apunta al catálogo de Drive
+  /// (`DocumentTemplate`), que la generación no usa, y nunca se llenó. La
+  /// plantilla de un documento generado es `templateKey`. Se conserva por la
+  /// regla de migraciones aditivas.
   templateId         String?
   template           DocumentTemplate? @relation(fields: [templateId], references: [id])
   googleDriveId      String?
@@ -539,7 +545,76 @@ model Document {
   supersededBy       Document?         @relation("DocumentVersion", fields: [supersededById], references: [id], onDelete: SetNull)
   supersedes         Document[]        @relation("DocumentVersion")
 
+  // Procedencia de la emisión (docs/DIAGNOSTICO_PLANTILLAS_EDITABLES.md §3.4).
+  // Las escribe `registrarEmision` (src/features/document/emision.ts) y no
+  // se modifican después: regenerar crea otra fila y enlaza la anterior por
+  // `supersededById`.
+  /// `REGISTRADA` (procedencia completa) | `LEGACY` (generado antes de que
+  /// existiera el registro: sin procedencia, no se infiere) | NULL (adjunto).
+  provenance                 String?               @map("provenance")
+  /// Id de la plantilla en `ALL_TEMPLATES` (templates-config.ts).
+  templateKey                String?               @map("template_key")
+  /// Sufijo de la variante (oficio por juzgado); '' si la plantilla produce uno.
+  variantKey                 String?               @map("variant_key")
+  /// Versión de la plantilla usada (template-versions.ts).
+  templateVersion            String?               @map("template_version")
+  /// sha256 del HTML de la versión usada, tal como se leyó del disco.
+  templateContentSha256      String?               @map("template_content_sha256")
+  /// sha256 de las hojas de estilo que la plantilla enlaza (link + @import).
+  templatePresentationSha256 String?               @map("template_presentation_sha256")
+  /// Fecha (YYYY-MM-DD, Colombia) que eligió la versión vigente.
+  vigenciaFecha              String?               @map("vigencia_fecha")
+  /// Commit del deploy que generó el documento (VERCEL_GIT_COMMIT_SHA).
+  releaseSha                 String?               @map("release_sha")
+  /// sha256 de los bytes subidos a Drive.
+  outputSha256               String?               @map("output_sha256")
+  /// `pdf` | `docx` | `html`.
+  outputFormat               String?               @map("output_format")
+  /// Usuario que pidió la generación. Sin FK a propósito, como `AuditLog`:
+  /// el registro de una emisión no depende de que la cuenta siga existiendo.
+  generatedById              String?               @map("generated_by_id")
+  /// `DocumentGenerationRequest` que produjo el documento, si la hubo.
+  generationRequestId        String?               @map("generation_request_id")
+  dataSnapshotId             String?               @map("data_snapshot_id")
+  dataSnapshot               DocumentDataSnapshot? @relation(fields: [dataSnapshotId], references: [id], onDelete: SetNull)
+  /// "{caseId}:{templateKey}:{variantKey}:{outputFormat}" mientras es la
+  /// revisión vigente; NULL cuando otra la reemplaza. Mismo patrón que
+  /// `DocumentGenerationRequest.activeKey`: los NULL no colisionan, así que la
+  /// base garantiza una sola revisión vigente por documento.
+  currentKey                 String?               @unique @map("current_key")
+
   @@index([caseId, section])
+  @@index([caseId, templateKey])
+}
+
+/// Datos con que se renderizó una o más emisiones de un caso: los
+/// placeholders (ya escapados), el contexto de bloques y el overlay de la
+/// variante, en JSON canónico comprimido con gzip. Las imágenes privadas
+/// (firmas, sello) se guardan solo como su sha256, nunca sus bytes.
+///
+/// Contiene datos personales del expediente: se borra en cascada con el caso
+/// (purga = supresión ARCO, docs/PROCEDIMIENTO_ARCO.md §3) y no se registra
+/// en logs. `sha256` es el del JSON sin comprimir: dos emisiones con los
+/// mismos datos comparten la fila.
+model DocumentDataSnapshot {
+  id        String     @id @default(cuid())
+  tenantId  String
+  caseId    String
+  sha256    String
+  /// Formato del contenido, para poder leerlo si cambia: `json-canonico-v1+gzip`.
+  format    String
+  data      Bytes
+  /// Tamaño del JSON sin comprimir, en bytes.
+  sizeBytes Int
+  createdAt DateTime   @default(now())
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  case      Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  documents Document[]
+
+  @@unique([caseId, sha256])
+  @@index([tenantId])
+  @@map("document_data_snapshots")
 }
 
 model DocumentTemplate {

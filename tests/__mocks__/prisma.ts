@@ -51,6 +51,7 @@ const mockPrismaClient = {
   procesoJudicial: makeModel(),
   apoderado: makeModel(),
   documentGenerationRequest: makeModel(),
+  documentDataSnapshot: makeModel(),
   imagenPrivada: makeModel(),
   aceptacionDocumentoLegal: makeModel(),
   documentFromDrive: makeModel(),
