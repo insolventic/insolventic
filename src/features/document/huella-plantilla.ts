@@ -17,6 +17,15 @@
  *    parte de la versión: congelarla obligaría a publicar versión nueva de
  *    ~50 plantillas por cada arreglo de estilo de `styles-base.css`.
  *
+ * FINALES DE LÍNEA
+ * ================
+ * Las dos huellas de plantilla se calculan con los finales de línea en LF.
+ * Git guarda `templates/` en LF y el build de Vercel lo lee así, pero un
+ * checkout de Windows (core.autocrlf) lo tiene en CRLF: sin normalizar, la
+ * misma versión tendría una huella en producción y otra en desarrollo, y el
+ * lock de versiones (`templates/versiones.lock.json`) no se podría verificar
+ * en las dos.
+ *
  * Las imágenes no entran: los logos son archivos del repo (los fija el commit
  * del deploy) y las firmas quedan con su sha256 en los datos de la emisión
  * (`datos-de-emision.ts`).
@@ -36,9 +45,17 @@ export function sha256(dato: string | Buffer | Uint8Array): string {
   return createHash('sha256').update(dato).digest('hex');
 }
 
-/** Huella del contenido: el HTML de la plantilla exactamente como se leyó. */
+/** El texto con los finales de línea en LF, como lo guarda git. */
+export function conFinalesLF(texto: string): string {
+  return texto.replace(/\r\n/g, '\n');
+}
+
+/**
+ * Huella del contenido: el HTML de la plantilla tal como se leyó, con los
+ * finales de línea en LF. Es la que guarda `templates/versiones.lock.json`.
+ */
 export function huellaDeContenido(html: string): string {
-  return sha256(html);
+  return sha256(conFinalesLF(html));
 }
 
 /**
@@ -71,7 +88,10 @@ function leerHoja(ruta: string, raiz: string): HojaLeida | null {
   if (!estaDentro(raiz, ruta)) return null;
   const relativa = path.relative(raiz, ruta).split(path.sep).join('/');
   try {
-    return { ruta: relativa, huella: sha256(fs.readFileSync(ruta)) };
+    return {
+      ruta: relativa,
+      huella: sha256(conFinalesLF(fs.readFileSync(ruta, 'utf-8'))),
+    };
   } catch {
     return { ruta: relativa, huella: 'ausente' };
   }

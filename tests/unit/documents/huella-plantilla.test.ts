@@ -12,6 +12,7 @@ import path from 'path';
 
 import {
   commitDelDeploy,
+  conFinalesLF,
   hojasDeEstilo,
   huellaDeContenido,
   huellaDePresentacion,
@@ -43,6 +44,29 @@ describe('huellaDeContenido', () => {
     expect(huellaDeContenido(html)).not.toBe(
       huellaDeContenido('<p>{{NOMBRE_DEUDOR}} </p>'),
     );
+  });
+});
+
+describe('finales de línea', () => {
+  it('la misma plantilla con CRLF (checkout de Windows) o LF (git, Vercel) tiene la misma huella', () => {
+    expect(huellaDeContenido('<p>\r\n  x\r\n</p>\r\n')).toBe(
+      huellaDeContenido('<p>\n  x\n</p>\n'),
+    );
+  });
+
+  it('una hoja de estilo con CRLF tiene la huella de su versión LF', () => {
+    const { templates, tipo } = plantillasDePrueba();
+    fs.writeFileSync(path.join(tipo, 'CSS', 'crlf.css'), 'a{}\r\nb{}\r\n');
+    expect(
+      hojasDeEstilo(
+        '<link rel="stylesheet" href="/CSS/crlf.css">',
+        tipo,
+        tipo,
+        templates,
+      ),
+    ).toEqual([
+      { ruta: 'insolvency/CSS/crlf.css', huella: sha256('a{}\nb{}\n') },
+    ]);
   });
 });
 
@@ -113,7 +137,7 @@ describe('huellasDePlantilla con una plantilla real', () => {
     const una = huellasDePlantilla(template, html);
     const otra = huellasDePlantilla(template, html);
     expect(una).toEqual(otra);
-    expect(una.contenido).toBe(sha256(html));
+    expect(una.contenido).toBe(sha256(conFinalesLF(html)));
     expect(una.presentacion).toHaveLength(64);
     expect(una.presentacion).not.toBe(sha256(''));
   });
