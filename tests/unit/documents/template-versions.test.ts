@@ -192,6 +192,40 @@ describe('seleccionarVersion: bordes de la vigencia', () => {
   });
 });
 
+describe('una errata que rige para todos los casos (encabezado de template-versions.ts)', () => {
+  const conErrata = {
+    'auto-admision': [
+      {
+        version: '1.0.0',
+        archivo: 'Auto de Admision@1.0.0.html',
+        vigenteDesde: null,
+        vigenteHasta: '1900-01-01',
+      },
+      {
+        version: '1.0.1',
+        archivo: 'Auto de Admision.html',
+        vigenteDesde: '1900-01-01',
+        vigenteHasta: null,
+        motivo: 'Errata en la cita del artículo 538',
+      },
+    ],
+  };
+
+  it('el registro es válido', () => {
+    expect(problemasDeVersiones(PLANTILLA, conErrata['auto-admision'])).toEqual(
+      [],
+    );
+  });
+
+  it('cualquier caso, también uno radicado hace años, recibe la corrección', () => {
+    for (const fecha of ['1990-01-01', '2020-06-15', '2026-12-08']) {
+      expect(versionDePlantilla(PLANTILLA, fecha, conErrata).version).toBe(
+        '1.0.1',
+      );
+    }
+  });
+});
+
 describe('problemasDeVersiones', () => {
   const base = REGISTRO_DE_PRUEBA['auto-admision'];
 

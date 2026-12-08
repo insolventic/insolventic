@@ -97,7 +97,14 @@ export async function getDocumentTemplates(): Promise<{
 }
 
 /**
- * Regenerate a specific document for a case
+ * Regenera un documento suelto de un caso.
+ *
+ * Hoy ninguna pantalla la llama (solo los tests): las regeneraciones reales
+ * salen del lote de /documents y de las rutas por fase. Se conserva porque
+ * registra como las demás (`registrarEmision`). Si se le pone UI, ojo: no
+ * recibe variante y registra con `variantKey` vacío, así que en una plantilla
+ * con variantes (un oficio por juzgado) no se encadena con las que generó la
+ * ruta automática.
  */
 export async function regenerateCaseDocument(input: {
   caseId: string;

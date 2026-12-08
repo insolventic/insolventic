@@ -23,6 +23,41 @@
  * 4. `npm run templates:versiones` agrega la huella de la versión nueva al
  *    lock. Nunca reescribe una que ya está.
  *
+ * UNA CORRECCIÓN QUE TIENE QUE LLEGAR A TODOS LOS CASOS
+ * =====================================================
+ * Una errata (una cita de ley mal escrita, un error de digitación) no puede
+ * esperar a la fecha de corte. Tampoco se corrige editando el archivo de una
+ * versión publicada ni regenerando el lock: el lock existe justamente para
+ * que eso falle. Mientras la plantilla tenga una sola versión, el camino es
+ * publicar una versión nueva **con una fecha de corte en un pasado remoto**:
+ *
+ *     { version: '1.0.0', archivo: '<Nombre>@1.0.0.html',
+ *       vigenteDesde: null, vigenteHasta: '1900-01-01' },
+ *     { version: '1.0.1', archivo: '<Nombre>.html',
+ *       vigenteDesde: '1900-01-01', vigenteHasta: null,
+ *       motivo: 'Errata: … Aprobó: …' },
+ *
+ * La 1.0.0 queda congelada y registrada (los documentos ya emitidos la
+ * nombran), pero ninguna fecha real la elige. Los pasos 1 a 4 de arriba son
+ * los mismos. **Quién aprueba que una corrección rija hacia atrás lo decide la
+ * abogada**; el `motivo` lo deja escrito.
+ *
+ * Límite: con dos o más versiones fechadas, la errata llega así solo a la
+ * primera. Una versión posterior no se puede corregir hacia atrás dentro de
+ * su propio tramo, porque `problemasDeVersiones` no admite tramos vacíos ni
+ * el lock admite quitar una versión. Si hace falta, se decide entonces cómo.
+ *
+ * LO QUE EL VERSIONADO NO CUBRE
+ * =============================
+ * El lock congela el **HTML de la plantilla**. El texto que el código inyecta
+ * por placeholders (`placeholder-mapper.ts`, `placeholders/*`,
+ * `membrete-centro.ts`) no forma parte de la versión: cambiarlo cambia la
+ * salida de todas las versiones, también hacia atrás, sin que el lock falle.
+ * Lo detecta el golden de render (`render-hashes.json`), y lo emitido se
+ * puede reconstruir con los datos guardados por emisión
+ * (`DocumentDataSnapshot`). Redacción legal que deba versionarse va en la
+ * plantilla, no en el mapper.
+ *
  * Los tests (`template-versions.test.ts`) fallan si una plantilla cambia sin
  * versión nueva, si un archivo congelado cambia, si hay huecos o solapes entre
  * vigencias o si una versión archivada deja placeholders sin resolver.
