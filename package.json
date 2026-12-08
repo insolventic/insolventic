@@ -21,6 +21,7 @@
     "test:integration": "jest --verbose tests/integration",
     "test:db": "jest --config jest.db.config.ts --runInBand",
     "test:golden:update": "node scripts/update-golden.mjs",
+    "templates:versiones": "node scripts/actualizar-versiones-plantillas.mjs",
     "test:coverage": "jest --coverage",
     "test:handles": "jest --detectOpenHandles --runInBand",
     "test:e2e": "npx playwright test",

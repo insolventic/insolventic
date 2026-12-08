@@ -33,6 +33,9 @@ import { mapCaseToPlaceholders } from '@/features/document/placeholder-mapper';
 import { logger } from '@/lib/logger';
 
 import { SCENARIOS } from '../../helpers/mapper-scenarios';
+// Las versiones congeladas (`<Nombre>@<versión>.html`) no se recorren: no se
+// corrigen, las cubre tests/unit/documents/versiones-lock.test.ts.
+import { esVersionArchivada } from '@/features/document/template-versions';
 
 type Row = Record<string, unknown>;
 
@@ -409,7 +412,8 @@ describe('guardia — ningún literal de SMMLV fuera de la fuente', () => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) walk(p);
-        else if (e.name.endsWith('.html')) plantillas.push(p);
+        else if (e.name.endsWith('.html') && !esVersionArchivada(e.name))
+          plantillas.push(p);
       }
     };
     walk(path.join(process.cwd(), 'templates'));
