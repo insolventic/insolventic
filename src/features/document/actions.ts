@@ -55,6 +55,13 @@ import {
 import { asCaseWithRelations, fetchCaseForGeneration } from './persistence';
 import { templateVariants, jobKey } from './template-variants';
 import { prepareTemplate, variantDisplayName } from './prepare-template';
+import {
+  procedenciaConSalida,
+  registrarEmision,
+  type ProcedenciaDeEmision,
+} from './emision';
+import { fechaDeReferenciaDeVigencia } from './template-versions';
+import { programarArchivoDeRevisiones } from './historial';
 import { mensajeDeDatosFaltantes } from './datos-faltantes';
 import { isCaseType, isPlantillasDeOtroTipoError } from './tipo-de-caso';
 import { resolveCaseFolder } from './case-folder';
@@ -1384,6 +1391,8 @@ export async function batchGenerateDocuments(input: {
       documentName: string;
       /** Nombre a mostrar cuando la plantilla produjo varios documentos. */
       displayName: string;
+      /** Plantilla, versión y datos; se registra con cada archivo subido. */
+      procedencia: ProcedenciaDeEmision;
     }> = [];
 
     console.log(
@@ -1405,6 +1414,9 @@ export async function batchGenerateDocuments(input: {
       ),
     );
 
+    // La fecha que elige la versión de cada plantilla, una para todo el lote.
+    const fechaVigencia = fechaDeReferenciaDeVigencia(caseData);
+
     for (const { template, variant } of jobs) {
       const displayName = variantDisplayName(template, variant);
       try {
@@ -1417,12 +1429,13 @@ export async function batchGenerateDocuments(input: {
           html: filledHtml,
           placeholders: variantPlaceholders,
           unresolved,
+          procedencia,
         } = await prepareTemplate(
           template,
           placeholders,
           batchExtraCtx,
           variant,
-          { caseId: caseData.id },
+          { caseId: caseData.id, fechaVigencia },
         );
 
         // C-3: esta ruta —la que más usan los operadores desde /documents— no
@@ -1474,6 +1487,7 @@ export async function batchGenerateDocuments(input: {
           template,
           documentName,
           displayName,
+          procedencia,
         });
       } catch (readError) {
         // Un fallo de lectura ya quedo en el log, con codigo y expediente,
@@ -1589,10 +1603,15 @@ export async function batchGenerateDocuments(input: {
     // `subfolderCache` en la ruta automática (generate-documents.ts). Un fallo
     // no se guarda: el siguiente documento vuelve a intentar la ruta.
     const destinoPorRuta = new Map<string, string>();
+    // Revisiones que este lote reemplazó: se mueven a 04-Historial al final.
+    const reemplazadas: string[] = [];
     for (const htmlDoc of htmlDocuments) {
       // Gather generated file variants for this template
-      const variants: Array<{ ext: string; buffer: Buffer; mimeType: string }> =
-        [];
+      const variants: Array<{
+        ext: 'pdf' | 'docx';
+        buffer: Buffer;
+        mimeType: string;
+      }> = [];
 
       if (generatePdf) {
         const pdfResult = pdfResults.find(
@@ -1759,26 +1778,33 @@ export async function batchGenerateDocuments(input: {
             continue;
           }
 
-          const document = await prisma.document.create({
-            data: {
+          // Con su procedencia. Si el caso ya tenía este documento en este
+          // formato, la revisión anterior queda enlazada, no sobrescrita.
+          const { documentId, anteriorId } = await registrarEmision({
+            tenantId,
+            caseId: caseData.id,
+            documento: {
               name: variantDocName,
               type: 'generated',
               status: 'Generado',
-              uploadDate: new Date(),
               url: uploadResult.fileUrl,
               googleDriveId: uploadResult.fileId,
-              caseId: caseData.id,
-              tenantId,
               fileName: variantDocName,
               mimeType: variant.mimeType,
-              isGenerated: true,
             },
+            procedencia: procedenciaConSalida(
+              htmlDoc.procedencia,
+              variant.ext,
+              variant.buffer,
+            ),
+            contexto: { generatedById: user.id, generationRequestId },
           });
+          if (anteriorId) reemplazadas.push(anteriorId);
 
           documents.push({
             templateId: htmlDoc.template.id,
             templateName: htmlDoc.displayName,
-            documentId: document.id,
+            documentId,
             documentName: variantDocName,
             documentUrl: uploadResult.fileUrl,
             status: 'success',
@@ -1799,6 +1825,13 @@ export async function batchGenerateDocuments(input: {
         }
       }
     }
+
+    // Después de responder: ver `programarArchivoDeRevisiones`.
+    await programarArchivoDeRevisiones({
+      tenantId,
+      caseId: caseData.id,
+      anteriorIds: reemplazadas,
+    });
 
     const successfulDocuments = documents.filter(
       (d) => d.status === 'success',

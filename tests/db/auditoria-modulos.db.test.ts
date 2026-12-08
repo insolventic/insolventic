@@ -43,6 +43,8 @@ jest.mock('@/features/document/prepare-template', () => ({
     coveragePercentage: 100,
     missing: [],
     empty: [],
+    procedencia: jest.requireActual('../helpers/procedencia')
+      .PROCEDENCIA_DE_PRUEBA,
   }),
   variantDisplayName: (template: { name: string }) => template.name,
   SIN_VARIANTE: { suffix: '', label: '', overlay: {} },

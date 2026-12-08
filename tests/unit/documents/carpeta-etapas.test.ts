@@ -47,8 +47,8 @@ jest.mock('@/features/document/generation-request', () => ({
   getGenerationRequests: jest.fn(),
   runWithGenerationLock: async (
     _params: unknown,
-    produce: () => Promise<unknown[]>,
-  ) => ({ ok: true, requestId: 'req-1', documents: await produce() }),
+    produce: (requestId: string) => Promise<unknown[]>,
+  ) => ({ ok: true, requestId: 'req-1', documents: await produce('req-1') }),
 }));
 
 const mockAdmission = jest.fn().mockResolvedValue([]);

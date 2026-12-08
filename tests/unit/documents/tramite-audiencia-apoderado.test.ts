@@ -24,10 +24,15 @@ import { templateVariants } from '@/features/document/template-variants';
 import { buildTemplateContext } from '@/features/document/placeholder-mapper';
 import type { CaseWithRelations } from '@/features/case/schemas';
 import { SCENARIOS } from '../../helpers/mapper-scenarios';
+import { CONTEXTO_DE_PRUEBA } from '../../helpers/procedencia';
 
 /** Caso de insolvencia completo, con el apoderado forzado y el centro inyectado. */
-function casoDelCentro(slug: 'armonia' | 'constructores-paz'): CaseWithRelations {
-  const base = SCENARIOS['insolvencia-completa'].build() as unknown as CaseWithRelations;
+function casoDelCentro(
+  slug: 'armonia' | 'constructores-paz',
+): CaseWithRelations {
+  const base = SCENARIOS[
+    'insolvencia-completa'
+  ].build() as unknown as CaseWithRelations;
   return {
     ...base,
     tenantId: 'cmluzsnr0000qwertyuiop123',
@@ -72,6 +77,7 @@ describe('Tramite Audiencia.html — NOMBRE_ABOGADO / CEDULA_ABOGADO / TARJETA_P
         placeholders,
         extraContext,
         variant,
+        CONTEXTO_DE_PRUEBA,
       );
 
       expect(prepared.html).toContain(

@@ -257,7 +257,7 @@ npm run test:e2e          # Playwright E2E
 npm run test:e2e:ui       # Playwright UI mode
 ```
 
-**Estado actual:** `273 suites / 3739 tests ✅` — medido el 2026-12-05.
+**Estado actual:** `283 suites / 3855 tests ✅` — medido el 2026-12-08.
 
 > Este número lo vigila un test (`tests/unit/docs/conteo-de-tests.test.ts`):
 > falla si el conteo documentado aquí, en `docs/TESTS.md` o en `CLAUDE.md` se

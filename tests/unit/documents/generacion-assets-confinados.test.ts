@@ -34,6 +34,7 @@ import { aplicarImagenesPrivadas } from '@/lib/imagenes-privadas';
 import { logger } from '@/lib/logger';
 
 import { imagenesDePrueba } from '../../helpers/imagenes-privadas';
+import { CONTEXTO_DE_PRUEBA } from '../../helpers/procedencia';
 
 const OFICIO = ALL_TEMPLATES.find((t) => t.id === 'suspension-juzgados')!;
 
@@ -125,6 +126,7 @@ describe('1. el overlay del oficio sale escapado', () => {
         mapCaseToPlaceholders(caseData),
         undefined,
         variante,
+        CONTEXTO_DE_PRUEBA,
       );
 
       for (const patron of HTML_ACTIVO) expect(html).not.toMatch(patron);
@@ -151,6 +153,7 @@ describe('1. el overlay del oficio sale escapado', () => {
           placeholders,
           undefined,
           variante,
+          CONTEXTO_DE_PRUEBA,
         );
         const salida = await inlineAssets(
           html,
