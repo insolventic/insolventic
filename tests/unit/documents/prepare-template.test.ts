@@ -24,6 +24,7 @@ import { logger } from '@/lib/logger';
 import { templateVariants } from '@/features/document/template-variants';
 import { ALL_TEMPLATES } from '@/features/document/templates-config';
 import { mapCaseToPlaceholders } from '@/features/document/placeholder-mapper';
+import { CONTEXTO_DE_PRUEBA } from '../../helpers/procedencia';
 
 const OFICIO = ALL_TEMPLATES.find((t) => t.id === 'suspension-juzgados')!;
 const SOLICITUD = ALL_TEMPLATES.find((t) => t.id === 'solicitud-insolvencia')!;
@@ -116,6 +117,7 @@ describe('prepareTemplate', () => {
       mapCaseToPlaceholders(caseData),
       undefined,
       v1,
+      CONTEXTO_DE_PRUEBA,
     );
 
     expect(p.unresolved).toEqual([]);
@@ -127,7 +129,13 @@ describe('prepareTemplate', () => {
     const base = mapCaseToPlaceholders(caseData);
     const [, v2] = templateVariants(OFICIO, caseData);
 
-    const p = await prepareTemplate(OFICIO, base, undefined, v2);
+    const p = await prepareTemplate(
+      OFICIO,
+      base,
+      undefined,
+      v2,
+      CONTEXTO_DE_PRUEBA,
+    );
 
     // El mapper, sin overlay, pone siempre el primer juzgado.
     expect(base.NOMBRE_JUZGADO).toBe('Juzgado 1 Civil Municipal de Cali');
@@ -142,7 +150,13 @@ describe('prepareTemplate', () => {
     const caseData = makeCase();
     const base = mapCaseToPlaceholders(caseData);
 
-    const p = await prepareTemplate(OFICIO, base, undefined, SIN_VARIANTE);
+    const p = await prepareTemplate(
+      OFICIO,
+      base,
+      undefined,
+      SIN_VARIANTE,
+      CONTEXTO_DE_PRUEBA,
+    );
 
     expect(p.placeholders).toBe(base);
   });
@@ -156,6 +170,7 @@ describe('prepareTemplate', () => {
       mapCaseToPlaceholders(caseData),
       undefined,
       v1,
+      CONTEXTO_DE_PRUEBA,
     );
 
     expect(p.htmlContent).toContain('{{NOMBRE_JUZGADO}}');
@@ -171,6 +186,7 @@ describe('prepareTemplate', () => {
       mapCaseToPlaceholders(caseData),
       undefined,
       v1,
+      CONTEXTO_DE_PRUEBA,
     );
 
     expect(p.coveragePercentage).toBeGreaterThan(0);
@@ -183,7 +199,13 @@ describe('prepareTemplate', () => {
     const inexistente = { ...OFICIO, fileName: 'No Existe.html' };
 
     await expect(
-      prepareTemplate(inexistente, {}, undefined, SIN_VARIANTE),
+      prepareTemplate(
+        inexistente,
+        {},
+        undefined,
+        SIN_VARIANTE,
+        CONTEXTO_DE_PRUEBA,
+      ),
     ).rejects.toThrow(/No Existe\.html/);
   });
 });
@@ -251,7 +273,7 @@ describe('readTemplateFile', () => {
         {},
         undefined,
         SIN_VARIANTE,
-        { caseId: 'caso-2' },
+        { ...CONTEXTO_DE_PRUEBA, caseId: 'caso-2' },
       ).catch((e: unknown) => e);
 
       expect(error).toMatchObject({ caseId: 'caso-2', code: 'ENOENT' });

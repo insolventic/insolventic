@@ -14,3 +14,10 @@ export const PROCEDENCIA_DE_PRUEBA: ProcedenciaDeEmision = {
   templatePresentationSha256: 'b'.repeat(64),
   datos: { json: '{"formato":1}', sha256: 'c'.repeat(64) },
 };
+
+/**
+ * Contexto para los tests que llaman a `prepareTemplate` de verdad: la fecha
+ * de vigencia es obligatoria. Con una sola versión registrada por plantilla,
+ * cualquier fecha elige la 1.0.0.
+ */
+export const CONTEXTO_DE_PRUEBA = { fechaVigencia: '2026-01-15' } as const;

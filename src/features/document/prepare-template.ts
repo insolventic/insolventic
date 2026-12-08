@@ -46,10 +46,7 @@ import {
   type DocumentTemplate,
 } from './templates-config';
 import type { TemplateVariant } from './template-variants';
-import {
-  fechaDeReferenciaDeVigencia,
-  versionDePlantilla,
-} from './template-versions';
+import { versionDePlantilla } from './template-versions';
 
 /**
  * La variante vacía: una plantilla que produce un solo documento.
@@ -122,10 +119,12 @@ export interface ContextoDePlantilla {
   caseId?: string;
   /**
    * Fecha (`YYYY-MM-DD`) que elige la versión de la plantilla: la de
-   * `fechaDeReferenciaDeVigencia(caso)`. Todas las rutas de generación la
-   * pasan; sin ella (vista previa sin expediente, tests) rige la de hoy.
+   * `fechaDeReferenciaDeVigencia(caso)`. Obligatoria a propósito: una ruta
+   * que la olvidara generaría con la versión de hoy sin avisar, que es lo que
+   * el registro de versiones existe para evitar. Quien de verdad quiera la de
+   * hoy la pide: `fechaDeReferenciaDeVigencia({})`.
    */
-  fechaVigencia?: string;
+  fechaVigencia: string;
 }
 
 /**
@@ -184,7 +183,7 @@ function codigoDeError(error: unknown): string | undefined {
  */
 export async function readTemplateFile(
   template: DocumentTemplate,
-  contexto: ContextoDePlantilla = {},
+  contexto: Pick<Partial<ContextoDePlantilla>, 'caseId'> = {},
 ): Promise<string> {
   const templatePath = getTemplatePath(template);
   const resolvedPath = path.join(process.cwd(), templatePath);
@@ -227,12 +226,11 @@ export async function prepareTemplate(
   placeholders: Record<string, string>,
   extraContext: Record<string, unknown> | undefined,
   variant: TemplateVariant,
-  contexto: ContextoDePlantilla = {},
+  contexto: ContextoDePlantilla,
 ): Promise<PreparedTemplate> {
   // La versión vigente para el expediente decide qué archivo se lee. Mientras
   // una plantilla no tenga más de una versión, es su archivo de siempre.
-  const vigenciaFecha =
-    contexto.fechaVigencia ?? fechaDeReferenciaDeVigencia({});
+  const vigenciaFecha = contexto.fechaVigencia;
   const version = versionDePlantilla(template, vigenciaFecha);
   const plantillaVigente =
     version.archivo === template.fileName
