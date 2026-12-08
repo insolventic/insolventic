@@ -33,11 +33,16 @@ import { promises as fs } from 'fs';
 
 import { logger } from '@/lib/logger';
 
+import { huellaDeContenido, huellaDePresentacion } from './huella-plantilla';
 import {
   renderDocumentHtml,
   validatePlaceholderCoverage,
 } from './placeholder-mapper';
-import { getTemplatePath, type DocumentTemplate } from './templates-config';
+import {
+  getTemplateAssetsBaseDir,
+  getTemplatePath,
+  type DocumentTemplate,
+} from './templates-config';
 import type { TemplateVariant } from './template-variants';
 
 /**
@@ -67,6 +72,27 @@ export interface PreparedTemplate {
   missing: string[];
   /** Claves que el mapper produjo, pero vacías. */
   empty: string[];
+  /**
+   * Huellas de la plantilla tal como se leyó: el HTML (contenido) y las hojas
+   * de estilo que enlaza (presentación). Van a la procedencia de la emisión
+   * (`emision.ts`); ver `huella-plantilla.ts`.
+   */
+  huellas: { contenido: string; presentacion: string };
+}
+
+/**
+ * Directorios contra los que se resuelven los assets de una plantilla: los
+ * mismos que reciben `htmlToPdf` / `inlineAssets` en las dos rutas.
+ */
+export function directoriosDeAssets(template: DocumentTemplate): {
+  assetsBaseDir: string;
+  docDir: string;
+} {
+  const raiz = process.cwd();
+  return {
+    assetsBaseDir: path.join(raiz, getTemplateAssetsBaseDir(template)),
+    docDir: path.dirname(path.join(raiz, getTemplatePath(template))),
+  };
 }
 
 /**
@@ -213,5 +239,18 @@ export async function prepareTemplate(
     coveragePercentage: coverage.coveragePercentage,
     missing: coverage.missing,
     empty: coverage.empty,
+    huellas: huellasDePlantilla(template, htmlContent),
+  };
+}
+
+/** Huellas de contenido y presentación de la plantilla leída. */
+export function huellasDePlantilla(
+  template: DocumentTemplate,
+  htmlContent: string,
+): PreparedTemplate['huellas'] {
+  const { assetsBaseDir, docDir } = directoriosDeAssets(template);
+  return {
+    contenido: huellaDeContenido(htmlContent),
+    presentacion: huellaDePresentacion(htmlContent, assetsBaseDir, docDir),
   };
 }
