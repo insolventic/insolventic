@@ -2,6 +2,24 @@
 
 Historial de decisiones técnicas por iteración de trabajo. Material de consulta, separado de `CLAUDE.md`, que apunta aquí.
 
+## 2026-12-07 — Documentos generados: procedencia, revisiones y versiones de plantilla
+
+**Contexto:** un documento emitido no guardaba con qué plantilla, versión ni datos se produjo, y regenerarlo desde el detalle del caso sobrescribía su fila. Las plantillas viven en el repo y cualquier cambio de redacción se aplicaba hacia atrás a todos los casos. El diagnóstico está en `docs/DIAGNOSTICO_PLANTILLAS_EDITABLES.md`; de sus tres opciones se eligió la A: trazabilidad y versionado, con las plantillas en el repo y sin edición desde la aplicación.
+
+**Decisión:**
+
+- **Procedencia por emisión.** Cada fila `Document` generada guarda plantilla (`templateKey`, no `templateId`, que es la FK al catálogo de Drive), variante, versión, fecha de vigencia, huella del contenido y de la presentación, commit del deploy, huella y formato del archivo, usuario, solicitud y los datos usados (`DocumentDataSnapshot`, JSON canónico con gzip, deduplicado por caso y huella, borrado en cascada con el caso). Las firmas no se copian: quedan como su sha256. Las filas anteriores al cambio quedan `LEGACY`, sin inferir nada; el Excel consolidado, `SIN_PLANTILLA`.
+- **Un emitido nunca se sobrescribe.** Regenerar crea una fila y enlaza la anterior (`supersededById`). Una sola vigente por caso, plantilla, variante y formato, garantizada por el índice único de `currentKey` con reintento ante `P2002`: el mismo patrón que `activeKey` (§Iteración 2), sin locks externos. El PDF y el DOCX son revisiones independientes porque la ruta manual sube los dos.
+- **Versión por fecha de radicación.** La versión de cada plantilla la elige `fechaDeReferenciaDeVigencia` (radicación, y sin ella creación), con intervalos `[desde, hasta)` y fallo cerrado si ninguna rige. Es **provisional**: la valida la abogada, y si cambia, cambia esa función sola. Una versión anterior vive en una copia congelada `<Nombre>@<versión>.html`; `templates/versiones.lock.json` guarda la huella de cada versión, y el script que lo actualiza solo agrega.
+- **La presentación no forma parte de la versión.** El CSS se registra por emisión, pero congelarlo obligaría a publicar versión de ~50 plantillas por cada arreglo de estilo.
+- **Huellas en LF.** Git guarda `templates/` en LF y un checkout de Windows lo tiene en CRLF; sin normalizar, la misma versión tendría dos huellas.
+- **Historial en Drive al mejor esfuerzo.** El archivo de la revisión reemplazada se mueve a `04-Historial/` después del commit; si Drive falla, el registro ya está hecho y el archivo sigue donde estaba. Reemplaza a `archiveSupersededDocument`, que nunca se invocó.
+- **Migración solo aditiva.** Todo nullable; nada se renombra ni se borra.
+
+**Non-goals:** edición de plantillas desde la aplicación (opciones B y C del diagnóstico), versionar el CSS, bloquear la regeneración de documentos radicados, reconstruir la procedencia de los documentos LEGACY.
+
+**Consecuencias:** editar el texto de una plantilla exige publicar una versión nueva (pasos en `template-versions.ts`). La lista del caso muestra la vigente y debajo las anteriores. Los conteos que suman filas `Document` (papelera, selector de casos en `/documents`) cuentan también las revisiones anteriores.
+
 ## 2026-11-28 — Gastos mensuales: pesos enteros sobre `parsearMonto`, con su propio campo
 
 **Contexto:** el bloque de gastos por concepto (`feat/gastos-mensuales-detallados`) trajo su propio lector de montos (`leerPesosEnteros`) y su propio input (`PesosInput`), contra la trampa de dinero de `CLAUDE.md` ("reusar `parsearMonto` y `MoneyInput`, no reescribirlos"). Lo marcó la revisión independiente del 2026-11-28 (M-2).

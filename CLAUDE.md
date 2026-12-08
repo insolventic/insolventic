@@ -15,12 +15,13 @@ Sistema web full-stack de gestión de expedientes de insolvencia (proyecto de te
 
 ```bash
 npm run dev            # dev server (turbopack)
-npm test               # suite completa (273 suites / 3739 tests — medido el 2026-12-05; excluye tests/db y tests/e2e)
+npm test               # suite completa (282 suites / 3842 tests — medido el 2026-12-07; excluye tests/db y tests/e2e)
 npx tsc --noEmit       # type-check
 npm run lint           # eslint
 npm run db:migrate     # prisma migrate dev
 npm run test:e2e       # playwright
 npm run test:db        # smoke contra Postgres REAL (crea un caso con el wizard); requiere DATABASE_URL local de prueba — ver docs/TESTS.md §2.1
+npm run templates:versiones  # agrega al lock la huella de una versión de plantilla nueva (solo agrega; ver template-versions.ts)
 ```
 
 ## Autoría de commits — REGLA PERMANENTE, NO NEGOCIABLE
@@ -153,6 +154,10 @@ Conocimiento que impide reintroducir bugs ya cerrados, violar una decisión deli
 **Si corrés lint y ves los 2 `eslint-disable-next-line` de `exhaustive-deps` en reportes** — están ahí **a propósito**, con la razón escrita al lado. Agregar `fetchReport` a las deps da bucle infinito de fetches (efecto → `setLoading` → re-render → efecto), y memoizarlo con `useCallback` tampoco es neutro: el reporte refetchearía ante cada cambio de fecha, cuando la pantalla tiene un botón "Filtrar" explícito para que el refetch lo decida el usuario. **No arreglarlos.** `npm run lint` debe quedar en 0 warnings.
 
 **Si tocás migraciones o `schema.prisma`** — hay una deriva conocida: el replay desde cero queda a ~30 statements del schema (3 tablas, 5 columnas, 14 índices, 7 FKs, 1 DropEnum), objetos que existen en `schema.prisma` y en la base real porque los creó algún `db push`, pero que **ninguna migración crea**. 🔴 **Bloqueado**: necesita acceso a Neon y decidir entre migración de catch-up idempotente o baseline/squash del historial. No afecta producción ni el camino feliz; muerde al restaurar un backup a una base nueva o levantar un entorno desde cero. Lo sostiene `tests/db/migraciones-desde-cero.db.test.ts` con la brecha inventariada en `BRECHA_CONOCIDA`, patrón **bidireccional**: si cerrás la deriva el test falla por "ya no está roto", así que hay que actualizarlo en el mismo cambio. El `statements: 30` no es literal: cuenta líneas `^--` de `migrate diff --script`. Detalle: `docs/ROADMAP.md` §Fase 3.
+
+**Si editás una plantilla HTML** — desde el 2026-12-07 cada plantilla tiene versiones con vigencia por fecha de radicación (`src/features/document/template-versions.ts`), y `templates/versiones.lock.json` guarda la huella de cada una. Editar el archivo de una plantilla **sin publicar versión nueva rompe `versiones-lock.test.ts` a propósito**: un documento emitido para un caso radicado antes del cambio tiene que poder regenerarse con la redacción de entonces. Los pasos (copiar a `<Nombre>@<versión>.html`, registrar las dos con su vigencia, `npm run templates:versiones`) están en el encabezado de ese módulo. **No se arregla regenerando el lock**: el script solo agrega y falla si una huella existente no coincide. Las copias `@versión` no se corrigen nunca. La regla de vigencia (radicación, y sin ella creación) vive sola en `fechaDeReferenciaDeVigencia` y es **provisional** hasta que la valide la abogada.
+
+**Si tocás la persistencia de documentos generados** — un documento emitido **nunca se sobrescribe**. Las tres rutas (automática, lote de `/documents`, regenerar uno) pasan por `registrarEmision` (`emision.ts`), que crea la fila con su procedencia y deja la anterior enlazada por `supersededById`. Una sola revisión vigente por caso, plantilla, variante y formato la garantiza el índice único de `Document.currentKey`, el mismo patrón que `activeKey` de abajo. No volver a `update` ni a `createMany` sobre `Document` generados; la lista del caso agrupa por cadena (`revisiones.ts`). El archivo de la anterior se mueve a `04-Historial/` al mejor esfuerzo (`historial.ts`). Detalle: `docs/DECISIONES.md` §2026-12-07.
 
 **Si tocás generación de documentos** — el anti-duplicados es un lock en BD: `DocumentGenerationRequest.activeKey` (`"{caseId}:{kind}"` mientras está activa, `NULL` al terminar — los NULL no colisionan en Postgres, sin triggers); los locks huérfanos >10 min se liberan solos. **No proponer Redis, BullMQ ni cola externa**: Vercel serverless no tiene workers persistentes y la máquina de estados en BD fue la decisión deliberada. El webhook con verificación de firma también se descartó por YAGNI (sin consumidores externos); las notificaciones van in-app. Detalle: `docs/DECISIONES.md` §Iteración 2.
 
