@@ -61,7 +61,7 @@ import {
   type ProcedenciaDeEmision,
 } from './emision';
 import { fechaDeReferenciaDeVigencia } from './template-versions';
-import { archivarRevisionAnterior } from './historial';
+import { programarArchivoDeRevisiones } from './historial';
 import { mensajeDeDatosFaltantes } from './datos-faltantes';
 import { isCaseType, isPlantillasDeOtroTipoError } from './tipo-de-caso';
 import { resolveCaseFolder } from './case-folder';
@@ -1603,7 +1603,8 @@ export async function batchGenerateDocuments(input: {
     // `subfolderCache` en la ruta automática (generate-documents.ts). Un fallo
     // no se guarda: el siguiente documento vuelve a intentar la ruta.
     const destinoPorRuta = new Map<string, string>();
-    const cacheHistorial = new Map<string, string>();
+    // Revisiones que este lote reemplazó: se mueven a 04-Historial al final.
+    const reemplazadas: string[] = [];
     for (const htmlDoc of htmlDocuments) {
       // Gather generated file variants for this template
       const variants: Array<{
@@ -1798,15 +1799,7 @@ export async function batchGenerateDocuments(input: {
             ),
             contexto: { generatedById: user.id, generationRequestId },
           });
-          if (anteriorId) {
-            // Al mejor esfuerzo y sin lanzar: ver `historial.ts`.
-            await archivarRevisionAnterior({
-              tenantId,
-              caseId: caseData.id,
-              anteriorId,
-              cacheHistorial,
-            });
-          }
+          if (anteriorId) reemplazadas.push(anteriorId);
 
           documents.push({
             templateId: htmlDoc.template.id,
@@ -1832,6 +1825,13 @@ export async function batchGenerateDocuments(input: {
         }
       }
     }
+
+    // Después de responder: ver `programarArchivoDeRevisiones`.
+    await programarArchivoDeRevisiones({
+      tenantId,
+      caseId: caseData.id,
+      anteriorIds: reemplazadas,
+    });
 
     const successfulDocuments = documents.filter(
       (d) => d.status === 'success',

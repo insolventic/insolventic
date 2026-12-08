@@ -9,10 +9,13 @@
  * copia ni se borra: conserva su id, así que la URL guardada en la fila
  * anterior sigue abriéndolo.
  *
- * Es el mejor esfuerzo, después del commit: si Drive falla, el documento
- * nuevo ya está registrado y la revisión anterior sigue accesible donde
- * estaba. `section = 'HISTORIAL'` se escribe solo si el movimiento salió, para
- * que la fila diga dónde está el archivo de verdad.
+ * Es el mejor esfuerzo, después del commit y una vez por lote: el lote de
+ * /documents lo programa con `after()`, para que los movimientos no gasten el
+ * tiempo de la tanda (calibrada contra `maxDuration`). Si Drive falla, o la
+ * función se corta antes de terminar, el documento nuevo ya está registrado y
+ * la revisión anterior sigue accesible donde estaba. `section = 'HISTORIAL'`
+ * se escribe solo si el movimiento salió, para que la fila diga dónde está el
+ * archivo de verdad.
  *
  * Un caso con estructura v0 no tiene `04-Historial/`: no se mueve nada.
  *
@@ -51,73 +54,137 @@ export function nombreEnHistorial(fileName: string, fecha: Date): string {
 }
 
 /**
- * Mueve a `04-Historial/` el archivo de la revisión `anteriorId`.
- *
- * `cacheHistorial` evita repetir la búsqueda de la carpeta cuando un lote
- * reemplaza varias revisiones del mismo caso. Nunca lanza.
+ * Movimientos a Drive en paralelo por lote. Cada uno son dos llamadas
+ * (`files.get` y `files.update`); de a pocos para no pelear con el límite de
+ * peticiones de la cuenta de servicio, que comparten la subida y el resto.
  */
-export async function archivarRevisionAnterior(params: {
+export const CONCURRENCIA_HISTORIAL = 3;
+
+/**
+ * Mueve a `04-Historial/` los archivos de las revisiones `anteriorIds` de un
+ * caso. Devuelve qué pasó con cada una. Nunca lanza.
+ *
+ * Se llama una vez por lote, con todas las revisiones que el lote reemplazó,
+ * y después de registrarlas: lee el caso y las filas una sola vez, resuelve
+ * la carpeta una sola vez y mueve de a `CONCURRENCIA_HISTORIAL`. Un fallo en
+ * un archivo no frena a los demás.
+ */
+export async function archivarRevisionesAnteriores(params: {
   tenantId: string;
   caseId: string;
-  anteriorId: string;
-  cacheHistorial?: Map<string, string>;
-}): Promise<ResultadoDeArchivo> {
-  const { tenantId, caseId, anteriorId, cacheHistorial } = params;
+  anteriorIds: string[];
+}): Promise<Map<string, ResultadoDeArchivo>> {
+  const { tenantId, caseId } = params;
+  const anteriorIds = [...new Set(params.anteriorIds)];
+  const resultados = new Map<string, ResultadoDeArchivo>();
+  if (anteriorIds.length === 0) return resultados;
+
+  const registrarFallo = (ids: string[], error: unknown) => {
+    for (const id of ids) {
+      resultados.set(id, 'fallo-drive');
+      logger.warn('No se pudo mover la revisión anterior a 04-Historial', {
+        action: 'archivar-revision-anterior',
+        caseId,
+        anteriorId: id,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  let historialId: string;
+  let anteriores: Array<{
+    id: string;
+    googleDriveId: string | null;
+    fileName: string | null;
+    section: string | null;
+  }>;
   try {
     const caso = await prisma.case.findFirst({
       where: { id: caseId, tenantId },
       select: { driveFolderId: true, layoutVersion: true },
     });
     if (!caso?.driveFolderId || (caso.layoutVersion ?? 0) < 1) {
-      return 'layout-v0';
+      for (const id of anteriorIds) resultados.set(id, 'layout-v0');
+      return resultados;
     }
 
-    const anterior = await prisma.document.findFirst({
-      where: { id: anteriorId, tenantId, caseId },
-      select: { googleDriveId: true, fileName: true, section: true },
+    anteriores = await prisma.document.findMany({
+      where: { id: { in: anteriorIds }, tenantId, caseId },
+      select: { id: true, googleDriveId: true, fileName: true, section: true },
     });
-    if (!anterior?.googleDriveId) return 'sin-archivo';
-    if (anterior.section === 'HISTORIAL') return 'ya-archivado';
+    for (const id of anteriorIds) resultados.set(id, 'sin-archivo');
+    anteriores = anteriores.filter((a) => {
+      if (!a.googleDriveId) return false;
+      if (a.section === 'HISTORIAL') {
+        resultados.set(a.id, 'ya-archivado');
+        return false;
+      }
+      return true;
+    });
+    if (anteriores.length === 0) return resultados;
 
     const carpetaDelCaso = caso.driveFolderId;
-    let historialId = cacheHistorial?.get(carpetaDelCaso);
-    if (!historialId) {
-      historialId = await withRetry(
-        () =>
-          googleDriveService.createFolderHierarchy(
-            [CARPETA_HISTORIAL],
-            carpetaDelCaso,
-            { caseId, tenantId },
-          ),
-        { label: 'historial:carpeta', isRetryable: isRetryableDriveError },
-      );
-      cacheHistorial?.set(carpetaDelCaso, historialId);
-    }
-
-    const destino = historialId;
-    const googleDriveId = anterior.googleDriveId;
-    await withRetry(
+    historialId = await withRetry(
       () =>
-        googleDriveService.moveFile(
-          googleDriveId,
-          destino,
-          nombreEnHistorial(anterior.fileName ?? 'documento', new Date()),
+        googleDriveService.createFolderHierarchy(
+          [CARPETA_HISTORIAL],
+          carpetaDelCaso,
+          { caseId, tenantId },
         ),
-      { label: 'historial:mover', isRetryable: isRetryableDriveError },
+      { label: 'historial:carpeta', isRetryable: isRetryableDriveError },
     );
-
-    await prisma.document.update({
-      where: { id: anteriorId, tenantId },
-      data: { section: 'HISTORIAL' },
-    });
-    return 'archivado';
   } catch (error) {
-    logger.warn('No se pudo mover la revisión anterior a 04-Historial', {
-      action: 'archivar-revision-anterior',
-      caseId,
-      anteriorId,
-      reason: error instanceof Error ? error.message : String(error),
-    });
-    return 'fallo-drive';
+    registrarFallo(anteriorIds, error);
+    return resultados;
+  }
+
+  const mover = async (anterior: (typeof anteriores)[number]) => {
+    try {
+      const googleDriveId = anterior.googleDriveId!;
+      await withRetry(
+        () =>
+          googleDriveService.moveFile(
+            googleDriveId,
+            historialId,
+            nombreEnHistorial(anterior.fileName ?? 'documento', new Date()),
+          ),
+        { label: 'historial:mover', isRetryable: isRetryableDriveError },
+      );
+      await prisma.document.update({
+        where: { id: anterior.id, tenantId },
+        data: { section: 'HISTORIAL' },
+      });
+      resultados.set(anterior.id, 'archivado');
+    } catch (error) {
+      registrarFallo([anterior.id], error);
+    }
+  };
+
+  for (let i = 0; i < anteriores.length; i += CONCURRENCIA_HISTORIAL) {
+    await Promise.all(
+      anteriores.slice(i, i + CONCURRENCIA_HISTORIAL).map(mover),
+    );
+  }
+  return resultados;
+}
+
+/**
+ * Programa `archivarRevisionesAnteriores` para después de responder, con
+ * `after()` de Next: el lote de /documents ya gastó su tiempo en renderizar y
+ * subir, y los movimientos no tienen por qué competir con él. Fuera de una
+ * petición (scripts, tests), `after()` lanza: ahí se mueven en el momento.
+ * Nunca lanza.
+ */
+export async function programarArchivoDeRevisiones(params: {
+  tenantId: string;
+  caseId: string;
+  anteriorIds: string[];
+}): Promise<void> {
+  if (params.anteriorIds.length === 0) return;
+  try {
+    const { after } = await import('next/server');
+    after(() => archivarRevisionesAnteriores(params));
+  } catch {
+    await archivarRevisionesAnteriores(params);
   }
 }

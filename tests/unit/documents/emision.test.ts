@@ -21,7 +21,7 @@ jest.mock('@/lib/prisma', () => ({
 
 const mockArchivar = jest.fn();
 jest.mock('@/features/document/historial', () => ({
-  archivarRevisionAnterior: (...a: unknown[]) => mockArchivar(...a),
+  archivarRevisionesAnteriores: (...a: unknown[]) => mockArchivar(...a),
 }));
 
 import {
@@ -375,18 +375,21 @@ describe('persistGeneratedDocuments', () => {
 
     await persistGeneratedDocuments([generado('a')], 'c1', 't1');
 
+    // Una sola vez, al final, con todas las reemplazadas del lote.
+    expect(mockArchivar).toHaveBeenCalledTimes(1);
     expect(mockArchivar).toHaveBeenCalledWith({
       tenantId: 't1',
       caseId: 'c1',
-      anteriorId: 'doc-viejo',
-      cacheHistorial: expect.any(Map),
+      anteriorIds: ['doc-viejo'],
     });
   });
 
-  it('la primera emisión no toca el historial', async () => {
+  it('la primera emisión no mueve nada al historial', async () => {
     registrarOrden();
     await persistGeneratedDocuments([generado('a')], 'c1', 't1');
-    expect(mockArchivar).not.toHaveBeenCalled();
+    expect(mockArchivar).toHaveBeenCalledWith(
+      expect.objectContaining({ anteriorIds: [] }),
+    );
   });
 
   it('un documento que falla no deja sin fila a los demás; el error sube al final', async () => {
