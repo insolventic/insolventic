@@ -19,6 +19,7 @@ import {
   type ContextoDeEmision,
   type FilaDeDocumento,
 } from './emision';
+import { archivarRevisionAnterior } from './historial';
 import type { GeneratedDocument } from './generate-documents';
 import type { CaseWithRelations } from '../case/schemas';
 
@@ -173,6 +174,9 @@ export function inferMimeType(fileName: string): string {
  * revisión vigente del mismo documento, queda reemplazada y enlazada, no
  * sobrescrita. Omite los que fallaron o la validación saltó.
  *
+ * La revisión reemplazada se mueve después a `04-Historial/` en Drive, al
+ * mejor esfuerzo (`historial.ts`): un fallo ahí no afecta el registro.
+ *
  * Cada documento se registra en su propia transacción: el PDF ya está en
  * Drive, así que un fallo en uno no debe dejar sin fila a los demás. Si
  * alguno falla, se registran los otros y al final se lanza el primer error.
@@ -190,6 +194,7 @@ export async function persistGeneratedDocuments(
 
   let registrados = 0;
   let primerError: unknown;
+  const cacheHistorial = new Map<string, string>();
   for (const doc of successful) {
     const documento: FilaDeDocumento = {
       // `displayName` distingue los N documentos de una plantilla con
@@ -206,13 +211,21 @@ export async function persistGeneratedDocuments(
     };
     try {
       if (doc.procedencia) {
-        await registrarEmision({
+        const { anteriorId } = await registrarEmision({
           tenantId,
           caseId,
           documento,
           procedencia: doc.procedencia,
           contexto,
         });
+        if (anteriorId) {
+          await archivarRevisionAnterior({
+            tenantId,
+            caseId,
+            anteriorId,
+            cacheHistorial,
+          });
+        }
       } else {
         // Solo el consolidado en Excel llega sin procedencia: no sale de una
         // plantilla HTML.

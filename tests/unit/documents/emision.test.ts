@@ -19,6 +19,11 @@ jest.mock('@/lib/prisma', () => ({
   default: require('../../__mocks__/prisma').default,
 }));
 
+const mockArchivar = jest.fn();
+jest.mock('@/features/document/historial', () => ({
+  archivarRevisionAnterior: (...a: unknown[]) => mockArchivar(...a),
+}));
+
 import {
   claveVigente,
   PROCEDENCIA,
@@ -82,6 +87,7 @@ function registrarOrden(): string[] {
 beforeEach(() => {
   // Restaura también `$transaction`, que algunos tests hacen fallar.
   resetAllMocks();
+  mockArchivar.mockReset();
   delete process.env.VERCEL_GIT_COMMIT_SHA;
 });
 
@@ -357,6 +363,30 @@ describe('persistGeneratedDocuments', () => {
         generationRequestId: 'r1',
       }),
     ]);
+  });
+
+  it('una regeneración mueve la revisión reemplazada al historial', async () => {
+    const orden = registrarOrden();
+    mockPrisma.document.findFirst.mockImplementation(async () => {
+      orden.push('document.findFirst');
+      return { id: 'doc-viejo' };
+    });
+    mockArchivar.mockResolvedValue('archivado');
+
+    await persistGeneratedDocuments([generado('a')], 'c1', 't1');
+
+    expect(mockArchivar).toHaveBeenCalledWith({
+      tenantId: 't1',
+      caseId: 'c1',
+      anteriorId: 'doc-viejo',
+      cacheHistorial: expect.any(Map),
+    });
+  });
+
+  it('la primera emisión no toca el historial', async () => {
+    registrarOrden();
+    await persistGeneratedDocuments([generado('a')], 'c1', 't1');
+    expect(mockArchivar).not.toHaveBeenCalled();
   });
 
   it('un documento que falla no deja sin fila a los demás; el error sube al final', async () => {
