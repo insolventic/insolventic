@@ -29,6 +29,7 @@
 import { Prisma } from '@prisma/client';
 
 import prisma from '@/lib/prisma';
+import { incluyendoPapelera } from '@/lib/papelera';
 
 import { commitDelDeploy, sha256 } from './huella-plantilla';
 import { comprimirDatos, type DatosDeEmision } from './datos-de-emision';
@@ -36,7 +37,15 @@ import { comprimirDatos, type DatosDeEmision } from './datos-de-emision';
 /** Formato del archivo subido. */
 export type FormatoDeSalida = 'pdf' | 'docx' | 'html';
 
-/** Valores de `Document.provenance`. */
+/**
+ * Valores de `Document.provenance`.
+ *
+ * Un generado con `provenance` NULL es equivalente a `LEGACY`: lo escribió el
+ * código anterior durante el deploy, entre la migración (que corre en el
+ * build) y la activación del código nuevo, después del backfill. Tampoco
+ * tiene `currentKey`, así que nunca entra en una cadena. Quien lea la
+ * procedencia lo trata como `LEGACY`.
+ */
 export const PROCEDENCIA = {
   /** Generado con el registro de emisión: procedencia completa. */
   REGISTRADA: 'REGISTRADA',
@@ -108,14 +117,53 @@ export function claveVigente(
   return `${caseId}:${templateKey}:${variantKey}:${formato}`;
 }
 
-/** Reintentos ante el choque con el índice único de `currentKey`. */
-const MAX_INTENTOS = 3;
+/**
+ * Reintentos ante el choque con un índice único de la emisión. Con N
+ * emisiones simultáneas del mismo documento, la última puede necesitar N−1:
+ * 5 cubre el lote, el cambio de fase y el job inicial solapados con margen.
+ */
+const MAX_INTENTOS = 5;
 
-function esChoqueDeUnicidad(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002'
+/** Espera antes de reintentar, con jitter para que los choques no se repitan. */
+function esperaAntesDeReintentar(intento: number): Promise<void> {
+  const ms = 20 * intento + Math.floor(Math.random() * 30);
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Los índices únicos que una emisión concurrente puede pisar: la revisión
+ * vigente (`current_key`) y los datos de la emisión (`caseId`, `sha256`). Un
+ * choque con cualquier otro no se resuelve reintentando.
+ */
+const INDICES_REINTENTABLES = ['current_key', 'currentKey', 'sha256'];
+
+function esChoqueReintentable(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return false;
+  }
+  // Prisma informa los campos (`['current_key']`) o el nombre del índice. Sin
+  // esa información no se puede descartar que sea el de `currentKey`.
+  const target = error.meta?.target;
+  if (target === undefined || target === null) return true;
+  const campos = Array.isArray(target) ? target.map(String) : [String(target)];
+  return campos.some((campo) =>
+    INDICES_REINTENTABLES.some((indice) => campo.includes(indice)),
   );
+}
+
+/**
+ * El caso no existe en el centro que registra. Es una precondición de los
+ * llamadores, que cargan el caso acotado por centro; si se rompe, se falla
+ * antes de escribir nada.
+ */
+export class CasoFueraDelCentroError extends Error {
+  constructor(readonly caseId: string) {
+    super(`El caso ${caseId} no pertenece al centro que registra la emisión`);
+    this.name = 'CasoFueraDelCentroError';
+  }
 }
 
 export interface EmisionRegistrada {
@@ -134,6 +182,10 @@ export interface EmisionRegistrada {
  * emisión se guardan juntos o no se guarda nada. Las filas LEGACY no tienen
  * `currentKey`, así que nunca se encadenan: la primera emisión registrada de un
  * documento abre su cadena y la legacy queda como estaba.
+ *
+ * Antes de escribir comprueba que el caso sea del centro (`tenantId`): sin
+ * eso, un llamador equivocado podría colgar filas de su centro del caso de
+ * otro. Lanza `CasoFueraDelCentroError` y no escribe nada.
  */
 export async function registrarEmision(params: {
   tenantId: string;
@@ -154,6 +206,15 @@ export async function registrarEmision(params: {
   for (let intento = 1; ; intento++) {
     try {
       return await prisma.$transaction(async (tx) => {
+        // `incluyendoPapelera`: la comprobación es de centro, no de estado.
+        // Un job que termina después de que el caso pasó a la papelera
+        // registra igual, y restaurar el caso devuelve sus documentos.
+        const caso = await tx.case.findFirst({
+          where: { id: caseId, tenantId, ...incluyendoPapelera },
+          select: { id: true },
+        });
+        if (!caso) throw new CasoFueraDelCentroError(caseId);
+
         const snapshot = await tx.documentDataSnapshot.upsert({
           where: {
             caseId_sha256: { caseId, sha256: procedencia.datos.sha256 },
@@ -176,6 +237,8 @@ export async function registrarEmision(params: {
           where: { tenantId, caseId, currentKey },
           select: { id: true },
         });
+        // Dos `update` sobre la anterior y no uno: la clave se libera antes
+        // del `create`, que la toma; el enlace necesita el id de la nueva.
         if (anterior) {
           await tx.document.update({
             where: { id: anterior.id, tenantId },
@@ -218,7 +281,10 @@ export async function registrarEmision(params: {
         return { documentId: nuevo.id, anteriorId: anterior?.id ?? null };
       });
     } catch (error) {
-      if (esChoqueDeUnicidad(error) && intento < MAX_INTENTOS) continue;
+      if (esChoqueReintentable(error) && intento < MAX_INTENTOS) {
+        await esperaAntesDeReintentar(intento);
+        continue;
+      }
       throw error;
     }
   }

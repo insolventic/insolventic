@@ -271,6 +271,10 @@ beforeEach(() => {
   );
   // El registro de emisión guarda los datos usados antes de la fila.
   mockPrisma.documentDataSnapshot.upsert.mockResolvedValue({ id: 'snap-1' });
+  // `registrarEmision` comprueba que el caso sea del centro antes de escribir.
+  mockPrisma.case.findFirst.mockImplementation(async ({ where }: any) => ({
+    id: where.id,
+  }));
   mockPrisma.document.create.mockImplementation(({ data }: never) =>
     Promise.resolve({ id: 'doc-1', ...(data as object) }),
   );

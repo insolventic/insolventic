@@ -5,7 +5,8 @@
  *  - cada documento se registra con su procedencia completa;
  *  - regenerar crea una fila nueva y enlaza la anterior, sin tocar su PDF;
  *  - ninguna consulta sale del centro y del caso;
- *  - el choque con el índice único de `currentKey` se reintenta;
+ *  - el caso tiene que ser del centro que registra;
+ *  - el choque con el índice único de `currentKey` se reintenta, otro no;
  *  - un documento que no se puede registrar no deja sin fila a los demás.
  *
  * La garantía de la base (una sola vigente, cascada al purgar) está en
@@ -25,6 +26,7 @@ jest.mock('@/features/document/historial', () => ({
 }));
 
 import {
+  CasoFueraDelCentroError,
   claveVigente,
   PROCEDENCIA,
   procedenciaConSalida,
@@ -41,10 +43,11 @@ import { logger } from '@/lib/logger';
 
 import { PROCEDENCIA_DE_PRUEBA } from '../../helpers/procedencia';
 
-const p2002 = () =>
+const p2002 = (target?: unknown) =>
   new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
     code: 'P2002',
     clientVersion: 'test',
+    ...(target === undefined ? {} : { meta: { target } }),
   });
 
 const FILA: FilaDeDocumento = {
@@ -64,6 +67,10 @@ const SALIDA = procedenciaConSalida(PROCEDENCIA_DE_PRUEBA, 'pdf', PDF);
 /** Las llamadas a Prisma en orden, para verificar la secuencia. */
 function registrarOrden(): string[] {
   const orden: string[] = [];
+  mockPrisma.case.findFirst.mockImplementation(async () => {
+    orden.push('case.findFirst');
+    return { id: 'c1' };
+  });
   mockPrisma.documentDataSnapshot.upsert.mockImplementation(async () => {
     orden.push('snapshot.upsert');
     return { id: 'snap-1' };
@@ -125,6 +132,7 @@ describe('registrarEmision', () => {
 
     expect(resultado).toEqual({ documentId: 'doc-nuevo', anteriorId: null });
     expect(orden).toEqual([
+      'case.findFirst',
       'snapshot.upsert',
       'document.findFirst',
       'document.create',
@@ -197,6 +205,7 @@ describe('registrarEmision', () => {
     });
     // Primero libera la clave (índice único), después crea, después enlaza.
     expect(orden).toEqual([
+      'case.findFirst',
       'snapshot.upsert',
       'document.findFirst',
       'document.update:currentKey',
@@ -264,6 +273,60 @@ describe('registrarEmision', () => {
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
   });
 
+  it('también se reintenta cuando Prisma nombra el índice de la clave o de los datos', async () => {
+    registrarOrden();
+    const original = mockPrisma.$transaction.getMockImplementation()!;
+    mockPrisma.$transaction
+      .mockRejectedValueOnce(p2002(['current_key']))
+      .mockRejectedValueOnce(p2002('document_data_snapshots_caseId_sha256_key'))
+      .mockImplementation(original);
+
+    await registrarEmision({
+      tenantId: 't1',
+      caseId: 'c1',
+      documento: FILA,
+      procedencia: SALIDA,
+    });
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(3);
+  });
+
+  it('un choque con otro índice único no se reintenta', async () => {
+    mockPrisma.$transaction.mockRejectedValue(p2002(['googleDriveId']));
+    await expect(
+      registrarEmision({
+        tenantId: 't1',
+        caseId: 'c1',
+        documento: FILA,
+        procedencia: SALIDA,
+      }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('un caso de otro centro se rechaza antes de escribir nada', async () => {
+    const orden = registrarOrden();
+    mockPrisma.case.findFirst.mockResolvedValue(null);
+
+    await expect(
+      registrarEmision({
+        tenantId: 't2',
+        caseId: 'c1',
+        documento: FILA,
+        procedencia: SALIDA,
+      }),
+    ).rejects.toBeInstanceOf(CasoFueraDelCentroError);
+
+    expect(mockPrisma.case.findFirst).toHaveBeenCalledWith({
+      where: { id: 'c1', tenantId: 't2', deletedAt: undefined },
+      select: { id: true },
+    });
+    expect(orden).toEqual([]);
+    expect(mockPrisma.documentDataSnapshot.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.document.create).not.toHaveBeenCalled();
+    // No es un choque: no se reintenta.
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
   it('agotados los reintentos, el choque sube', async () => {
     mockPrisma.$transaction.mockRejectedValue(p2002());
     await expect(
@@ -274,7 +337,7 @@ describe('registrarEmision', () => {
         procedencia: SALIDA,
       }),
     ).rejects.toMatchObject({ code: 'P2002' });
-    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(3);
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(5);
   });
 
   it('otro error no se reintenta', async () => {

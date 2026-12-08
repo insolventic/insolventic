@@ -26,6 +26,7 @@ import { P } from '@/lib/permissions';
 import { incluyendoPapelera } from '@/lib/papelera';
 import { purgeCase } from '@/features/case/actions-papelera';
 import {
+  CasoFueraDelCentroError,
   PROCEDENCIA,
   procedenciaConSalida,
   registrarEmision,
@@ -303,7 +304,7 @@ describe('registro de emisión contra la base', () => {
     });
   });
 
-  it('un centro no puede reemplazar el documento de otro', async () => {
+  it('un centro no puede registrar documentos en el caso de otro', async () => {
     const { id: caseId } = await caso(centro);
     await persistGeneratedDocuments(
       [generado('propio', procedencia('N', '1'))],
@@ -311,8 +312,8 @@ describe('registro de emisión contra la base', () => {
       centro.tenantId,
     );
 
-    // El otro centro, con el id del caso ajeno: no encuentra la vigente
-    // (consulta acotada a su tenant) y el índice único le impide crear otra.
+    // El otro centro, con el id del caso ajeno: `registrarEmision` comprueba
+    // que el caso sea del centro antes de escribir nada.
     await expect(
       registrarEmision({
         tenantId: otroCentro.tenantId,
@@ -326,13 +327,20 @@ describe('registro de emisión contra la base', () => {
           fileName: 'intruso.pdf',
           mimeType: 'application/pdf',
         },
+        // En DOCX: una clave que el caso todavía no tiene, así que el índice
+        // único no lo pararía. Lo para la comprobación de centro.
         procedencia: procedenciaConSalida(
           procedencia('N', 'intruso'),
-          'pdf',
+          'docx',
           Buffer.from('x'),
         ),
       }),
-    ).rejects.toMatchObject({ code: 'P2002' });
+    ).rejects.toBeInstanceOf(CasoFueraDelCentroError);
+    expect(
+      await prisma.documentDataSnapshot.count({
+        where: { tenantId: otroCentro.tenantId },
+      }),
+    ).toBe(0);
 
     const todas = await filas(caseId);
     expect(todas).toHaveLength(1);
