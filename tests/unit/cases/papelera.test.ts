@@ -166,8 +166,9 @@ describe('guardas — que el filtro siga aplicándose', () => {
   });
 
   it('la numeración de casos incluye los de la papelera', () => {
-    const fuente = leer('src/features/case/actions.ts');
-    const i = fuente.indexOf('caseNumber: { startsWith: `${prefix}-` }');
+    // Desde el 2026-12-09 la numeración vive en numeracion.ts (con reintento).
+    const fuente = leer('src/features/case/numeracion.ts');
+    const i = fuente.indexOf('caseNumber: { startsWith: `${prefijo}-` }');
     expect(i).toBeGreaterThan(-1);
     expect(fuente.slice(i, i + 200)).toContain('...incluyendoPapelera');
   });
