@@ -88,8 +88,9 @@ jobs:
         run: npm audit --audit-level=high
         continue-on-error: true
 
+      # `--coverage` aplica el piso de `coverageThreshold` (jest.config.ts).
       - name: Unit & integration tests
-        run: npx jest --ci
+        run: npx jest --ci --coverage --coverageReporters=text-summary
         env:
           CI: 'true'
           JWT_SECRET: ci-test-secret-key-for-github-actions-only
