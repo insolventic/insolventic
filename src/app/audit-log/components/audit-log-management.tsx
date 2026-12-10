@@ -53,6 +53,7 @@ import {
   exportAuditLogToExcel,
   type GetAuditLogsInput,
 } from '@/features/audit-log/actions';
+import { logger } from '@/lib/logger';
 
 const PAGE_SIZE = 20;
 
@@ -226,8 +227,10 @@ export function AuditLogManagement() {
         a.click();
         URL.revokeObjectURL(url);
       }
-    } catch {
-      console.error('Error exporting audit log');
+    } catch (error) {
+      logger.error('Falló la exportación de la auditoría', error, {
+        action: 'export-audit-log',
+      });
     }
   };
 

@@ -64,6 +64,7 @@ import type {
   CaseStats as CaseStatsType,
   CaseWithRelations,
 } from '@/features/case/schemas';
+import { logger } from '@/lib/logger';
 
 interface CasesContentProps {
   /** Una página del listado, ya filtrada por el servidor. */
@@ -186,7 +187,9 @@ export function CasesContent({
       }
     } catch (error) {
       toast.error('Error al cargar los detalles del caso');
-      console.error('Error fetching case details:', error);
+      logger.error('Falló la carga del detalle del caso', error, {
+        action: 'case-details',
+      });
     } finally {
       setLoadingCaseDetails(false);
     }

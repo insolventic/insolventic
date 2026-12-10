@@ -135,6 +135,8 @@ logger.debug('useAuth state', { hasUser, isLoading }); // solo desarrollo
 - Niveles: ERROR/WARN → consola JSON + Sentry; INFO/DEBUG → consola JSON según `LOG_LEVEL` (default: `warn` en prod, `debug` en dev).
 - El `context` pasa por redacción automática (password/token/email/phone/cedula → `[REDACTED]`); aun así no pasar payloads completos.
 - Eventos **esperados** (token expirado, redirect de logout) van en `info`/`debug`, no `error` — no inundar Sentry.
+- En el `catch` de una server action, `registrarErrorDeAction` (`src/lib/error-de-action.ts`): manda a `info` la falta de permiso y el ZodError, y el resto a `error`.
+- `no-console` es error de lint en todo `src/`; las excepciones (scripts de CLI, seed, y los archivos pendientes de migrar) están nombradas en `eslint.config.mjs` con su porqué.
 - Sin dependencia de Pino/Winston a propósito: en Vercel serverless stdout es el transport; el interface permite introducir una librería después sin tocar call-sites.
 - `beforeSend` de Sentry redacta cookies/headers/query params sensibles (`src/lib/sentry-scrub.ts`, compartido por los 3 configs).
 

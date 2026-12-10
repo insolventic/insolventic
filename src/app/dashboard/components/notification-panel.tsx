@@ -15,6 +15,7 @@ import {
 import { NotificationItem } from '@/components/notifications/notification-item';
 import { getNotifications } from '@/features/notification/actions';
 import { NotificationWithCase } from '@/features/notification/schemas';
+import { logger } from '@/lib/logger';
 
 export function NotificationPanel() {
   const [notifications, setNotifications] = useState<NotificationWithCase[]>(
@@ -37,7 +38,9 @@ export function NotificationPanel() {
           !errorMessage.includes('autorizado') &&
           !errorMessage.includes('token')
         ) {
-          console.error('Error loading notifications:', error);
+          logger.error('Falló la carga de notificaciones', error, {
+            action: 'notification-panel',
+          });
         }
       }
     };
