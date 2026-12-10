@@ -1077,7 +1077,9 @@ export async function updateCase(
     // payload sin `type` (o con otro) dejaría vaciar el convocado. Se lee
     // antes de la transacción porque el tipo de un caso no cambia, y se
     // devuelve sin lanzar: es una respuesta esperada, no un fallo, y no tiene
-    // que llegar a Sentry por el `catch`.
+    // que llegar a Sentry por el `catch`. `findFirst` a propósito, no
+    // `findUnique`: `audit-log-await.test.ts` fija el orden de los
+    // `findUnique` de esta action (guard de acceso, después el «antes» del diff).
     const guardado = await prisma.case.findFirst({
       where: { id: validatedInput.id, tenantId },
       select: { type: true },
