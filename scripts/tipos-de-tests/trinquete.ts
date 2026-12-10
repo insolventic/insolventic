@@ -72,7 +72,38 @@ export function comparar(lineaBase: Conteo, actual: Conteo): Comparacion {
   return { empeoraron, mejoraron };
 }
 
-function correrTsc(): string {
+export interface CorridaDeTsc {
+  status: number | null;
+  signal: NodeJS.Signals | null;
+  salida: string;
+}
+
+/**
+ * Por qué no se puede confiar en la salida de una corrida de `tsc`, o `null`
+ * si se puede. Sin esto, un `tsc` que se cae (sin memoria, un crash) no
+ * imprime ningún «error TS», todo cuenta como «bajó» y el CI queda en verde:
+ * pasó al probarlo con `--max-old-space-size=64` (estado 134, cero errores).
+ *
+ * `tsc --noEmit` termina con 0 si no hay errores de tipos y con 1 o 2 si los
+ * hay. Cualquier otro estado, una señal, o un 1/2 sin ningún «error TS» que
+ * contar, es que no terminó de revisar.
+ */
+export function problemaDeLaCorrida({
+  status,
+  signal,
+  salida,
+}: CorridaDeTsc): string | null {
+  if (signal) return `tsc terminó por la señal ${signal}`;
+  if (status === null || ![0, 1, 2].includes(status)) {
+    return `tsc terminó con el estado ${status}`;
+  }
+  if (status !== 0 && !/error TS\d+:/.test(salida)) {
+    return `tsc terminó con el estado ${status} sin informar errores de tipos`;
+  }
+  return null;
+}
+
+function correrTsc(): CorridaDeTsc {
   // Node con el tsc del proyecto, sin shell: igual en Windows y en el CI.
   const r = spawnSync(
     process.execPath,
@@ -87,7 +118,11 @@ function correrTsc(): string {
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   if (r.error) throw r.error;
-  return `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  return {
+    status: r.status,
+    signal: r.signal,
+    salida: `${r.stdout ?? ''}${r.stderr ?? ''}`,
+  };
 }
 
 function leerLineaBase(): Conteo {
@@ -96,7 +131,16 @@ function leerLineaBase(): Conteo {
 
 if (require.main === module) {
   const modo = process.argv[2];
-  const actual = contarErrores(correrTsc());
+  const corrida = correrTsc();
+  const problema = problemaDeLaCorrida(corrida);
+  if (problema) {
+    // Sin una corrida completa no hay conteo: ni revisar ni actualizar.
+    process.stderr.write(
+      `::error::${problema}. Últimas líneas:\n${corrida.salida.slice(-2000)}\n`,
+    );
+    process.exit(1);
+  }
+  const actual = contarErrores(corrida.salida);
   const total = Object.values(actual).reduce((a, b) => a + b, 0);
 
   if (modo === 'actualizar') {

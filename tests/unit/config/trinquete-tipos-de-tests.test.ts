@@ -10,6 +10,7 @@ import {
   RUTA_LINEA_BASE,
   comparar,
   contarErrores,
+  problemaDeLaCorrida,
 } from '../../../scripts/tipos-de-tests/trinquete';
 
 const SALIDA = [
@@ -72,6 +73,45 @@ describe('comparar', () => {
     expect(r.empeoraron).toEqual([
       { archivo: '(configuración)', antes: 0, ahora: 1 },
     ]);
+  });
+});
+
+describe('problemaDeLaCorrida', () => {
+  const CON_ERRORES =
+    "tests/a.test.ts(1,1): error TS2322: Type 'y' is not assignable.";
+
+  it('acepta una corrida sin errores (0) y una con errores de tipos (1 o 2)', () => {
+    expect(
+      problemaDeLaCorrida({ status: 0, signal: null, salida: '' }),
+    ).toBeNull();
+    expect(
+      problemaDeLaCorrida({ status: 2, signal: null, salida: CON_ERRORES }),
+    ).toBeNull();
+    expect(
+      problemaDeLaCorrida({ status: 1, signal: null, salida: CON_ERRORES }),
+    ).toBeNull();
+  });
+
+  it('rechaza un tsc sin memoria: estado 134 y ningún error que contar', () => {
+    // Lo que devuelve tsc con --max-old-space-size=64. Antes de esto el
+    // trinquete contaba cero errores y aprobaba.
+    const salida =
+      'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory';
+    expect(problemaDeLaCorrida({ status: 134, signal: null, salida })).toMatch(
+      /estado 134/,
+    );
+  });
+
+  it('rechaza un tsc terminado por una señal', () => {
+    expect(
+      problemaDeLaCorrida({ status: null, signal: 'SIGKILL', salida: '' }),
+    ).toMatch(/SIGKILL/);
+  });
+
+  it('rechaza un estado de error sin ningún «error TS» en la salida', () => {
+    expect(
+      problemaDeLaCorrida({ status: 2, signal: null, salida: 'algo raro' }),
+    ).toMatch(/sin informar errores/);
   });
 });
 
