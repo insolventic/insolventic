@@ -102,6 +102,20 @@ interface CreateCaseDialogProps {
   initialType?: CaseTypeChoice;
 }
 
+/**
+ * Qué se está creando, para la descripción del diálogo. Antes decía «caso de
+ * insolvencia» también al crear una conciliación o un acuerdo de apoyo.
+ */
+export const DESCRIPCION_ALTA_POR_TIPO: Readonly<
+  Record<CaseTypeChoice, string>
+> = {
+  INSOLVENCY: 'Complete la información para crear un nuevo caso de insolvencia',
+  CONCILIATION:
+    'Complete la información para crear un nuevo caso de conciliación',
+  SUPPORT_AGREEMENT:
+    'Complete la información para crear un nuevo acuerdo de apoyo',
+};
+
 const INSOLVENCY_TABS = [
   'debtor',
   'situation',
@@ -252,7 +266,7 @@ export function CreateCaseDialog(props: Readonly<CreateCaseDialogProps>) {
         <DialogHeader>
           <DialogTitle>Crear Nuevo Caso</DialogTitle>
           <DialogDescription>
-            Complete la información para crear un nuevo caso de insolvencia
+            {DESCRIPCION_ALTA_POR_TIPO[props.initialType ?? 'INSOLVENCY']}
           </DialogDescription>
         </DialogHeader>
         <CreateCaseWizard {...props} />
