@@ -128,7 +128,13 @@ function correrTsc(): CorridaDeTsc {
   };
 }
 
+/**
+ * Sin archivo, la línea base es vacía: `revisar` falla con cualquier error y
+ * `actualizar` solo la crea con `--permitir-subir`, que es el caso de montar
+ * el trinquete de cero.
+ */
 function leerLineaBase(): Conteo {
+  if (!fs.existsSync(RUTA_LINEA_BASE)) return {};
   return JSON.parse(fs.readFileSync(RUTA_LINEA_BASE, 'utf8')) as Conteo;
 }
 
