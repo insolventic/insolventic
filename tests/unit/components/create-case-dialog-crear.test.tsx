@@ -152,6 +152,7 @@ Element.prototype.scrollIntoView = function scrollIntoView() {};
 
 import { CreateCaseDialog } from '@/app/cases/components/create-case-dialog';
 import { esperarLecturaDeArchivos } from '../../helpers/lectura-archivos';
+import { llenarPartesObligatoriasVisibles } from '../../helpers/partes-obligatorias';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -210,6 +211,7 @@ describe('CreateCaseDialog — "Crear Caso" con los datos completos crea', () =>
       // Recorrer el wizard: en Insolvencia, pasar por "3. Acreedores" deja la
       // deuda total calculada ('0' sin acreedores, que es válida).
       while (screen.queryByRole('button', { name: 'Siguiente' })) {
+        await llenarPartesObligatoriasVisibles();
         await pulsar('Siguiente');
       }
 
@@ -348,6 +350,7 @@ describe('CreateCaseDialog — no pisa los ingresos del deudor (F6)', () => {
     await elegir('deudor-1');
     await elegir('operador-1');
     while (screen.queryByRole('button', { name: 'Siguiente' })) {
+      await llenarPartesObligatoriasVisibles();
       await pulsar('Siguiente');
     }
     await pulsar('Crear Caso');

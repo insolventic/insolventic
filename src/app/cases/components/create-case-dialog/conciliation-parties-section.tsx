@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, UserPlus } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { errorDeCampo, MensajeDeCampo } from './error-de-campo';
 import {
   Select,
   SelectContent,
@@ -17,7 +18,12 @@ import {
 const TIPO_ID_OPTIONS = ['CC', 'CE', 'NIT', 'TI', 'PP', 'PEP'] as const;
 
 export function ConciliationPartiesSection() {
-  const { register, setValue, watch } = useFormContext();
+  const form = useFormContext();
+  const { register, setValue, watch } = form;
+  // Obligatorios de conciliación (obligatorios-por-tipo.ts): el «*» lo exige
+  // el esquema, aquí solo se muestra el error.
+  const convocadoNombre = errorDeCampo(form, 'concConvocadoName');
+  const convocadoId = errorDeCampo(form, 'concConvocadoId');
   const [showRepLegal, setShowRepLegal] = useState(false);
   const [showApoderadoConvocante, setShowApoderadoConvocante] = useState(false);
   const [showApoderadoConvocado, setShowApoderadoConvocado] = useState(false);
@@ -60,10 +66,19 @@ export function ConciliationPartiesSection() {
         </legend>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
-            <Label>Nombre completo / Razón social *</Label>
+            <Label htmlFor="concConvocadoName">
+              Nombre completo / Razón social *
+            </Label>
             <Input
+              id="concConvocadoName"
               {...register('concConvocadoName')}
+              {...convocadoNombre.aria}
+              aria-required="true"
               placeholder="Nombre del convocado"
+            />
+            <MensajeDeCampo
+              error={convocadoNombre.error}
+              id={convocadoNombre.idMensaje}
             />
           </div>
           <div>
@@ -85,8 +100,18 @@ export function ConciliationPartiesSection() {
             </Select>
           </div>
           <div>
-            <Label>Número de identificación *</Label>
-            <Input {...register('concConvocadoId')} placeholder="Número" />
+            <Label htmlFor="concConvocadoId">Número de identificación *</Label>
+            <Input
+              id="concConvocadoId"
+              {...register('concConvocadoId')}
+              {...convocadoId.aria}
+              aria-required="true"
+              placeholder="Número"
+            />
+            <MensajeDeCampo
+              error={convocadoId.error}
+              id={convocadoId.idMensaje}
+            />
           </div>
           <div>
             <Label>Dirección</Label>
@@ -386,6 +411,48 @@ export function ConciliationPartiesSection() {
           </div>
         </fieldset>
       )}
+
+      {/* Conciliadora asignada. Las tres columnas existían en la base y el
+          mapper las lee (`conciliacion.ts`), pero no había campo: la cédula
+          salía en blanco en 10 de las 12 plantillas de conciliación
+          (revisión general 2026-12-05, 🟡-4). Nombre y tarjeta profesional
+          vacíos toman los del operador asignado; la cédula no tiene de dónde
+          salir (`User` no la guarda), por eso se escribe aquí. */}
+      <fieldset className="rounded-lg border p-4">
+        <legend className="px-2 text-sm font-semibold">
+          Conciliadora asignada
+        </legend>
+        <p className="text-muted-foreground mb-3 text-xs">
+          Si deja el nombre o la tarjeta profesional en blanco, los documentos
+          usan los del operador asignado al caso.
+        </p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <Label htmlFor="concConciliadoraName">Nombre completo</Label>
+            <Input
+              id="concConciliadoraName"
+              {...register('concConciliadoraName')}
+              placeholder="El del operador asignado"
+            />
+          </div>
+          <div>
+            <Label htmlFor="concConciliadoraCC">Cédula</Label>
+            <Input
+              id="concConciliadoraCC"
+              {...register('concConciliadoraCC')}
+              placeholder="C.C."
+            />
+          </div>
+          <div>
+            <Label htmlFor="concConciliadoraTP">Tarjeta profesional</Label>
+            <Input
+              id="concConciliadoraTP"
+              {...register('concConciliadoraTP')}
+              placeholder="La del operador asignado"
+            />
+          </div>
+        </div>
+      </fieldset>
     </div>
   );
 }
