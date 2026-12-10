@@ -136,7 +136,7 @@ aplicar sobre un centro que ya existe.
 
 ### 2.2 Los permisos
 
-Son 33, agrupados por módulo (`src/lib/permissions.ts`):
+Son 34, agrupados por módulo (`src/lib/permissions.ts`):
 
 | Módulo           | Permisos                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
