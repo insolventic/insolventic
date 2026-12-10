@@ -49,6 +49,8 @@ const PERMISOS_ACTOR = [
   P.CREAR_CASOS,
   P.VER_CASOS,
   P.EDITAR_CASOS,
+  // Para el test de cambio de fase.
+  P.CAMBIAR_FASE_CASOS,
   P.ELIMINAR_CASOS,
   P.VER_TODOS_CASOS,
 ];
