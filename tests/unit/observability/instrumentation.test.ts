@@ -231,3 +231,6 @@ describe('instrumentation-client.ts — navegador', () => {
     expect(onRouterTransitionStart).toBe(captureRouterTransitionStartMock);
   });
 });
+
+// Módulo, no script: sin esto sus constantes chocan con las de otro test.
+export {};

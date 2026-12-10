@@ -29,7 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DEPLOY_ENV: ${{ github.base_ref == 'main' && 'production' || 'development' }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # VERCEL_TOKEN va solo en el paso que lo usa ("Pull Vercel environment
+      # info"), no acá: a nivel de job lo heredaba cada paso, incluidos
+      # `npm ci` y los scripts de los paquetes que instala.
     steps:
       - uses: actions/checkout@v5
 
@@ -66,6 +68,8 @@ jobs:
         run: npm run postinstall --if-present
 
       - name: Pull Vercel environment info
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           npx vercel pull --yes --environment=$DEPLOY_ENV --token=$VERCEL_TOKEN
           cp .vercel/.env.$DEPLOY_ENV.local .env
@@ -81,6 +85,15 @@ jobs:
         run: npx tsc --noEmit
         env:
           NODE_OPTIONS: --max-old-space-size=4096
+
+      # `tsconfig.json` excluye tests/, así que sus tipos no los miraba nadie.
+      # Trinquete: la deuda que había al medirlo (linea-base.json) se tolera,
+      # pero ningún archivo puede sumar errores. Cómo bajarla: el encabezado
+      # de scripts/tipos-de-tests/trinquete.ts.
+      - name: Type check de tests (trinquete)
+        run: npx tsx scripts/tipos-de-tests/trinquete.ts revisar
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
       # Visible en cada PR pero no bloquea el merge: las vulnerabilidades
       # de dependencias se atienden como tarea propia, no frenan features.
