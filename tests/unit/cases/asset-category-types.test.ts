@@ -33,9 +33,7 @@ describe('ASSET_CATEGORIES / MOVABLE_ASSET_TYPES / PROPERTY_TYPE_OPTIONS', () =>
     const joyas = MOVABLE_ASSET_TYPES.find((t) => t.value === 'JOYAS');
     expect(electronico?.label).toBe('Equipos eléctricos y electrónicos');
     // No repite "electrónico"/"electrónicos" dos veces.
-    expect(
-      (electronico?.label.match(/electr[oó]nic/gi) ?? []).length,
-    ).toBe(1);
+    expect((electronico?.label.match(/electr[oó]nic/gi) ?? []).length).toBe(1);
     expect(joyas?.label).toBe('Joyas');
   });
 

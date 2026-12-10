@@ -226,6 +226,7 @@ describe('updateCase', () => {
       tenantId: 'tenant-1',
       version: 1,
       phase: 'Inicial',
+      type: 'INSOLVENCY',
       filingDate: null,
       createdDate: new Date('2026-03-01T12:00:00Z'),
     });
@@ -269,6 +270,7 @@ describe('updateCase', () => {
       tenantId: 'tenant-1',
       version: 1,
       phase: 'Inicial',
+      type: 'INSOLVENCY',
       filingDate: null,
       createdDate: new Date('2026-03-01T12:00:00Z'),
       gastosMensualesDetalle: {
@@ -296,6 +298,7 @@ describe('updateCase', () => {
       tenantId: 'tenant-1',
       version: 1,
       phase: 'Inicial',
+      type: 'INSOLVENCY',
       filingDate: null,
       createdDate: new Date('2026-03-01T12:00:00Z'),
       gastosMensualesDetalle: null,

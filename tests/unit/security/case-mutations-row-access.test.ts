@@ -63,6 +63,7 @@ const CASE_AJENO = {
   caseNumber: 'INSOL-000007',
   debtorName: 'Pepita Pérez',
   version: 1,
+  type: 'INSOLVENCY',
 };
 
 /** Abogado con EDITAR_CASOS y ELIMINAR_CASOS, pero solo sobre los suyos. */
@@ -263,7 +264,7 @@ describe('mutaciones de expediente — visibilidad por fila (GC-A1)', () => {
         tenantId: TENANT.id,
       });
       mockPrisma.case.findUnique.mockResolvedValue(CASE_AJENO);
-      mockPrisma.case.update.mockResolvedValue({ ...CASE_AJENO });
+      mockPrisma.case.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await updateCasePhase({
         caseId: CASE_AJENO.id,
@@ -275,7 +276,7 @@ describe('mutaciones de expediente — visibilidad por fila (GC-A1)', () => {
       if (!result.success) {
         expect(result.error).not.toMatch(SIN_PERMISOS);
       }
-      expect(mockPrisma.case.update).toHaveBeenCalled();
+      expect(mockPrisma.case.updateMany).toHaveBeenCalled();
     });
   });
 });
