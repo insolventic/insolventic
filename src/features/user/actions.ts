@@ -9,11 +9,19 @@ import prisma from '@/lib/prisma';
 import { CASO_ACTIVO, incluyendoPapelera, soloPapelera } from '@/lib/papelera';
 import {
   avisoCorreoDeActivacionNoEnviado,
+  CUENTA_YA_ACTIVADA,
   mensajeOperadorConCasos,
+  SIN_PERMISO_PARA_ACTIVAR,
 } from './mensajes';
 import { P } from '@/lib/permissions';
 import { authenticateUser } from '@/features/auth/actions';
 import { emailService } from '@/lib/email';
+import {
+  DURACION_DE_ACTIVACION_EN_PALABRAS,
+  emitirTokenDeEnlace,
+  enlaceDeNuevaContrasena,
+  vencimientoDeActivacion,
+} from '@/features/auth/tokens-de-enlace';
 import { logger } from '@/lib/logger';
 
 import { createNotificationForAction } from '@/features/notification/actions';
@@ -133,6 +141,7 @@ export async function getAllUsers(): Promise<{
         roleId: true,
         lastLogin: true,
         createdDate: true,
+        mustChangePassword: true,
         role: {
           select: {
             id: true,
@@ -156,14 +165,17 @@ export async function getAllUsers(): Promise<{
       },
     });
 
-    const formattedUsers = users.map(({ _count, ...user }) => ({
-      ...user,
-      casosEnPapelera: _count.assignedCases,
-      role: {
-        ...user.role,
-        permissions: user.role.permissions.map((rp) => rp.permission.name),
-      },
-    }));
+    const formattedUsers = users.map(
+      ({ _count, mustChangePassword, ...user }) => ({
+        ...user,
+        casosEnPapelera: _count.assignedCases,
+        pendienteDeActivar: mustChangePassword,
+        role: {
+          ...user.role,
+          permissions: user.role.permissions.map((rp) => rp.permission.name),
+        },
+      }),
+    );
 
     const validated = userOutputSchema.array().parse(formattedUsers);
     return {
@@ -261,25 +273,19 @@ export async function createUser(input: unknown): Promise<{
       tenantId,
     });
 
-    // Generate activation token (reuses PasswordResetToken infrastructure)
-    const activationToken = randomUUID();
-    const activationExpires = new Date();
-    activationExpires.setHours(activationExpires.getHours() + 48); // 48h for activation
-
-    await prisma.passwordResetToken.create({
-      data: {
-        email: createdUser.email,
-        token: activationToken,
-        tenantId,
-        expiresAt: activationExpires,
-      },
+    // Enlace de activación de 48 h, con la misma tabla que la recuperación de
+    // contraseña (tokens-de-enlace.ts).
+    const activationToken = await emitirTokenDeEnlace({
+      email: createdUser.email,
+      tenantId,
+      expiresAt: vencimientoDeActivacion(),
     });
 
     // El enlace y el correo identifican al centro por su slug: la pantalla de
     // nueva contraseña y `resetPassword` lo buscan así. Con `tenantId` (el cuid)
     // el enlace no servía en un navegador sin centro guardado. El token sí se
     // guarda con `tenantId`, que es con lo que `resetPassword` lo compara.
-    const activationUrl = `${process.env.APP_URL || 'http://localhost:3000'}/reset-password?token=${activationToken}&db=${tenantSlug}`;
+    const activationUrl = enlaceDeNuevaContrasena(activationToken, tenantSlug);
 
     // El envío no puede convertir un alta hecha en un error: la cuenta ya
     // existe. Si el correo no sale (devuelve false, o lanza), se avisa a quien
@@ -296,7 +302,7 @@ export async function createUser(input: unknown): Promise<{
           roleName: createdUser.role.name,
           database: tenantSlug,
           createdBy: user.name,
-          expiresIn: '48 horas',
+          expiresIn: DURACION_DE_ACTIVACION_EN_PALABRAS,
         },
       );
     } catch (error) {
@@ -574,6 +580,131 @@ export async function updateUser(input: unknown): Promise<{
       success: false,
       error:
         error instanceof Error ? error.message : 'Error al actualizar usuario',
+    };
+  }
+}
+
+/**
+ * Genera un enlace de activación nuevo para una cuenta que todavía no se
+ * activó, lo envía por correo y lo devuelve para que quien administra lo
+ * pueda copiar y hacer llegar por otro medio.
+ *
+ * Antes, si el correo del alta no llegaba (rebotado, en spam, o el envío
+ * falló), la única salida era «¿Olvidó su contraseña?», que depende del mismo
+ * correo. El enlace anterior deja de servir (tokens-de-enlace.ts).
+ *
+ * Límites, los mismos que editar una cuenta (cambiar el correo y pedir la
+ * recuperación ya es quedarse con ella):
+ *  - `Editar usuarios`, y la cuenta tiene que ser del centro;
+ *  - solo cuentas sin activar (`mustChangePassword`); una activa recupera su
+ *    acceso ella misma;
+ *  - no se puede con una cuenta que tenga permisos que uno no tiene.
+ *
+ * El enlace no va a los logs ni a la auditoría: la auditoría registra que se
+ * generó y si salió el correo.
+ */
+export async function reenviarEnlaceDeActivacion(userId: string): Promise<{
+  success: boolean;
+  error?: string;
+  data?: { enlace: string; correoEnviado: boolean; email: string };
+}> {
+  try {
+    const { user, tenantId, tenantSlug } = await authenticateUser();
+
+    if (!user.permissions.includes(P.EDITAR_USUARIOS)) {
+      return { success: false, error: SIN_PERMISO_PARA_ACTIVAR };
+    }
+
+    const cuenta = await prisma.user.findFirst({
+      where: { id: z.string().min(1).parse(userId), tenantId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        mustChangePassword: true,
+        role: {
+          select: {
+            name: true,
+            permissions: { select: { permission: { select: { name: true } } } },
+          },
+        },
+      },
+    });
+    if (!cuenta) return { success: false, error: 'Usuario no encontrado' };
+    if (!cuenta.mustChangePassword) {
+      return { success: false, error: CUENTA_YA_ACTIVADA };
+    }
+
+    const contexto = {
+      action: 'reenviar-activacion',
+      actorId: user.id,
+      userId: cuenta.id,
+    };
+    const deLaCuenta = cuenta.role.permissions.map((rp) => rp.permission.name);
+    if (permisosQueLeFaltan(deLaCuenta, user.permissions).length > 0) {
+      return rechazoPorLimite(
+        'cuenta-con-mas-permisos',
+        noPuedeModificarCuenta(cuenta.name, 'modificar'),
+        contexto,
+      );
+    }
+
+    const token = await emitirTokenDeEnlace({
+      email: cuenta.email,
+      tenantId,
+      expiresAt: vencimientoDeActivacion(),
+    });
+    const enlace = enlaceDeNuevaContrasena(token, tenantSlug);
+
+    let correoEnviado: boolean;
+    try {
+      correoEnviado = await emailService.sendUserCreatedEmail(cuenta.email, {
+        name: cuenta.name,
+        email: cuenta.email,
+        activationUrl: enlace,
+        roleName: cuenta.role.name,
+        database: tenantSlug,
+        createdBy: user.name,
+        expiresIn: DURACION_DE_ACTIVACION_EN_PALABRAS,
+      });
+    } catch (error) {
+      logger.error(
+        'Falló el reenvío del correo de activación',
+        error,
+        contexto,
+      );
+      correoEnviado = false;
+    }
+
+    await createAuditLog({
+      action: 'updated',
+      entityType: 'user',
+      entityId: cuenta.id,
+      entityName: cuenta.name,
+      actor: {
+        userId: user.id,
+        userName: user.name,
+        userCedula: user.professionalCard,
+      },
+      tenantId,
+      metadata: {
+        changedFields: 'enlace de activación',
+        via: 'enlace de activación regenerado',
+        correoEnviado: correoEnviado ? 'sí' : 'no',
+      },
+    });
+
+    return {
+      success: true,
+      data: { enlace, correoEnviado, email: cuenta.email },
+    };
+  } catch (error) {
+    logger.error('Error al reenviar el enlace de activación', error, {
+      action: 'reenviar-activacion',
+    });
+    return {
+      success: false,
+      error: 'No se pudo generar el enlace de activación. Intente de nuevo.',
     };
   }
 }

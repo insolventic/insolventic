@@ -113,8 +113,8 @@ describe('createUser — correo de activación', () => {
     expect(mockPrisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
     expect(r.aviso).toBe(avisoCorreoDeActivacionNoEnviado(NUEVO.email));
     expect(r.aviso).toContain(NUEVO.email);
-    // La etiqueta exacta del enlace de la pantalla de inicio.
-    expect(r.aviso).toContain('«¿Olvidó su contraseña?»');
+    // La etiqueta exacta del botón de la lista de usuarios.
+    expect(r.aviso).toContain('«Reenviar enlace de activación»');
     expect(r.aviso).toMatch(/soporte técnico/);
   });
 
@@ -235,6 +235,7 @@ describe('getAllUsers — casos activos y de la papelera, por separado', () => {
         roleId: 'rol',
         lastLogin: null,
         createdDate: new Date(),
+        mustChangePassword: false,
         role: {
           id: 'rol',
           name: 'Usuario',

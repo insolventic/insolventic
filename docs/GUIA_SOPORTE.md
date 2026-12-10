@@ -76,12 +76,12 @@ documento, que es público: van en `docs/CONTACTOS.local.md` (RUNBOOK §0.1).
 **S-3. «No me llegó el correo de activación.»**
 
 - Mirar la carpeta de spam.
-- Si no está, la persona entra a la aplicación, elige su centro y usa
-  **¿Olvidó su contraseña?** con el correo con que se la dio de alta.
-- El enlace de activación vale 48 horas. Si venció, también sirve
-  **¿Olvidó su contraseña?**.
+- Si no está, o el enlace (48 horas) venció: quien administra el centro usa
+  **Reenviar enlace de activación** en la fila de la cuenta, en **Usuarios**
+  (MANUAL_ADMINISTRADOR §1.1). Genera un enlace nuevo, lo envía y lo muestra
+  para copiarlo y hacerlo llegar por otro medio. El anterior deja de servir.
 - Si al crear la cuenta el administrador vio el aviso amarillo «sin correo de
-  activación», el correo nunca salió: es el mismo camino.
+  activación», el correo nunca salió: es el mismo camino, copiando el enlace.
 - **Escalar** si tampoco llega el correo de recuperación (RUNBOOK §3.5).
 
 **S-4. «Me sacó del sistema.»**

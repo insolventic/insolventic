@@ -39,6 +39,8 @@ jest.mock('@/features/audit-log/registro', () => {
 
 import { randomUUID } from 'crypto';
 
+import { emitirTokenDeEnlace } from '@/features/auth/tokens-de-enlace';
+
 import bcrypt from 'bcrypt';
 
 import prisma from '@/lib/prisma';
@@ -95,17 +97,13 @@ function auditoriaDe(usuarioId: string) {
   });
 }
 
-async function crearEnlaceDeRecuperacion(email: string) {
-  const token = randomUUID();
-  await prisma.passwordResetToken.create({
-    data: {
-      email,
-      token,
-      tenantId: centro.tenantId,
-      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-    },
+/** Como `forgotPassword`: en la base queda la huella (tokens-de-enlace.ts). */
+function crearEnlaceDeRecuperacion(email: string) {
+  return emitirTokenDeEnlace({
+    email,
+    tenantId: centro.tenantId,
+    expiresAt: new Date(Date.now() + 30 * 60 * 1000),
   });
-  return token;
 }
 
 function restablecer(token: string) {

@@ -366,6 +366,10 @@ porque `src/lib/google-drive.ts` lo registra con `console.error`.
   ```
 - La respuesta trae `totalCreated`, `totalErrors` y `requestId`. Un
   `timedOut: true` indica que el escaneo excedió los 60s.
+- `tokens`: cuántos enlaces de activación o recuperación borró por centro
+  (los vencidos hace más de 7 días, `purgarTokensDeEnlaceVencidos`). `-1` es
+  que la purga de ese centro falló: queda en Sentry, no cuenta en
+  `totalErrors` y la próxima corrida los borra igual.
 - **Impacto**: sin cron no salen avisos de audiencias próximas ni pagos
   vencidos. No corrompe datos; se puede disparar a mano.
 - **Correos** (`ALERTS_EMAIL_ENABLED=true`): cada escaneo espera sus correos
