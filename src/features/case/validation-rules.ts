@@ -128,6 +128,30 @@ export function isSmmlvYearConfirmed(year: number): boolean {
 }
 
 /**
+ * Aviso para la pantalla cuando el año no tiene SMMLV cargado y los umbrales
+ * se calculan con el último conocido (`getSmmlv`). `null` si el año está
+ * cargado.
+ *
+ * El `logger.warn` de `getSmmlv` le avisa al soporte técnico, pero quien
+ * decide en el wizard si el apoderado es obligatorio no lo veía: el umbral
+ * de 40 SMMLV salía con el valor de otro año sin ninguna marca. Función pura
+ * (sin registrar nada) para poder llamarla en cada render.
+ */
+export function avisoSmmlvDeRespaldo(year: number): ValidationIssue | null {
+  if (isSmmlvYearConfirmed(year)) return null;
+  const usado = SMMLV_BY_YEAR[LATEST_SMMLV_YEAR].toLocaleString('es-CO');
+  return {
+    field: 'totalDebt',
+    message:
+      `El salario mínimo (SMMLV) de ${year} todavía no está cargado en el ` +
+      `sistema: los umbrales de cuantía se calculan con el de ` +
+      `${LATEST_SMMLV_YEAR} ($` +
+      `${usado}). Verifique la mínima cuantía a mano y avise al soporte técnico.`,
+    type: 'warning',
+  };
+}
+
+/**
  * SMMLV aplicable a un año de radicación.
  *
  * Si el año no está en la tabla (a partir de 2027, mientras no se cargue el
