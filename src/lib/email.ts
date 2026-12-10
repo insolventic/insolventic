@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import nodemailer from 'nodemailer';
 
+// nodemailer 10 trae sus propios tipos y ya no expone el namespace
+// `nodemailer.Transporter` de @types/nodemailer: se toma el tipo de lo que
+// devuelve `createTransport`, que no depende de cómo los nombre cada versión.
+type Transporter = ReturnType<typeof nodemailer.createTransport>;
+
 import { escapePlaceholder } from '@/features/document/placeholders/escape';
 
 import { logger } from './logger';
@@ -57,7 +62,7 @@ interface AlertEmailData {
 }
 
 class EmailService {
-  private transporter: nodemailer.Transporter | null = null;
+  private transporter: Transporter | null = null;
 
   /**
    * Crea el transporter en el primer uso, no en el import del módulo.
@@ -65,7 +70,7 @@ class EmailService {
    * funcionando: una credencial ausente solo falla la ruta de email,
    * en runtime, en lugar de tumbar todo el build/arranque.
    */
-  private getTransporter(): nodemailer.Transporter {
+  private getTransporter(): Transporter {
     if (this.transporter) return this.transporter;
 
     const user = process.env.SMTP_USER;
