@@ -110,3 +110,30 @@ export async function consumirTokenDeEnlace(
   });
   return count === 1;
 }
+
+/**
+ * Días que se conserva un token después de vencer. Vencido ya no abre nada
+ * (`consumirTokenDeEnlace` lo rechaza), y la emisión y el uso quedan en la
+ * auditoría; el margen es para contestar en soporte «el enlace no me
+ * funcionó» mirando la fila.
+ */
+export const DIAS_ANTES_DE_PURGAR = 7;
+
+/**
+ * Borra los tokens de un centro vencidos hace más de `DIAS_ANTES_DE_PURGAR`,
+ * usados o no. Sin esto la tabla crece con cada recuperación y cada alta, y
+ * guarda correos de cuentas que quizá ya no existen. La llama el cron diario
+ * (`/api/cron/alerts`), una vez por centro. Devuelve cuántos borró.
+ */
+export async function purgarTokensDeEnlaceVencidos(
+  { tenantId, ahora = new Date() }: { tenantId: string; ahora?: Date },
+  db: Cliente = prisma,
+): Promise<number> {
+  const limite = new Date(
+    ahora.getTime() - DIAS_ANTES_DE_PURGAR * 24 * 60 * 60 * 1000,
+  );
+  const { count } = await db.passwordResetToken.deleteMany({
+    where: { tenantId, expiresAt: { lt: limite } },
+  });
+  return count;
+}

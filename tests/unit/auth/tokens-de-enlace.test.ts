@@ -15,6 +15,7 @@ import {
   emitirTokenDeEnlace,
   enlaceDeNuevaContrasena,
   huellaDeToken,
+  purgarTokensDeEnlaceVencidos,
   vencimientoDeActivacion,
 } from '@/features/auth/tokens-de-enlace';
 
@@ -143,5 +144,35 @@ describe('enlaces', () => {
     } finally {
       process.env.APP_URL = anterior;
     }
+  });
+});
+
+describe('purgarTokensDeEnlaceVencidos', () => {
+  const AHORA = new Date('2026-12-20T12:00:00Z');
+
+  it('borra solo los del centro vencidos hace más de 7 días, usados o no', async () => {
+    (mockPrisma.passwordResetToken.deleteMany as jest.Mock).mockResolvedValue({
+      count: 3,
+    });
+
+    const borrados = await purgarTokensDeEnlaceVencidos({
+      tenantId: 'centro-1',
+      ahora: AHORA,
+    });
+
+    expect(borrados).toBe(3);
+    expect(mockPrisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'centro-1',
+        expiresAt: { lt: new Date('2026-12-13T12:00:00Z') },
+      },
+    });
+  });
+
+  it('no filtra por `used`: un enlace usado y vencido tampoco se conserva', async () => {
+    await purgarTokensDeEnlaceVencidos({ tenantId: 'centro-1', ahora: AHORA });
+    const { where } = (mockPrisma.passwordResetToken.deleteMany as jest.Mock)
+      .mock.calls[0][0];
+    expect(where).not.toHaveProperty('used');
   });
 });
