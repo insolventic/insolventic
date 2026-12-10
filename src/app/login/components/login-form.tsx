@@ -182,6 +182,9 @@ export function LoginForm() {
                   required
                 />
                 <Button
+                  aria-label={
+                    showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }
                   type="button"
                   variant="ghost"
                   size="sm"

@@ -210,6 +210,7 @@ export function AssetsTab({ caseId }: Readonly<AssetsTabProps>) {
                     Bien #{index + 1} - {asset.type}
                   </h4>
                   <Button
+                    aria-label="Quitar bien"
                     type="button"
                     variant="destructive"
                     size="sm"
@@ -323,7 +324,12 @@ export function AssetsTab({ caseId }: Readonly<AssetsTabProps>) {
                   {assetValueLabel(assetType)}{' '}
                   <span className="text-red-500">*</span>
                 </Label>
-                <MoneyInput name="value" control={newAssetForm.control} id="value" placeholder="0" />
+                <MoneyInput
+                  name="value"
+                  control={newAssetForm.control}
+                  id="value"
+                  placeholder="0"
+                />
                 {newAssetForm.formState.errors.value && (
                   <p className="text-destructive text-sm">
                     {newAssetForm.formState.errors.value.message}

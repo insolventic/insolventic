@@ -123,13 +123,23 @@ export function CalendarContent() {
             <Card className="lg:col-span-2">
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <Button variant="outline" size="icon" onClick={goToPrevMonth}>
+                  <Button
+                    aria-label="Mes anterior"
+                    variant="outline"
+                    size="icon"
+                    onClick={goToPrevMonth}
+                  >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
                   <CardTitle>
                     {MONTH_NAMES[month - 1]} {year}
                   </CardTitle>
-                  <Button variant="outline" size="icon" onClick={goToNextMonth}>
+                  <Button
+                    aria-label="Mes siguiente"
+                    variant="outline"
+                    size="icon"
+                    onClick={goToNextMonth}
+                  >
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>

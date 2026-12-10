@@ -102,6 +102,11 @@ export function ChangePasswordDialog({
                 className={errors.currentPassword ? 'border-red-500' : ''}
               />
               <button
+                aria-label={
+                  showCurrentPassword
+                    ? 'Ocultar contraseña actual'
+                    : 'Mostrar contraseña actual'
+                }
                 type="button"
                 onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                 className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2"
@@ -132,6 +137,11 @@ export function ChangePasswordDialog({
                 className={errors.newPassword ? 'border-red-500' : ''}
               />
               <button
+                aria-label={
+                  showNewPassword
+                    ? 'Ocultar contraseña nueva'
+                    : 'Mostrar contraseña nueva'
+                }
                 type="button"
                 onClick={() => setShowNewPassword(!showNewPassword)}
                 className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2"
@@ -164,6 +174,11 @@ export function ChangePasswordDialog({
                 className={errors.confirmPassword ? 'border-red-500' : ''}
               />
               <button
+                aria-label={
+                  showConfirmPassword
+                    ? 'Ocultar confirmación de contraseña'
+                    : 'Mostrar confirmación de contraseña'
+                }
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2"

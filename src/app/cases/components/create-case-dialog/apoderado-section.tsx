@@ -155,6 +155,7 @@ export function ApoderadoSection() {
               Apoderado #{index + 1}
             </h4>
             <Button
+              aria-label={`Quitar apoderado ${index + 1}`}
               type="button"
               variant="ghost"
               size="sm"

@@ -130,6 +130,7 @@ export function DependentsTab({ caseId }: Readonly<DependentsTabProps>) {
                 <div className="flex items-center justify-between">
                   <h4 className="font-medium">Beneficiario #{index + 1}</h4>
                   <Button
+                    aria-label="Quitar dependiente"
                     type="button"
                     variant="destructive"
                     size="sm"

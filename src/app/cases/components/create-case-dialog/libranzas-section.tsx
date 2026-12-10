@@ -50,6 +50,7 @@ export function LibranzasSection() {
           <div className="flex items-center justify-between">
             <h4 className="font-medium">Libranza #{index + 1}</h4>
             <Button
+              aria-label={`Quitar libranza ${index + 1}`}
               type="button"
               variant="destructive"
               size="sm"
@@ -107,7 +108,11 @@ export function LibranzasSection() {
               <Label htmlFor={`libranzas.${index}.deductedAmount`}>
                 Suma Descontada
               </Label>
-              <MoneyInput name={`libranzas.${index}.deductedAmount`} control={form.control} id={`libranzas.${index}.deductedAmount`} />
+              <MoneyInput
+                name={`libranzas.${index}.deductedAmount`}
+                control={form.control}
+                id={`libranzas.${index}.deductedAmount`}
+              />
             </div>
 
             <div className="space-y-2">
