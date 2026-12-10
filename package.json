@@ -22,6 +22,7 @@
     "test:db": "jest --config jest.db.config.ts --runInBand",
     "test:golden:update": "node scripts/update-golden.mjs",
     "test:coverage": "jest --coverage",
+    "typecheck:tests": "tsx scripts/tipos-de-tests/trinquete.ts revisar",
     "test:handles": "jest --detectOpenHandles --runInBand",
     "test:e2e": "npx playwright test",
     "test:e2e:ui": "npx playwright test --ui",
