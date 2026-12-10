@@ -65,7 +65,10 @@ const CASE_AJENO = {
   version: 1,
 };
 
-/** Abogado con EDITAR_CASOS y ELIMINAR_CASOS, pero solo sobre los suyos. */
+/**
+ * Abogado con EDITAR_CASOS, CAMBIAR_FASE_CASOS y ELIMINAR_CASOS, pero solo
+ * sobre los suyos: lo que se prueba es la visibilidad por fila, no el permiso.
+ */
 function signInAbogadoAjeno() {
   mockAuthenticateUser.mockResolvedValue({
     user: {
@@ -78,6 +81,7 @@ function signInAbogadoAjeno() {
         P.VIEW_CASES,
         P.VIEW_OWN_CASES,
         P.EDIT_CASES,
+        P.CHANGE_CASE_PHASE,
         P.DELETE_CASES,
       ],
     },
@@ -258,7 +262,12 @@ describe('mutaciones de expediente — visibilidad por fila (GC-A1)', () => {
           email: 'admin@test.com',
           professionalCard: 'TP-001',
           roleName: 'Administrador',
-          permissions: [P.VIEW_CASES, P.VIEW_ALL_CASES, P.EDIT_CASES],
+          permissions: [
+            P.VIEW_CASES,
+            P.VIEW_ALL_CASES,
+            P.EDIT_CASES,
+            P.CHANGE_CASE_PHASE,
+          ],
         },
         tenantId: TENANT.id,
       });
