@@ -353,6 +353,8 @@ describe('updateCase — los obligatorios se comprueban con el tipo guardado', (
       caseNumber: 'CON-2026-001',
       debtorName: 'Ana Torres',
     });
+    // La lectura del tipo guardado, antes de la transacción.
+    mockPrisma.case.findFirst.mockResolvedValue({ type: 'CONCILIATION' });
     mockPrisma.case.update.mockResolvedValue({
       id: 'case-1',
       caseNumber: 'CON-2026-001',
@@ -393,6 +395,33 @@ describe('updateCase — los obligatorios se comprueban con el tipo guardado', (
 
     expect(r.success).toBe(false);
     expect(mockPrisma.case.update).not.toHaveBeenCalled();
+  });
+
+  it('con el tipo guardado en español (filas viejas) también', async () => {
+    mockPrisma.case.findFirst.mockResolvedValue({ type: 'Conciliación' });
+    const r = await updateCase({
+      id: 'case-1',
+      version: 1,
+      concConvocadoId: '  ',
+    } as never);
+
+    expect(r).toEqual({
+      success: false,
+      error: 'Ingrese el número de identificación del convocado',
+    });
+    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+  });
+
+  it('el rechazo no pasa por el catch: no se registra como error', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await updateCase({
+      id: 'case-1',
+      version: 1,
+      concConvocadoName: '',
+    } as never);
+    expect(consola).not.toHaveBeenCalled();
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    consola.mockRestore();
   });
 
   it('un obligatorio que no viene en el payload no se toca: la edición sigue', async () => {

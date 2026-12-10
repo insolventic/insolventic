@@ -1072,6 +1072,25 @@ export async function updateCase(
       tenantId,
     });
 
+    // Los obligatorios de conciliación y apoyo, con el tipo GUARDADO: el
+    // esquema ya los revisó, pero con el `type` que mandó el cliente, y un
+    // payload sin `type` (o con otro) dejaría vaciar el convocado. Se lee
+    // antes de la transacción porque el tipo de un caso no cambia, y se
+    // devuelve sin lanzar: es una respuesta esperada, no un fallo, y no tiene
+    // que llegar a Sentry por el `catch`.
+    const guardado = await prisma.case.findFirst({
+      where: { id: validatedInput.id, tenantId },
+      select: { type: true },
+    });
+    const obligatorioVacio = primerObligatorioIncumplido(
+      validatedInput,
+      caseTypeFilterToColumn(guardado?.type ?? ''),
+      'edicion',
+    );
+    if (obligatorioVacio) {
+      return { success: false, error: obligatorioVacio.mensaje };
+    }
+
     // GC-M2 — solo cuando el payload lo trae: `operatorId` es opcional en la
     // edición y `pre-generation-form` manda ediciones sin él.
     if (validatedInput.operatorId) {
@@ -1217,7 +1236,6 @@ export async function updateCase(
         select: {
           version: true,
           phase: true,
-          type: true,
           filingDate: true,
           createdDate: true,
           ...selectDeCambios,
@@ -1235,18 +1253,6 @@ export async function updateCase(
         throw new Error(
           'Este caso fue modificado por otro usuario. Recargue la página e intente de nuevo.',
         );
-      }
-
-      // Los obligatorios de conciliación y apoyo, con el tipo GUARDADO: el
-      // esquema ya los revisó, pero con el `type` que mandó el cliente, y un
-      // payload sin `type` (o con otro) dejaría vaciar el convocado.
-      const obligatorioVacio = primerObligatorioIncumplido(
-        validatedInput,
-        caseTypeFilterToColumn(current.type ?? ''),
-        'edicion',
-      );
-      if (obligatorioVacio) {
-        throw new Error(obligatorioVacio.mensaje);
       }
 
       // Procesos judiciales: plan de cambios (crear / actualizar / eliminar)
