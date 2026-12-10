@@ -134,8 +134,7 @@ cp .env.example .env
 # 4. Generar cliente Prisma
 npx prisma generate
 
-# 5. Aplicar migraciones (base vacía o ya migrada)
-npm run db:migrate        # prisma migrate dev
+# 5. Base de datos: ver «Base de datos local» abajo (base nueva → db push)
 
 # 6. Seed de datos demo — SOLO contra una base de prueba local
 # (localhost y nombre con e2e/test/smoke; si no, aborta). Ver docs/RUNBOOK.md §7.2
@@ -154,6 +153,33 @@ Aplicación disponible en `http://localhost:3000`.
 > objetos a un comando concreto, así que es la hipótesis, no un hecho). El
 > detalle y su test están en `CLAUDE.md` § Trampas y `docs/ROADMAP.md` §
 > Fase 3.
+
+### Base de datos local
+
+**Base nueva (lo normal para desarrollar).** Un Postgres descartable y el
+esquema con `db push`, igual que `e2e.yml`. `npm run db:migrate` sobre una base
+vacía **no** sirve: por la deriva de arriba, reproducir las migraciones desde
+cero deja afuera tablas y columnas que la app usa.
+
+```bash
+docker run -d --name insolventic-local-pg   -e POSTGRES_USER=insolventic_test -e POSTGRES_PASSWORD=insolventic_test   -e POSTGRES_DB=insolventic_test -p 127.0.0.1:55432:5432 postgres:16-alpine
+
+# En .env (las dos a la misma base local):
+# DATABASE_URL=postgresql://insolventic_test:insolventic_test@127.0.0.1:55432/insolventic_test
+# DIRECT_URL=postgresql://insolventic_test:insolventic_test@127.0.0.1:55432/insolventic_test
+npx prisma db push --skip-generate
+```
+
+- El nombre de la base lleva `test` a propósito: el seed y `npm run test:db` se
+  niegan a correr contra una base que no sea local y de prueba.
+- En Windows, algunos puertos quedan reservados por Hyper-V (`bind: Intento
+de acceso a un socket no permitido`). Si pasa, elegí otro: `netsh interface
+ipv4 show excludedportrange protocol=tcp` lista los rangos tomados.
+- Esa base no tiene historial de migraciones: no le corras `db:migrate`
+  después. Para empezar de cero, `docker rm -f insolventic-local-pg` y repetir.
+
+**Base que ya tiene historial de migraciones** (una restaurada de un respaldo,
+por ejemplo): `npm run db:migrate` (`prisma migrate dev`), nunca `db push`.
 
 ### Cuentas demo (seed)
 
