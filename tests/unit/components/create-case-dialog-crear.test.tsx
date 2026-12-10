@@ -150,7 +150,10 @@ global.ResizeObserver = ResizeObserverMock;
 Element.prototype.scrollTo = function scrollTo() {};
 Element.prototype.scrollIntoView = function scrollIntoView() {};
 
-import { CreateCaseDialog } from '@/app/cases/components/create-case-dialog';
+import {
+  CreateCaseDialog,
+  DESCRIPCION_ALTA_POR_TIPO,
+} from '@/app/cases/components/create-case-dialog';
 import { esperarLecturaDeArchivos } from '../../helpers/lectura-archivos';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -251,6 +254,23 @@ describe('CreateCaseDialog — "Crear Caso" con los datos completos crea', () =>
       ).toHaveLength(0);
     },
   );
+});
+
+describe('CreateCaseDialog — la descripción nombra el tipo de caso', () => {
+  it.each<[Tipo, RegExp]>([
+    ['INSOLVENCY', /caso de insolvencia/],
+    ['CONCILIATION', /caso de conciliación/],
+    ['SUPPORT_AGREEMENT', /acuerdo de apoyo/],
+  ])('%s', async (tipo, esperado) => {
+    render(
+      <CreateCaseDialog open onOpenChange={() => {}} initialType={tipo} />,
+    );
+    await waitFor(() => selectCon('deudor-1'));
+    expect(
+      screen.getByText(DESCRIPCION_ALTA_POR_TIPO[tipo]),
+    ).toBeInTheDocument();
+    expect(DESCRIPCION_ALTA_POR_TIPO[tipo]).toMatch(esperado);
+  });
 });
 
 describe('CreateCaseDialog — documentos adjuntos', () => {

@@ -202,7 +202,7 @@ export function DebtorManagement({ debtors }: Readonly<DebtorManagementProps>) {
             <div>
               <CardTitle>Lista de Deudores</CardTitle>
               <CardDescription>
-                Personas naturales en proceso de insolvencia
+                Personas naturales que solicitan un trámite en el centro
               </CardDescription>
             </div>
             <Button

@@ -10,7 +10,7 @@ export default function CasesLoading() {
         </div>
         <p className="text-muted-foreground text-sm">Cargando casos...</p>
         <div className="text-muted-foreground text-xs">
-          Obteniendo información de casos de insolvencia
+          Obteniendo información de los expedientes
         </div>
       </div>
     </div>
