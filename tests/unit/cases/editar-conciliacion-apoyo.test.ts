@@ -327,6 +327,84 @@ describe('updateCase — el payload decide si la columna cambia', () => {
   });
 });
 
+describe('updateCase — los obligatorios se comprueban con el tipo guardado', () => {
+  // El esquema revisa los obligatorios con el `type` del payload, que en la
+  // edición lo manda el cliente. Sin la comprobación con el tipo guardado, un
+  // payload sin `type` (o con otro) vaciaba el convocado de una conciliación.
+  beforeEach(() => {
+    resetAllMocks();
+    mockPrisma.user.findFirst.mockResolvedValue({ id: 'user-del-centro' });
+    mockPrisma.debtor.findFirst.mockResolvedValue({ id: 'debtor-1' });
+    jest.clearAllMocks();
+    mockAuthenticateUser.mockResolvedValue({
+      user: {
+        id: 'user-1',
+        name: 'Operadora',
+        permissions: [P.EDITAR_CASOS, P.VER_TODOS_CASOS],
+      },
+      tenantId: 'tenant-1',
+    });
+    mockPrisma.case.findUnique.mockResolvedValue({
+      id: 'case-1',
+      tenantId: 'tenant-1',
+      version: 1,
+      type: 'CONCILIATION',
+      debtorId: 'debtor-1',
+      caseNumber: 'CON-2026-001',
+      debtorName: 'Ana Torres',
+    });
+    mockPrisma.case.update.mockResolvedValue({
+      id: 'case-1',
+      caseNumber: 'CON-2026-001',
+      debtorName: 'Ana Torres',
+      type: 'CONCILIATION',
+      totalDebt: 0,
+      creditors: 0,
+      phase: 'Inicial',
+      createdDate: new Date(),
+      operatorId: 'user-1',
+      tenantId: 'tenant-1',
+    });
+  });
+
+  it('sin type, no deja vaciar el convocado de una conciliación', async () => {
+    const r = await updateCase({
+      id: 'case-1',
+      version: 1,
+      concConvocadoName: '',
+    } as never);
+
+    expect(r).toEqual({
+      success: false,
+      error: 'Ingrese el nombre o la razón social del convocado',
+    });
+    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+  });
+
+  it('con otro type, tampoco', async () => {
+    // El mensaje no se fija: con el tipo inmutable (#253) el rechazo llega
+    // antes y dice otra cosa. Lo que importa es que no se escribe nada.
+    const r = await updateCase({
+      id: 'case-1',
+      version: 1,
+      type: 'INSOLVENCY',
+      concConvocadoName: '',
+    } as never);
+
+    expect(r.success).toBe(false);
+    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+  });
+
+  it('un obligatorio que no viene en el payload no se toca: la edición sigue', async () => {
+    await updateCase({
+      id: 'case-1',
+      version: 1,
+      concConvocadoCiudad: 'Cali',
+    } as never);
+    expect(mockPrisma.case.update).toHaveBeenCalledTimes(1);
+  });
+});
+
 /**
  * El hallazgo que salió al escribir los tests de arriba, y que era peor que A1.
  *

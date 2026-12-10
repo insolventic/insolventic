@@ -9,7 +9,10 @@
  *
  * Las reglas viven aquí y se aplican igual en el cliente (resolver del alta y
  * de la edición) y en el servidor (`createCase` y `updateCase`): un POST
- * directo a la action no las salta.
+ * directo a la action no las salta. El esquema decide por el `type` que llega
+ * en el payload; en la edición ese dato lo manda el cliente, así que
+ * `updateCase` vuelve a comprobar con el tipo guardado del caso
+ * (`primerObligatorioIncumplido`).
  *
  * Alta: el campo tiene que venir con texto.
  * Edición: solo se rechaza el campo que llega vacío. Uno que no llega no se
@@ -75,6 +78,22 @@ export function cumpleObligatorio(
   const valor = leer(datos, campo);
   if (modo === 'edicion' && valor === undefined) return true;
   return typeof valor === 'string' && valor.trim().length > 0;
+}
+
+/**
+ * El primer obligatorio del tipo que los datos no cumplen, o `null`. Un tipo
+ * sin obligatorios (insolvencia, o uno desconocido) siempre cumple.
+ */
+export function primerObligatorioIncumplido(
+  datos: unknown,
+  tipo: string,
+  modo: ModoDeValidacion,
+): CampoObligatorio | null {
+  const campos =
+    OBLIGATORIOS_POR_TIPO[tipo as keyof typeof OBLIGATORIOS_POR_TIPO];
+  return (
+    campos?.find(({ campo }) => !cumpleObligatorio(datos, campo, modo)) ?? null
+  );
 }
 
 /**

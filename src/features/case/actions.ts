@@ -56,6 +56,7 @@ import {
   formatValidationErrors,
   smmlvYearForCase,
 } from './validation-rules';
+import { primerObligatorioIncumplido } from './obligatorios-por-tipo';
 import { createNotificationForAction } from '@/features/notification/actions';
 import { createAuditLog } from '@/features/audit-log/registro';
 import {
@@ -1216,6 +1217,7 @@ export async function updateCase(
         select: {
           version: true,
           phase: true,
+          type: true,
           filingDate: true,
           createdDate: true,
           ...selectDeCambios,
@@ -1233,6 +1235,18 @@ export async function updateCase(
         throw new Error(
           'Este caso fue modificado por otro usuario. Recargue la página e intente de nuevo.',
         );
+      }
+
+      // Los obligatorios de conciliación y apoyo, con el tipo GUARDADO: el
+      // esquema ya los revisó, pero con el `type` que mandó el cliente, y un
+      // payload sin `type` (o con otro) dejaría vaciar el convocado.
+      const obligatorioVacio = primerObligatorioIncumplido(
+        validatedInput,
+        caseTypeFilterToColumn(current.type ?? ''),
+        'edicion',
+      );
+      if (obligatorioVacio) {
+        throw new Error(obligatorioVacio.mensaje);
       }
 
       // Procesos judiciales: plan de cambios (crear / actualizar / eliminar)
