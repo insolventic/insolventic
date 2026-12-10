@@ -42,7 +42,7 @@ suite por el número de workers.
 
 **CI:** `npx jest --ci` se ejecuta en `pr.yml` en cada pull request contra `dev` o `main` (solo dos ramas de larga vida — ver `ARQUITECTURA.md` §8; `stg` no existe en el workflow actual). `npm run test:db` corre en `e2e.yml`, que ya tiene el servicio de Postgres.
 
-**Tipos de los tests (`npm run typecheck:tests`).** `tsconfig.json` excluye `tests/`, así que Jest (que no type-chequea) era lo único que los miraba. `tsconfig.tests.json` los incluye, y `scripts/tipos-de-tests/trinquete.ts` lo corre en `pr.yml` como trinquete: al medirlo, el 2026-12-09, había 135 errores en ~40 archivos (`linea-base.json`), que se toleran; ningún archivo puede sumar errores, y un test nuevo entra sin ninguno. Al arreglar errores, `npx tsx scripts/tipos-de-tests/trinquete.ts actualizar` baja la línea base; no se usa para subirla. Necesita `NODE_OPTIONS=--max-old-space-size=6144`.
+**Tipos de los tests (`npm run typecheck:tests`).** `tsconfig.json` excluye `tests/`, así que Jest (que no type-chequea) era lo único que los miraba. `tsconfig.tests.json` los incluye, y `scripts/tipos-de-tests/trinquete.ts` lo corre en `pr.yml` como trinquete: al medirlo, el 2026-12-09, había 135 errores en ~40 archivos, y el 2026-12-10 quedaron 109 (`linea-base.json`), que se toleran; ningún archivo puede sumar errores, y un test nuevo entra sin ninguno. Al arreglar errores, `npx tsx scripts/tipos-de-tests/trinquete.ts actualizar` baja la línea base; se niega a subirla salvo con `--permitir-subir`, a propósito y con el diff de `linea-base.json` a la vista. Necesita `NODE_OPTIONS=--max-old-space-size=6144`.
 
 ### 2.1 Tests contra Postgres real (`npm run test:db`)
 

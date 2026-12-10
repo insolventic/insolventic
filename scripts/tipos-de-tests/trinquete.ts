@@ -11,8 +11,11 @@
  *  - `revisar` (lo corre el CI): falla si un archivo tiene MÁS errores que en
  *    `linea-base.json`, o si aparece con errores un archivo que no está ahí.
  *    Si alguno bajó, lo dice para que se actualice la línea base.
- *  - `actualizar`: reescribe la línea base con lo de hoy. Solo se usa para
- *    bajarla; subirla a mano para que pase el CI es justo lo que esto evita.
+ *  - `actualizar`: reescribe la línea base con lo de hoy, solo para BAJARLA.
+ *    Se niega si algún archivo sube o aparece uno nuevo: subirla para que pase
+ *    el CI es justo lo que esto evita. Si de verdad hace falta (un cambio de
+ *    tipos en `src/` que no se puede arreglar en el mismo PR), se pasa
+ *    `--permitir-subir` y el diff de `linea-base.json` queda a la vista.
  *
  * Uso:
  *   npx tsx scripts/tipos-de-tests/trinquete.ts revisar
@@ -150,6 +153,18 @@ if (require.main === module) {
     if (actual['']) {
       process.stderr.write(
         `::error::tsc informó ${actual['']} errores de configuración: no se actualiza la línea base.\n${corrida.salida.slice(-2000)}\n`,
+      );
+      process.exit(1);
+    }
+    const { empeoraron } = comparar(leerLineaBase(), actual);
+    if (empeoraron.length > 0 && !process.argv.includes('--permitir-subir')) {
+      for (const e of empeoraron) {
+        process.stderr.write(
+          `::error::Subiría la línea base en ${e.archivo}: ${e.antes} → ${e.ahora}\n`,
+        );
+      }
+      process.stderr.write(
+        '«actualizar» solo baja la línea base. Arregle esos errores, o pase --permitir-subir a propósito.\n',
       );
       process.exit(1);
     }
