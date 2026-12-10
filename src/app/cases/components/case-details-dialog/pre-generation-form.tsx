@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 
 import type { CaseWithRelations } from '@/features/case/schemas';
 import { updateCase } from '@/features/case/actions';
+import { logger } from '@/lib/logger';
 
 interface PreGenerationFormProps {
   caseData: CaseWithRelations;
@@ -105,7 +106,9 @@ export function PreGenerationForm({
       }
     } catch (error) {
       toast.error('Error al guardar los datos');
-      console.error(error);
+      logger.error('Falló el guardado de los datos previos a generar', error, {
+        action: 'pre-generation-form',
+      });
     } finally {
       setSaving(false);
     }

@@ -24,6 +24,7 @@ import {
   getRateLimitKey,
   RATE_LIMIT_CONFIGS,
 } from '@/lib/rate-limit';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -335,7 +336,9 @@ export async function getPaymentSchedule(caseId: string): Promise<{
   } catch (error) {
     const denegado = respuestaDeAccesoDenegado(error);
     if (denegado) return denegado;
-    console.error('Error getting payment schedule:', error);
+    registrarErrorDeAction('Error getting payment schedule', error, {
+      action: 'get-payment-schedule',
+    });
     return {
       success: false,
       error:
@@ -477,7 +480,9 @@ export async function generatePaymentSchedule(caseId: string): Promise<{
   } catch (error) {
     const denegado = respuestaDeAccesoDenegado(error);
     if (denegado) return denegado;
-    console.error('Error generating payment schedule:', error);
+    registrarErrorDeAction('Error generating payment schedule', error, {
+      action: 'generate-payment-schedule',
+    });
     return {
       success: false,
       error:
@@ -598,7 +603,9 @@ export async function markPaymentPaid(
   } catch (error) {
     const denegado = respuestaDeAccesoDenegado(error);
     if (denegado) return denegado;
-    console.error('Error marking payment paid:', error);
+    registrarErrorDeAction('Error marking payment paid', error, {
+      action: 'mark-payment-paid',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al registrar pago',
@@ -730,7 +737,9 @@ export async function registerPayment(
   } catch (error) {
     const denegado = respuestaDeAccesoDenegado(error);
     if (denegado) return denegado;
-    console.error('Error registering payment:', error);
+    registrarErrorDeAction('Error registering payment', error, {
+      action: 'register-payment',
+    });
     return {
       success: false,
       error:
@@ -821,7 +830,9 @@ export async function uploadPaymentReceipt(
   } catch (error) {
     const denegado = respuestaDeAccesoDenegado(error);
     if (denegado) return denegado;
-    console.error('Error uploading receipt:', error);
+    registrarErrorDeAction('Error uploading receipt', error, {
+      action: 'upload-payment-receipt',
+    });
     return {
       success: false,
       error:
@@ -897,7 +908,9 @@ export async function getPaymentHistory(caseId: string): Promise<{
   } catch (error) {
     const denegado = respuestaDeAccesoDenegado(error);
     if (denegado) return denegado;
-    console.error('Error getting payment history:', error);
+    registrarErrorDeAction('Error getting payment history', error, {
+      action: 'get-payment-history',
+    });
     return {
       success: false,
       error: 'Error al obtener historial de pagos',
@@ -989,7 +1002,9 @@ export async function getPaymentTrackingReport(
       },
     };
   } catch (error) {
-    console.error('Error getting payment tracking report:', error);
+    registrarErrorDeAction('Error getting payment tracking report', error, {
+      action: 'get-payment-tracking-report',
+    });
     return {
       success: false,
       error: 'Error al obtener reporte de pagos',
@@ -1024,7 +1039,9 @@ export async function getOverduePayments(): Promise<{
 
     return { success: true, data: { count } };
   } catch (error) {
-    console.error('Error getting overdue payments:', error);
+    registrarErrorDeAction('Error getting overdue payments', error, {
+      action: 'get-overdue-payments',
+    });
     return { success: false, error: 'Error al obtener pagos vencidos' };
   }
 }
@@ -1085,7 +1102,9 @@ export async function getCasesForPayment(): Promise<{
         })),
     };
   } catch (error) {
-    console.error('Error getting cases for payment:', error);
+    registrarErrorDeAction('Error getting cases for payment', error, {
+      action: 'get-cases-for-payment',
+    });
     return { success: false, error: 'Error al obtener casos' };
   }
 }
@@ -1186,7 +1205,9 @@ export async function getCasePaymentSummaries(): Promise<{
 
     return { success: true, data };
   } catch (error) {
-    console.error('Error getting case payment summaries:', error);
+    registrarErrorDeAction('Error getting case payment summaries', error, {
+      action: 'get-case-payment-summaries',
+    });
     return { success: false, error: 'Error al obtener resúmenes' };
   }
 }
@@ -1337,7 +1358,9 @@ export async function exportPaymentTrackingToExcel(
   } catch (error) {
     const denegado = respuestaDeAccesoDenegado(error);
     if (denegado) return denegado;
-    console.error('Error exporting payment tracking:', error);
+    registrarErrorDeAction('Error exporting payment tracking', error, {
+      action: 'export-payment-tracking-to-excel',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al exportar pagos',

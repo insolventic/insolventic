@@ -38,27 +38,36 @@ const eslintConfig = [
     ],
   },
   {
-    // `no-console` donde YA se migro al logger (H-4 / R-2).
-    //
-    // Por que no es global: quedan ~250 `console.*` en el resto de src/, asi
-    // que la regla a nivel de proyecto dejaria `npm run lint` en rojo y el
-    // invariante del proyecto es 0 warnings. La lista crece a medida que cada
-    // modulo se migra, y asi lo migrado no se puede desmigrar sin que el lint
-    // avise.
-    //
-    // Pendientes de sumar a esta lista, cada uno con su PR:
-    //   - src/hooks/use-session-timeout.ts y
-    //     src/components/auth/session-timeout-provider.tsx (rama
-    //     fix/session-timeout-sin-console)
-    //   - src/lib/google-drive.ts (rama fix/retry-drive)
-    //   - src/features/document/actions.ts (46 llamadas) y
-    //     actions-generation.ts (9): no entraron todavia.
-    //
-    // src/scripts/** queda exceptuado a proposito: son scripts de linea de
-    // comandos, donde la consola ES la salida del programa.
-    files: ['src/lib/email.ts', 'src/lib/html-to-pdf.ts'],
+    // `no-console` en todo src/: los registros van por `logger`
+    // (src/lib/logger.ts, CLAUDE.md «Logger Pattern»). Antes era una lista
+    // de archivos ya migrados; desde el 2026-12-09 es global y lo que queda
+    // fuera tiene su porqué abajo.
+    files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-console': 'error',
+    },
+  },
+  {
+    // Excepciones a `no-console`:
+    //  - logger.ts: es el que escribe en la consola.
+    //  - src/scripts/** y src/prisma/seed.ts, reset.ts: programas de línea
+    //    de comandos, donde la consola ES la salida.
+    //  - Los cinco de documentos y casos: los toca el PR #252 (trazabilidad
+    //    de plantillas), que estaba abierto al migrar el resto. Se migran
+    //    después de mergearlo, y se sacan de esta lista en el mismo cambio.
+    files: [
+      'src/lib/logger.ts',
+      'src/scripts/**',
+      'src/prisma/seed.ts',
+      'src/prisma/reset.ts',
+      'src/features/document/actions.ts',
+      'src/features/document/actions-generation.ts',
+      'src/features/document/storage-helpers.ts',
+      'src/features/case/actions.ts',
+      'src/app/cases/components/case-details-dialog/documents-section.tsx',
+    ],
+    rules: {
+      'no-console': 'off',
     },
   },
   {

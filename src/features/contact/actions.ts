@@ -17,6 +17,7 @@ import {
 } from './schemas';
 
 import type { Contact, ContactWithCreditor } from './schemas';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 export async function getAllContacts(): Promise<{
   success: boolean;
@@ -49,7 +50,9 @@ export async function getAllContacts(): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error fetching contacts:', error);
+    registrarErrorDeAction('Error fetching contacts', error, {
+      action: 'get-all-contacts',
+    });
     return {
       success: false,
       error:
@@ -94,7 +97,9 @@ export async function getContactById(id: string): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error fetching contact:', error);
+    registrarErrorDeAction('Error fetching contact', error, {
+      action: 'get-contact-by-id',
+    });
     return {
       success: false,
       error:
@@ -149,7 +154,9 @@ export async function addContactToCreditor(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error creating contact:', error);
+    registrarErrorDeAction('Error creating contact', error, {
+      action: 'add-contact-to-creditor',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al crear contacto',
@@ -204,7 +211,9 @@ export async function updateContact(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error updating contact:', error);
+    registrarErrorDeAction('Error updating contact', error, {
+      action: 'update-contact',
+    });
     return {
       success: false,
       error:
@@ -258,7 +267,9 @@ export async function deleteContact(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error deleting contact:', error);
+    registrarErrorDeAction('Error deleting contact', error, {
+      action: 'delete-contact',
+    });
     return {
       success: false,
       error:

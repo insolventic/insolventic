@@ -23,6 +23,7 @@ import {
   type NotificationType,
   type CrudNotificationType,
 } from './schemas';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 export async function getNotifications(
   input: z.infer<typeof getNotificationsInputSchema> = {
@@ -104,7 +105,9 @@ export async function getNotifications(
 
     return { success: true, data: result };
   } catch (error) {
-    console.error('Error getting notifications:', error);
+    registrarErrorDeAction('Error getting notifications', error, {
+      action: 'get-notifications',
+    });
     return {
       success: false,
       error:
@@ -165,7 +168,9 @@ export async function deleteNotification(
     const result = deleteNotificationOutputSchema.parse({ success: true });
     return { success: true, data: result };
   } catch (error) {
-    console.error('Error deleting notification:', error);
+    registrarErrorDeAction('Error deleting notification', error, {
+      action: 'delete-notification',
+    });
     return {
       success: false,
       error:
@@ -221,7 +226,9 @@ export async function markAsRead(notificationId: string): Promise<{
 
     return { success: true };
   } catch (error) {
-    console.error('Error marking notification as read:', error);
+    registrarErrorDeAction('Error marking notification as read', error, {
+      action: 'mark-as-read',
+    });
     return {
       success: false,
       error:
@@ -249,7 +256,9 @@ export async function markAllAsRead(): Promise<{
 
     return { success: true };
   } catch (error) {
-    console.error('Error marking all notifications as read:', error);
+    registrarErrorDeAction('Error marking all notifications as read', error, {
+      action: 'mark-all-as-read',
+    });
     return {
       success: false,
       error:
@@ -310,7 +319,9 @@ export async function getNotificationStats(
 
     return { success: true, data: result };
   } catch (error) {
-    console.error('Error getting notification stats:', error);
+    registrarErrorDeAction('Error getting notification stats', error, {
+      action: 'get-notification-stats',
+    });
     return {
       success: false,
       error:
@@ -495,7 +506,11 @@ export async function createNotificationForAction(
           });
         }
       } catch (error) {
-        console.error('Error sending admin notification email:', error);
+        registrarErrorDeAction(
+          'Error sending admin notification email',
+          error,
+          { action: 'create-notification-for-action' },
+        );
       }
     })();
   }
