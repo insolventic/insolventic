@@ -240,5 +240,6 @@ export function buildSessionPayload(user: typeof ADMIN_USER) {
     tenantId: TENANT.slug,
     tenantName: TENANT.name,
     lastLogin: new Date(),
+    tokenVersion: 0,
   };
 }
