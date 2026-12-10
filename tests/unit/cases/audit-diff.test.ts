@@ -67,9 +67,9 @@ describe('audit-diff — qué cambió en una edición (GC-M4)', () => {
       // El formulario manda la cadena; la base guarda el DateTime anclado al
       // mediodía UTC (ver date-colombia.ts). Comparar el instante completo
       // marcaría cambio en CADA edición.
-      expect(mismoValor(new Date('2026-03-15T12:00:00.000Z'), '2026-03-15')).toBe(
-        true,
-      );
+      expect(
+        mismoValor(new Date('2026-03-15T12:00:00.000Z'), '2026-03-15'),
+      ).toBe(true);
     });
 
     it('un ISO completo y su parte de fecha son iguales', () => {

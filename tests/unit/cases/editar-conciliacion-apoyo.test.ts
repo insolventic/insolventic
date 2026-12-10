@@ -260,6 +260,7 @@ describe('updateCase — el payload decide si la columna cambia', () => {
       id: 'case-1',
       tenantId: 'tenant-1',
       version: 1,
+      type: 'CONCILIATION',
       debtorId: 'debtor-1',
       caseNumber: 'CON-2026-001',
       debtorName: 'Ana Torres',
@@ -317,6 +318,17 @@ describe('updateCase — el payload decide si la columna cambia', () => {
   });
 
   it('lo mismo para los campos de acuerdo de apoyo', async () => {
+    // El caso es de apoyo: la edición no cambia el tipo, así que la fila leída
+    // tiene que ser del mismo tipo que el payload.
+    mockPrisma.case.findUnique.mockResolvedValue({
+      id: 'case-1',
+      tenantId: 'tenant-1',
+      version: 1,
+      type: 'SUPPORT_AGREEMENT',
+      debtorId: 'debtor-1',
+      caseNumber: 'APOYO-000001',
+      debtorName: 'Ana Torres',
+    });
     await updateCase({
       ...payloadBase,
       type: 'SUPPORT_AGREEMENT',
