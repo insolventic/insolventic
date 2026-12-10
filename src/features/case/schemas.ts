@@ -50,12 +50,11 @@ const decimalToNumber = z.any().transform((val) => {
  * `montoOpcional()` para los campos que pueden quedar vacíos; `montoRequerido`
  * para los que no.
  */
-const entradaDeMonto = z.union([
-  z.string(),
-  z.number(),
-  z.null(),
-  z.undefined(),
-]);
+// `.optional()` y no un `z.undefined()` dentro de la unión: desde zod 4.6 una
+// clave AUSENTE del objeto solo se acepta si el esquema se declara opcional;
+// con `z.undefined()` en la unión, un payload sin el campo fallaba con
+// «expected nonoptional» (lo atrapan 85 tests al actualizar zod).
+const entradaDeMonto = z.union([z.string(), z.number(), z.null()]).optional();
 
 export const montoOpcional = () =>
   entradaDeMonto.transform(parsearMonto).pipe(z.number().min(0).optional());
