@@ -144,7 +144,15 @@ if (require.main === module) {
   const total = Object.values(actual).reduce((a, b) => a + b, 0);
 
   if (modo === 'actualizar') {
-    delete actual[''];
+    // Un error de configuración (sin archivo: falta el tsconfig, una opción
+    // inválida) no es deuda de un test: con él no hay conteo en que confiar,
+    // y borrar la clave dejaba la línea base en `{}` con salida 0.
+    if (actual['']) {
+      process.stderr.write(
+        `::error::tsc informó ${actual['']} errores de configuración: no se actualiza la línea base.\n${corrida.salida.slice(-2000)}\n`,
+      );
+      process.exit(1);
+    }
     fs.writeFileSync(RUTA_LINEA_BASE, `${JSON.stringify(actual, null, 2)}\n`);
     process.stdout.write(`Línea base: ${total} errores.\n`);
   } else if (modo === 'revisar') {
