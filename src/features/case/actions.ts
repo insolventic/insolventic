@@ -26,7 +26,7 @@ import {
 // `new Date()` ancla a medianoche UTC y por tanto se imprimen un día antes en
 // hora de Colombia. `parseDateOnly` las ancla al mediodía UTC.
 import { parseDateOnly } from '@/lib/date-colombia';
-import { CASO_ACTIVO, incluyendoPapelera } from '@/lib/papelera';
+import { CASO_ACTIVO } from '@/lib/papelera';
 import { parseTasaInteres, parseFechaCredito } from './datos-desconocidos';
 import { filasApoderadoDesdeFormulario } from './apoderado-acreedor';
 // GC-A1: el permiso (`EDITAR_CASOS`) dice QUÉ puede hacer el rol; esto dice
@@ -81,6 +81,7 @@ import {
 } from '@/features/document/generation-request';
 import { generatePaymentSchedule } from '@/features/payment/actions';
 import { parsearMonto } from './monto';
+import { conNumeroDeCasoLibre } from './numeracion';
 import {
   columnasDeProceso,
   documentoCitaProcesos,
@@ -580,38 +581,6 @@ export async function createCase(
     const gastoDelDeudor =
       gastos.enviado && gastos.detalle ? gastos.detalle.total : monthlyExpenses;
 
-    let finalCaseNumber = caseNumber;
-    if (!finalCaseNumber) {
-      // Service-specific prefix so case numbers are visually distinguishable.
-      const caseTypeForNumber =
-        (rest as { type?: string }).type ?? 'INSOLVENCY';
-      const prefix =
-        caseTypeForNumber === 'CONCILIATION'
-          ? 'CONC'
-          : caseTypeForNumber === 'SUPPORT_AGREEMENT'
-            ? 'APOYO'
-            : 'INSOL';
-
-      // Last case of the SAME prefix — sequences are independent per service.
-      // `incluyendoPapelera`: el número de un caso en la papelera sigue
-      // ocupado (único `[caseNumber, tenantId]`). Sin esto, si el último caso
-      // está en la papelera la extensión lo ocultaría y se repetiría su número.
-      const lastCase = await prisma.case.findFirst({
-        where: {
-          tenantId,
-          caseNumber: { startsWith: `${prefix}-` },
-          ...incluyendoPapelera,
-        },
-        orderBy: { createdDate: 'desc' },
-        select: { caseNumber: true },
-      });
-
-      const lastNumber = lastCase?.caseNumber
-        ? parseInt(lastCase.caseNumber.split('-')[1]) || 0
-        : 0;
-      finalCaseNumber = `${prefix}-${(lastNumber + 1).toString().padStart(6, '0')}`;
-    }
-
     const debtor = await prisma.debtor.findUnique({
       where: {
         id: debtorId,
@@ -715,251 +684,275 @@ export async function createCase(
     // timeout generoso a proposito: el tope legal son 150 acreedores y cada uno
     // puede implicar buscar o crear su Creditor, asi que los 5 s por defecto de
     // Prisma se quedan cortos en los expedientes grandes.
-    const newCase = await prisma.$transaction(
-      async (tx) => {
-        const created = await tx.case.create({
-          data: {
-            ...safeRest,
-            tramite: autoTramite,
-            debtorId,
-            caseNumber: finalCaseNumber,
-            debtorName: debtor.name,
-            tenantId,
-            // C-1: la fase inicial no es negociable desde el cliente. Antes era
-            // `rest.phase ?? 'Inicial'`, así que se podía crear un expediente ya
-            // en "Acuerdo aprobado", saltándose admisión, negociación y toda su
-            // documentación. Todo avance pasa ahora por `updateCasePhase`.
-            phase: INITIAL_CASE_PHASE,
-            hearingDate: parseDateOnly(hearingDate),
-            filingDate: parseDateOnly(filingDate),
-            designationDate: parseDateOnly(designationDate),
-            positionAcceptanceDate: parseDateOnly(positionAcceptanceDate),
-            inadmissionDate: parseDateOnly(inadmissionDate),
-            admissionDate: parseDateOnly(admissionDate),
-            firstHearingDate: parseDateOnly(firstHearingDate),
-            suspensionDate: parseDateOnly(suspensionDate),
-            resultDeliveryDate: parseDateOnly(resultDeliveryDate),
-            resultDate: parseDateOnly(resultDate),
-            paymentStartDate: parseDateOnly(paymentStartDate),
-            agreementValidityDate: parseDateOnly(agreementValidityDate),
-            failureDate: parseDateOnly(failureDate),
-            concFechaSolicitud: parseDateOnly(concFechaSolicitud),
-            concFechaCitacion: parseDateOnly(concFechaCitacion),
-            concFechaDesistimiento: parseDateOnly(concFechaDesistimiento),
-            monthlyPaymentAmount: monthlyPaymentAmount ?? null,
-            variablePayment: variablePayment ?? null,
-            capitalReductionPercent: capitalReductionPercent ?? null,
-            // Formulario definitivo date conversions
-            fechaCesacionPagos: parseDateOnly(fechaCesacionPagos),
-            propuestaFechaInicioPago: parseDateOnly(propuestaFechaInicioPago),
-            fechaRadicacion: parseDateOnly(fechaRadicacion),
-            ...(gastos.enviado &&
-              gastos.detalle && {
-                gastosMensualesDetalle: gastos.detalle,
-                totalGastosMensuales: gastos.detalle.total,
-              }),
-            // Note: debts, assets, and other relations are created separately after case creation
-            assets:
-              assets && assets.length > 0
-                ? {
-                    create: assets.map((asset: AssetData) => ({
-                      name: asset.name,
-                      type: asset.type,
-                      value: parsearMonto(asset.value) ?? 0,
-                      description: asset.description,
-                      tenantId,
-                      // Real estate specific
-                      propertyType: asset.propertyType,
-                      address: asset.address,
-                      registrationNumber: asset.registrationNumber,
-                      encumbrance: asset.encumbrance,
-                      affectation: asset.affectation,
-                      precautionaryMeasure: asset.precautionaryMeasure,
-                      proofDocument: asset.proofDocument,
-                      isFamilyHome: asset.isFamilyHome,
-                      isInalienablePatrimony: asset.isInalienablePatrimony,
-                      hasPendingFinesOrTaxes: asset.hasPendingFinesOrTaxes,
-                      // Vehicle specific
-                      brand: asset.brand,
-                      model: asset.model,
-                      condition: asset.condition,
-                      licensePlate: asset.licensePlate,
-                      transitAuthority: asset.transitAuthority,
-                      guaranteeInFavorOf: asset.guaranteeInFavorOf,
-                      guaranteeAmount: asset.guaranteeAmount
-                        ? (parsearMonto(asset.guaranteeAmount) ?? null)
-                        : null,
-                      material: asset.material,
-                    })),
-                  }
-                : undefined,
-            libranzas:
-              libranzas && libranzas.length > 0
-                ? {
-                    create: libranzas.map((libranza: LibranzaData) => ({
-                      payerName: libranza.payerName,
-                      payerAddress: libranza.payerAddress,
-                      payerEmail: libranza.payerEmail,
-                      payerPhone: libranza.payerPhone,
-                      deductedAmount:
-                        parsearMonto(libranza.deductedAmount) ?? 0,
-                      productAndCreditor: libranza.productAndCreditor,
-                      tenantId,
-                    })),
-                  }
-                : undefined,
-            suspendedServices:
-              suspendedServices && suspendedServices.length > 0
-                ? {
-                    create: suspendedServices.map(
-                      (service: SuspendedServiceData) => ({
-                        creditorName: service.creditorName,
-                        address: service.address,
-                        email: service.email,
-                        phone: service.phone,
-                        suspendedProduct: service.suspendedProduct,
-                        amountOwed: parsearMonto(service.amountOwed) ?? 0,
-                        tenantId,
-                      }),
-                    ),
-                  }
-                : undefined,
-            dependents:
-              dependents && dependents.length > 0
-                ? {
-                    create: dependents.map((dependent: DependentData) => ({
-                      name: dependent.name,
-                      age: parseInt(dependent.age.toString()),
-                      relationship: dependent.relationship,
-                      tenantId,
-                    })),
-                  }
-                : undefined,
-            legalProcesses:
-              legalProcesses && legalProcesses.length > 0
-                ? {
-                    // Mismas columnas que la edición (procesos-judiciales.ts).
-                    create: legalProcesses.map((process: LegalProcessData) => ({
-                      ...columnasDeProceso(process),
-                      tenantId,
-                    })),
-                  }
-                : undefined,
-            // Apoderados (Sección XI): lista completa en la tabla nueva + espejo del
-            // principal en las 8 columnas escalares (solo si vienen vacías).
-            apoderados: buildApoderadosCreate(apoderados, tenantId),
-            ...mirrorPrincipalApoderado(apoderados, rest),
-          },
-        });
-
-        // Las deudas van en el mismo `tx`: o entra el expediente completo o no
-        // entra nada.
-        if (debts && debts.length > 0) {
-          for (const debt of debts) {
-            // Find or create creditor by name
-            let creditorId = debt.creditorId;
-
-            if (!creditorId || creditorId === 'PENDING') {
-              const creditorName = debt.creditor || 'Acreedor sin nombre';
-
-              // Try to find existing creditor by name
-              let existingCreditor = await tx.creditor.findFirst({
-                where: {
-                  name: creditorName,
+    //
+    // El número se elige dentro de `conNumeroDeCasoLibre`: si otra alta
+    // simultánea del mismo tipo se lleva el mismo número, esta transacción
+    // choca con el índice único, se deshace entera y se reintenta con el
+    // siguiente (numeracion.ts).
+    const { resultado: newCase, numero: finalCaseNumber } =
+      await conNumeroDeCasoLibre({
+        tenantId,
+        tipo: (rest as { type?: string }).type,
+        numeroManual: caseNumber,
+        crear: (numeroDeCaso) =>
+          prisma.$transaction(
+            async (tx) => {
+              const created = await tx.case.create({
+                data: {
+                  ...safeRest,
+                  tramite: autoTramite,
+                  debtorId,
+                  caseNumber: numeroDeCaso,
+                  debtorName: debtor.name,
                   tenantId,
+                  // C-1: la fase inicial no es negociable desde el cliente. Antes era
+                  // `rest.phase ?? 'Inicial'`, así que se podía crear un expediente ya
+                  // en "Acuerdo aprobado", saltándose admisión, negociación y toda su
+                  // documentación. Todo avance pasa ahora por `updateCasePhase`.
+                  phase: INITIAL_CASE_PHASE,
+                  hearingDate: parseDateOnly(hearingDate),
+                  filingDate: parseDateOnly(filingDate),
+                  designationDate: parseDateOnly(designationDate),
+                  positionAcceptanceDate: parseDateOnly(positionAcceptanceDate),
+                  inadmissionDate: parseDateOnly(inadmissionDate),
+                  admissionDate: parseDateOnly(admissionDate),
+                  firstHearingDate: parseDateOnly(firstHearingDate),
+                  suspensionDate: parseDateOnly(suspensionDate),
+                  resultDeliveryDate: parseDateOnly(resultDeliveryDate),
+                  resultDate: parseDateOnly(resultDate),
+                  paymentStartDate: parseDateOnly(paymentStartDate),
+                  agreementValidityDate: parseDateOnly(agreementValidityDate),
+                  failureDate: parseDateOnly(failureDate),
+                  concFechaSolicitud: parseDateOnly(concFechaSolicitud),
+                  concFechaCitacion: parseDateOnly(concFechaCitacion),
+                  concFechaDesistimiento: parseDateOnly(concFechaDesistimiento),
+                  monthlyPaymentAmount: monthlyPaymentAmount ?? null,
+                  variablePayment: variablePayment ?? null,
+                  capitalReductionPercent: capitalReductionPercent ?? null,
+                  // Formulario definitivo date conversions
+                  fechaCesacionPagos: parseDateOnly(fechaCesacionPagos),
+                  propuestaFechaInicioPago: parseDateOnly(
+                    propuestaFechaInicioPago,
+                  ),
+                  fechaRadicacion: parseDateOnly(fechaRadicacion),
+                  ...(gastos.enviado &&
+                    gastos.detalle && {
+                      gastosMensualesDetalle: gastos.detalle,
+                      totalGastosMensuales: gastos.detalle.total,
+                    }),
+                  // Note: debts, assets, and other relations are created separately after case creation
+                  assets:
+                    assets && assets.length > 0
+                      ? {
+                          create: assets.map((asset: AssetData) => ({
+                            name: asset.name,
+                            type: asset.type,
+                            value: parsearMonto(asset.value) ?? 0,
+                            description: asset.description,
+                            tenantId,
+                            // Real estate specific
+                            propertyType: asset.propertyType,
+                            address: asset.address,
+                            registrationNumber: asset.registrationNumber,
+                            encumbrance: asset.encumbrance,
+                            affectation: asset.affectation,
+                            precautionaryMeasure: asset.precautionaryMeasure,
+                            proofDocument: asset.proofDocument,
+                            isFamilyHome: asset.isFamilyHome,
+                            isInalienablePatrimony:
+                              asset.isInalienablePatrimony,
+                            hasPendingFinesOrTaxes:
+                              asset.hasPendingFinesOrTaxes,
+                            // Vehicle specific
+                            brand: asset.brand,
+                            model: asset.model,
+                            condition: asset.condition,
+                            licensePlate: asset.licensePlate,
+                            transitAuthority: asset.transitAuthority,
+                            guaranteeInFavorOf: asset.guaranteeInFavorOf,
+                            guaranteeAmount: asset.guaranteeAmount
+                              ? (parsearMonto(asset.guaranteeAmount) ?? null)
+                              : null,
+                            material: asset.material,
+                          })),
+                        }
+                      : undefined,
+                  libranzas:
+                    libranzas && libranzas.length > 0
+                      ? {
+                          create: libranzas.map((libranza: LibranzaData) => ({
+                            payerName: libranza.payerName,
+                            payerAddress: libranza.payerAddress,
+                            payerEmail: libranza.payerEmail,
+                            payerPhone: libranza.payerPhone,
+                            deductedAmount:
+                              parsearMonto(libranza.deductedAmount) ?? 0,
+                            productAndCreditor: libranza.productAndCreditor,
+                            tenantId,
+                          })),
+                        }
+                      : undefined,
+                  suspendedServices:
+                    suspendedServices && suspendedServices.length > 0
+                      ? {
+                          create: suspendedServices.map(
+                            (service: SuspendedServiceData) => ({
+                              creditorName: service.creditorName,
+                              address: service.address,
+                              email: service.email,
+                              phone: service.phone,
+                              suspendedProduct: service.suspendedProduct,
+                              amountOwed: parsearMonto(service.amountOwed) ?? 0,
+                              tenantId,
+                            }),
+                          ),
+                        }
+                      : undefined,
+                  dependents:
+                    dependents && dependents.length > 0
+                      ? {
+                          create: dependents.map(
+                            (dependent: DependentData) => ({
+                              name: dependent.name,
+                              age: parseInt(dependent.age.toString()),
+                              relationship: dependent.relationship,
+                              tenantId,
+                            }),
+                          ),
+                        }
+                      : undefined,
+                  legalProcesses:
+                    legalProcesses && legalProcesses.length > 0
+                      ? {
+                          // Mismas columnas que la edición (procesos-judiciales.ts).
+                          create: legalProcesses.map(
+                            (process: LegalProcessData) => ({
+                              ...columnasDeProceso(process),
+                              tenantId,
+                            }),
+                          ),
+                        }
+                      : undefined,
+                  // Apoderados (Sección XI): lista completa en la tabla nueva + espejo del
+                  // principal en las 8 columnas escalares (solo si vienen vacías).
+                  apoderados: buildApoderadosCreate(apoderados, tenantId),
+                  ...mirrorPrincipalApoderado(apoderados, rest),
                 },
-                select: { id: true },
               });
 
-              // If not found, create new creditor with required fields
-              if (!existingCreditor) {
-                const autoNit = `AUTO-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-                existingCreditor = await tx.creditor.create({
-                  data: {
-                    name: creditorName,
-                    nit: autoNit,
-                    type: 'BANK', // Default type
-                    email: `${autoNit.toLowerCase()}@placeholder.com`, // Required field
-                    phone: 'N/A', // Required field
-                    address: 'Pendiente de actualizar', // Required field
-                    representative: 'Pendiente de actualizar', // Required field
-                    tenantId,
-                  },
-                  select: { id: true },
-                });
+              // Las deudas van en el mismo `tx`: o entra el expediente completo o no
+              // entra nada.
+              if (debts && debts.length > 0) {
+                for (const debt of debts) {
+                  // Find or create creditor by name
+                  let creditorId = debt.creditorId;
+
+                  if (!creditorId || creditorId === 'PENDING') {
+                    const creditorName = debt.creditor || 'Acreedor sin nombre';
+
+                    // Try to find existing creditor by name
+                    let existingCreditor = await tx.creditor.findFirst({
+                      where: {
+                        name: creditorName,
+                        tenantId,
+                      },
+                      select: { id: true },
+                    });
+
+                    // If not found, create new creditor with required fields
+                    if (!existingCreditor) {
+                      const autoNit = `AUTO-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+                      existingCreditor = await tx.creditor.create({
+                        data: {
+                          name: creditorName,
+                          nit: autoNit,
+                          type: 'BANK', // Default type
+                          email: `${autoNit.toLowerCase()}@placeholder.com`, // Required field
+                          phone: 'N/A', // Required field
+                          address: 'Pendiente de actualizar', // Required field
+                          representative: 'Pendiente de actualizar', // Required field
+                          tenantId,
+                        },
+                        select: { id: true },
+                      });
+                    }
+
+                    creditorId = existingCreditor.id;
+                  }
+
+                  // Las casillas "Desconozco" guardan la bandera, no un NaN ni un
+                  // Invalid Date (ver features/case/datos-desconocidos.ts).
+                  const tasa = parseTasaInteres(debt.interestRate);
+                  const otorgamiento = parseFechaCredito(
+                    debt.grantDate,
+                    parseDateOnly,
+                  );
+                  const vencimiento = parseFechaCredito(
+                    debt.dueDate,
+                    parseDateOnly,
+                  );
+
+                  await tx.debt.create({
+                    data: {
+                      // `amount` tambien es Decimal y tambien venia del formulario
+                      // como string: el sub-schema de deuda transporta
+                      // `capitalAmount`/`amount` como `z.string()`, no como monto.
+                      // Sin parsear, Prisma recibe "30.000.000" y lo rechaza
+                      // ("invalid digit found in string"). Lo encontro el test de
+                      // base, no el de unidad: es el unico que llega hasta Prisma.
+                      amount:
+                        parsearMonto(debt.capitalAmount ?? debt.amount) ?? 0,
+                      interestRate: tasa.interestRate,
+                      interestRateUnknown: tasa.interestRateUnknown,
+                      type: debt.type || 'CREDIT',
+                      creditorId,
+                      caseId: created.id,
+                      tenantId,
+                      // Detailed creditor info
+                      creditorAddress: debt.creditorAddress,
+                      creditorCity: debt.creditorCity,
+                      creditorEmail: debt.creditorEmail,
+                      capitalAmount: debt.capitalAmount
+                        ? (parsearMonto(debt.capitalAmount) ?? null)
+                        : null,
+                      interestAmount: debt.interestAmount
+                        ? (parsearMonto(debt.interestAmount) ?? null)
+                        : null,
+                      isDeferred: debt.isDeferred ?? false,
+                      documentType: debt.documentType,
+                      grantDate: otorgamiento.value,
+                      grantDateUnknown: otorgamiento.unknown,
+                      dueDate: vencimiento.value,
+                      dueDateUnknown: vencimiento.unknown,
+                      creditClassification: debt.creditClassification,
+                      hasActiveLibranza: debt.hasActiveLibranza ?? false,
+                      creditorClass: debt.creditorClass,
+                      percentageOfTotal: debt.percentageOfTotal
+                        ? parseFloat(debt.percentageOfTotal)
+                        : null,
+                      daysOverdue: debt.daysOverdue ?? 0,
+                      coDebtorName: debt.coDebtorName,
+                      coDebtorCity: debt.coDebtorCity,
+                      coDebtorAddress: debt.coDebtorAddress,
+                      coDebtorPhone: debt.coDebtorPhone,
+                      coDebtorEmail: debt.coDebtorEmail,
+                      // Apoderado del acreedor: una fila por fuente cargada, ninguna
+                      // si no cargaron ninguna (que es el caso normal). El helper
+                      // solo traduce; comparar las dos fuentes y bloquear la
+                      // generación ante discrepancia es el PR 3 del plan.
+                      apoderadosAcreedor: {
+                        create: filasApoderadoDesdeFormulario(debt, tenantId),
+                      },
+                    },
+                  });
+                }
               }
 
-              creditorId = existingCreditor.id;
-            }
-
-            // Las casillas "Desconozco" guardan la bandera, no un NaN ni un
-            // Invalid Date (ver features/case/datos-desconocidos.ts).
-            const tasa = parseTasaInteres(debt.interestRate);
-            const otorgamiento = parseFechaCredito(
-              debt.grantDate,
-              parseDateOnly,
-            );
-            const vencimiento = parseFechaCredito(debt.dueDate, parseDateOnly);
-
-            await tx.debt.create({
-              data: {
-                // `amount` tambien es Decimal y tambien venia del formulario
-                // como string: el sub-schema de deuda transporta
-                // `capitalAmount`/`amount` como `z.string()`, no como monto.
-                // Sin parsear, Prisma recibe "30.000.000" y lo rechaza
-                // ("invalid digit found in string"). Lo encontro el test de
-                // base, no el de unidad: es el unico que llega hasta Prisma.
-                amount: parsearMonto(debt.capitalAmount ?? debt.amount) ?? 0,
-                interestRate: tasa.interestRate,
-                interestRateUnknown: tasa.interestRateUnknown,
-                type: debt.type || 'CREDIT',
-                creditorId,
-                caseId: created.id,
-                tenantId,
-                // Detailed creditor info
-                creditorAddress: debt.creditorAddress,
-                creditorCity: debt.creditorCity,
-                creditorEmail: debt.creditorEmail,
-                capitalAmount: debt.capitalAmount
-                  ? (parsearMonto(debt.capitalAmount) ?? null)
-                  : null,
-                interestAmount: debt.interestAmount
-                  ? (parsearMonto(debt.interestAmount) ?? null)
-                  : null,
-                isDeferred: debt.isDeferred ?? false,
-                documentType: debt.documentType,
-                grantDate: otorgamiento.value,
-                grantDateUnknown: otorgamiento.unknown,
-                dueDate: vencimiento.value,
-                dueDateUnknown: vencimiento.unknown,
-                creditClassification: debt.creditClassification,
-                hasActiveLibranza: debt.hasActiveLibranza ?? false,
-                creditorClass: debt.creditorClass,
-                percentageOfTotal: debt.percentageOfTotal
-                  ? parseFloat(debt.percentageOfTotal)
-                  : null,
-                daysOverdue: debt.daysOverdue ?? 0,
-                coDebtorName: debt.coDebtorName,
-                coDebtorCity: debt.coDebtorCity,
-                coDebtorAddress: debt.coDebtorAddress,
-                coDebtorPhone: debt.coDebtorPhone,
-                coDebtorEmail: debt.coDebtorEmail,
-                // Apoderado del acreedor: una fila por fuente cargada, ninguna
-                // si no cargaron ninguna (que es el caso normal). El helper
-                // solo traduce; comparar las dos fuentes y bloquear la
-                // generación ante discrepancia es el PR 3 del plan.
-                apoderadosAcreedor: {
-                  create: filasApoderadoDesdeFormulario(debt, tenantId),
-                },
-              },
-            });
-          }
-        }
-
-        return created;
-      },
-      { timeout: 30_000 },
-    );
+              return created;
+            },
+            { timeout: 30_000 },
+          ),
+      });
 
     revalidateTag('cases');
 
