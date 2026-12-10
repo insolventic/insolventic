@@ -301,6 +301,7 @@ export function DebtorManagement({ debtors }: Readonly<DebtorManagementProps>) {
                     <TableCell>
                       <div className="flex items-center space-x-2">
                         <Button
+                          aria-label={`Ver detalles de ${debtor.name}`}
                           variant="ghost"
                           size="sm"
                           onClick={() => handleViewDebtor(debtor)}
@@ -309,6 +310,7 @@ export function DebtorManagement({ debtors }: Readonly<DebtorManagementProps>) {
                           <Eye className="h-4 w-4" />
                         </Button>
                         <Button
+                          aria-label={`Editar ${debtor.name}`}
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEditDebtor(debtor)}
@@ -317,6 +319,7 @@ export function DebtorManagement({ debtors }: Readonly<DebtorManagementProps>) {
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
+                          aria-label={`Eliminar ${debtor.name}`}
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteDebtor(debtor)}

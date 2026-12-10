@@ -342,6 +342,7 @@ export function CreditorManagement({
                       <TableCell>
                         <div className="flex items-center space-x-2">
                           <Button
+                            aria-label={`Ver detalles de ${creditor.name}`}
                             variant="ghost"
                             size="sm"
                             onClick={() => setViewingCreditor(creditor)}
@@ -350,6 +351,7 @@ export function CreditorManagement({
                             <Eye className="h-4 w-4" />
                           </Button>
                           <Button
+                            aria-label={`Editar ${creditor.name}`}
                             variant="ghost"
                             size="sm"
                             onClick={() => setEditingCreditor(creditor)}
@@ -358,6 +360,7 @@ export function CreditorManagement({
                             <Edit className="h-4 w-4" />
                           </Button>
                           <Button
+                            aria-label={`Eliminar ${creditor.name}`}
                             variant="ghost"
                             size="sm"
                             onClick={() => setDeletingCreditor(creditor)}

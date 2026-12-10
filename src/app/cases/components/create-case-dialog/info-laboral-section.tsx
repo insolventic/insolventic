@@ -260,6 +260,7 @@ export function InfoLaboralSection() {
             <div className="flex items-center justify-between">
               <h4 className="font-medium">Beneficiario #{index + 1}</h4>
               <Button
+                aria-label={`Quitar obligación alimentaria ${index + 1}`}
                 type="button"
                 variant="destructive"
                 size="sm"

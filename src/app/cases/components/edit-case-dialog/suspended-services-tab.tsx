@@ -148,6 +148,7 @@ export function SuspendedServicesTab({
                     Servicio Suspendido #{index + 1}
                   </h4>
                   <Button
+                    aria-label="Quitar servicio"
                     type="button"
                     variant="destructive"
                     size="sm"
@@ -264,7 +265,12 @@ export function SuspendedServicesTab({
                 <Label htmlFor="amountOwed">
                   Suma Adeudada <span className="text-red-500">*</span>
                 </Label>
-                <MoneyInput name="amountOwed" control={newServiceForm.control} id="amountOwed" placeholder="0.00" />
+                <MoneyInput
+                  name="amountOwed"
+                  control={newServiceForm.control}
+                  id="amountOwed"
+                  placeholder="0.00"
+                />
                 {newServiceForm.formState.errors.amountOwed && (
                   <p className="text-destructive text-sm">
                     {newServiceForm.formState.errors.amountOwed.message}

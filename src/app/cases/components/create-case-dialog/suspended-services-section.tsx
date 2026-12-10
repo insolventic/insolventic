@@ -51,6 +51,7 @@ export function SuspendedServicesSection() {
           <div className="flex items-center justify-between">
             <h4 className="font-medium">Servicio #{index + 1}</h4>
             <Button
+              aria-label={`Quitar servicio ${index + 1}`}
               type="button"
               variant="destructive"
               size="sm"
@@ -130,7 +131,11 @@ export function SuspendedServicesSection() {
               <Label htmlFor={`suspendedServices.${index}.amountOwed`}>
                 Suma Adeudada
               </Label>
-              <MoneyInput name={`suspendedServices.${index}.amountOwed`} control={form.control} id={`suspendedServices.${index}.amountOwed`} />
+              <MoneyInput
+                name={`suspendedServices.${index}.amountOwed`}
+                control={form.control}
+                id={`suspendedServices.${index}.amountOwed`}
+              />
             </div>
           </div>
         </div>

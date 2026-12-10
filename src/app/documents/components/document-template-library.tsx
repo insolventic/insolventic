@@ -235,6 +235,7 @@ export function DocumentTemplateLibrary({
           </div>
           <div className="flex items-center space-x-1">
             <Button
+              aria-label="Ver en Google Drive"
               variant="ghost"
               size="sm"
               onClick={() =>

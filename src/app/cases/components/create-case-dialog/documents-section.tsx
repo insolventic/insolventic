@@ -342,6 +342,7 @@ export function DocumentsSection({
           )}
         </div>
         <Button
+          aria-label={`Elegir archivo: ${doc.label}`}
           type="button"
           variant="outline"
           size="sm"

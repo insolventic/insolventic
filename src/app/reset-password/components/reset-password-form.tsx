@@ -227,6 +227,9 @@ export function ResetPasswordForm() {
                   minLength={6}
                 />
                 <Button
+                  aria-label={
+                    showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -258,6 +261,11 @@ export function ResetPasswordForm() {
                   required
                 />
                 <Button
+                  aria-label={
+                    showConfirmPassword
+                      ? 'Ocultar confirmación de contraseña'
+                      : 'Mostrar confirmación de contraseña'
+                  }
                   type="button"
                   variant="ghost"
                   size="sm"

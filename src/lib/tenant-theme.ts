@@ -33,11 +33,15 @@ export const TENANT_THEMES: Record<string, TenantTheme> = {
     id: 'armonia',
     name: 'Armonia',
     icon: '/images/toucan.png',
-    accentLight: '25 95% 53%',
+    // Mismo naranja, más oscuro: el de antes (25 95% 53%, #f97415) daba
+    // 2,78:1 con el texto blanco de los botones y como texto sobre blanco,
+    // y WCAG AA pide 4,5:1. Este (#c25405) da 4,61:1. Lo comprueba
+    // tests/unit/config/tema-de-centro-contraste.test.ts.
+    accentLight: '25 95% 39%',
     accentForegroundLight: '0 0% 100%',
     accentDark: '25 90% 58%',
     accentForegroundDark: '25 100% 10%',
-    textClass: 'text-orange-600',
+    textClass: 'text-orange-700 dark:text-orange-400',
     bgClass: 'bg-orange-50 dark:bg-orange-950',
     bgHoverClass: 'hover:bg-orange-100 dark:hover:bg-orange-900',
   },
@@ -49,7 +53,7 @@ export const TENANT_THEMES: Record<string, TenantTheme> = {
     accentForegroundLight: '210 40% 98%',
     accentDark: '217.2 91.2% 59.8%',
     accentForegroundDark: '222.2 47.4% 11.2%',
-    textClass: 'text-blue-600',
+    textClass: 'text-blue-600 dark:text-blue-400',
     bgClass: 'bg-blue-50 dark:bg-blue-950',
     bgHoverClass: 'hover:bg-blue-100 dark:hover:bg-blue-900',
   },
