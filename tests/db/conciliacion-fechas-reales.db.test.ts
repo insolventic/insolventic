@@ -103,6 +103,9 @@ function payloadConciliacion(extra: Record<string, unknown> = {}) {
     totalDebt: '0',
     creditors: 0,
     causes: [],
+    // Obligatorios de conciliación (obligatorios-por-tipo.ts).
+    concConvocadoName: 'Convocado de prueba',
+    concConvocadoId: '900000000-1',
     ...VALOR_A,
     ...extra,
   }) as Record<string, unknown>;

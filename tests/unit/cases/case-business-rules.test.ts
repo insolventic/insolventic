@@ -374,6 +374,8 @@ describe('createCase — las reglas se aplican en la server action (C-2)', () =>
       totalDebt: '0',
       creditors: '0',
       operatorId: ADMIN_USER.id,
+      concConvocadoName: 'Ana Ruiz',
+      concConvocadoId: '1020304050',
     });
 
     expect(result.success).toBe(true);

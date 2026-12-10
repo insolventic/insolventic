@@ -58,7 +58,9 @@ describe('Contrato Zod de entrada <-> modelo Case', () => {
   });
 
   it('createCase: toda clave que llega a case.create() es un campo de Case', () => {
-    const extracted = keysExtractedBeforeSpread('createCaseFormSchema.parse');
+    const extracted = keysExtractedBeforeSpread(
+      'createCaseFormSchemaValidado.parse',
+    );
     // Sanidad: si el regex no extrajera nada, todo parecería huérfano.
     expect(extracted.has('debtorId')).toBe(true);
     expect(extracted.has('apoderados')).toBe(true);
@@ -72,7 +74,9 @@ describe('Contrato Zod de entrada <-> modelo Case', () => {
   });
 
   it('updateCase: toda clave que llega a case.update() es un campo de Case', () => {
-    const extracted = keysExtractedBeforeSpread('updateCaseSchema.parse');
+    const extracted = keysExtractedBeforeSpread(
+      'updateCaseSchemaValidado.parse',
+    );
     expect(extracted.has('id')).toBe(true);
 
     const orphans = orphanKeys(Object.keys(updateCaseSchema.shape), extracted);

@@ -222,6 +222,20 @@ test.describe('Wizards de casos — "Siguiente" pasa, "Crear Caso" bloquea o cre
           });
         }
       } else {
+        // Las partes obligatorias del trámite (obligatorios-por-tipo.ts).
+        await dialogo.getByRole('tab', { name: w.segunda }).click();
+        const partes =
+          w.menu === 'Conciliación'
+            ? ['concConvocadoName', 'concConvocadoId']
+            : [
+                'apoyoBeneficiarioName',
+                'apoyoBeneficiarioId',
+                'apoyoPrestadorName',
+                'apoyoPrestadorId',
+              ];
+        for (const campo of partes) {
+          await dialogo.locator(`#${campo}`).fill('Dato E2E');
+        }
         await dialogo.getByRole('tab', { name: w.ultima }).click();
       }
 

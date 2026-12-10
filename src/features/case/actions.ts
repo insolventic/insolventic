@@ -100,7 +100,9 @@ import {
 
 import {
   createCaseFormSchema,
+  createCaseFormSchemaValidado,
   updateCaseSchema,
+  updateCaseSchemaValidado,
   addDebtToCaseSchema,
   removeDebtFromCaseSchema,
   addLibranzaToCaseSchema,
@@ -508,7 +510,7 @@ export async function createCase(
       };
     }
 
-    const validatedInput = createCaseFormSchema.parse(input);
+    const validatedInput = createCaseFormSchemaValidado.parse(input);
 
     // GC-M2 — el operador se escribia con un `connect` a secas, y el `connect`
     // de Prisma solo exige que el id exista: bastaba mandar el id de un usuario
@@ -1059,7 +1061,7 @@ export async function updateCase(
       return { success: false, error: 'No tienes permisos para editar casos' };
     }
 
-    const validatedInput = updateCaseSchema.parse(input);
+    const validatedInput = updateCaseSchemaValidado.parse(input);
 
     // GC-A1 — visibilidad por fila antes de tocar nada. Va aquí y no dentro de
     // la transacción a propósito: un acceso denegado no debe abrir transacción.

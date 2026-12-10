@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { errorDeCampo, MensajeDeCampo } from './error-de-campo';
 import {
   Select,
   SelectContent,
@@ -28,7 +29,14 @@ const RELACION_OPTIONS = [
 ] as const;
 
 export function SupportAgreementPartiesSection() {
-  const { register, setValue, watch } = useFormContext();
+  const form = useFormContext();
+  const { register, setValue, watch } = form;
+  // Obligatorios de apoyo (obligatorios-por-tipo.ts): el «*» lo exige el
+  // esquema, aquí solo se muestra el error.
+  const beneficiarioNombre = errorDeCampo(form, 'apoyoBeneficiarioName');
+  const beneficiarioId = errorDeCampo(form, 'apoyoBeneficiarioId');
+  const prestadorNombre = errorDeCampo(form, 'apoyoPrestadorName');
+  const prestadorId = errorDeCampo(form, 'apoyoPrestadorId');
   const [showPrestadorExtra, setShowPrestadorExtra] = useState(false);
 
   return (
@@ -40,10 +48,19 @@ export function SupportAgreementPartiesSection() {
         </legend>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
-            <Label>Nombre completo / Razón social *</Label>
+            <Label htmlFor="apoyoBeneficiarioName">
+              Nombre completo / Razón social *
+            </Label>
             <Input
+              id="apoyoBeneficiarioName"
               {...register('apoyoBeneficiarioName')}
+              {...beneficiarioNombre.aria}
+              aria-required="true"
               placeholder="Nombre del beneficiario"
+            />
+            <MensajeDeCampo
+              error={beneficiarioNombre.error}
+              id={beneficiarioNombre.idMensaje}
             />
           </div>
           <div>
@@ -65,10 +82,19 @@ export function SupportAgreementPartiesSection() {
             </Select>
           </div>
           <div>
-            <Label>Número de identificación *</Label>
+            <Label htmlFor="apoyoBeneficiarioId">
+              Número de identificación *
+            </Label>
             <Input
+              id="apoyoBeneficiarioId"
               {...register('apoyoBeneficiarioId')}
+              {...beneficiarioId.aria}
+              aria-required="true"
               placeholder="Número de documento"
+            />
+            <MensajeDeCampo
+              error={beneficiarioId.error}
+              id={beneficiarioId.idMensaje}
             />
           </div>
           <div>
@@ -110,10 +136,19 @@ export function SupportAgreementPartiesSection() {
         </legend>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
-            <Label>Nombre completo / Razón social *</Label>
+            <Label htmlFor="apoyoPrestadorName">
+              Nombre completo / Razón social *
+            </Label>
             <Input
+              id="apoyoPrestadorName"
               {...register('apoyoPrestadorName')}
+              {...prestadorNombre.aria}
+              aria-required="true"
               placeholder="Nombre del prestador"
+            />
+            <MensajeDeCampo
+              error={prestadorNombre.error}
+              id={prestadorNombre.idMensaje}
             />
           </div>
           <div>
@@ -135,10 +170,17 @@ export function SupportAgreementPartiesSection() {
             </Select>
           </div>
           <div>
-            <Label>Número de identificación *</Label>
+            <Label htmlFor="apoyoPrestadorId">Número de identificación *</Label>
             <Input
+              id="apoyoPrestadorId"
               {...register('apoyoPrestadorId')}
+              {...prestadorId.aria}
+              aria-required="true"
               placeholder="Número de documento"
+            />
+            <MensajeDeCampo
+              error={prestadorId.error}
+              id={prestadorId.idMensaje}
             />
           </div>
           <div>
