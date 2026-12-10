@@ -162,7 +162,9 @@ vacía **no** sirve: por la deriva de arriba, reproducir las migraciones desde
 cero deja afuera tablas y columnas que la app usa.
 
 ```bash
-docker run -d --name insolventic-local-pg   -e POSTGRES_USER=insolventic_test -e POSTGRES_PASSWORD=insolventic_test   -e POSTGRES_DB=insolventic_test -p 127.0.0.1:55432:5432 postgres:16-alpine
+docker run -d --name insolventic-local-pg \
+  -e POSTGRES_USER=insolventic_test -e POSTGRES_PASSWORD=insolventic_test \
+  -e POSTGRES_DB=insolventic_test -p 127.0.0.1:55432:5432 postgres:16-alpine
 
 # En .env (las dos a la misma base local):
 # DATABASE_URL=postgresql://insolventic_test:insolventic_test@127.0.0.1:55432/insolventic_test
@@ -179,7 +181,11 @@ ipv4 show excludedportrange protocol=tcp` lista los rangos tomados.
   después. Para empezar de cero, `docker rm -f insolventic-local-pg` y repetir.
 
 **Base que ya tiene historial de migraciones** (una restaurada de un respaldo,
-por ejemplo): `npm run db:migrate` (`prisma migrate dev`), nunca `db push`.
+por ejemplo): `npx prisma migrate deploy`, que solo aplica las migraciones
+pendientes. Ni `db push` ni `npm run db:migrate` (`prisma migrate dev`): este
+último compara la base contra el replay de las migraciones, y por la deriva de
+arriba encuentra diferencias y ofrece **resetear la base** («All data will be
+lost»).
 
 ### Cuentas demo (seed)
 
