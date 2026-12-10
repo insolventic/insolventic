@@ -57,7 +57,11 @@ export const userOutputSchema = userSchema
     role: true,
     assignedCases: true,
   })
-  .extend({ casosEnPapelera: z.number().int().min(0) });
+  .extend({
+    casosEnPapelera: z.number().int().min(0),
+    /** La cuenta todavía no fijó su contraseña con el enlace de activación. */
+    pendienteDeActivar: z.boolean(),
+  });
 
 export type User = z.infer<typeof userOutputSchema>;
 
@@ -94,6 +98,7 @@ export const userSummarySchema = userOutputSchema.omit({
   role: true,
   assignedCases: true,
   casosEnPapelera: true,
+  pendienteDeActivar: true,
 });
 
 export type UserSummaryData = z.infer<typeof userSummarySchema>;

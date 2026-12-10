@@ -46,16 +46,21 @@ según la acción.
 El correo sale de la cuenta de Google del sistema (RUNBOOK §0). Si no llega:
 
 - **Pedirle a la persona que mire la carpeta de spam.**
-- **Si no está ahí:** que entre a la aplicación, elija su centro y use
-  **¿Olvidó su contraseña?** con el correo con que se la dio de alta. Ese
-  enlace vale **30 minutos**.
-- **Si tampoco llega ese correo,** es un problema del envío: avisar al
-  administrador técnico (RUNBOOK §3.5).
+- **Si no está ahí, o el enlace venció:** en **Usuarios**, la fila de la
+  cuenta muestra «Sin activar» en el último acceso y un botón con un sobre,
+  **Reenviar enlace de activación**. Genera un enlace nuevo de **48 horas**,
+  lo envía por correo y lo muestra para copiarlo y hacérselo llegar por otro
+  medio (WhatsApp, por ejemplo). El enlace anterior deja de servir. Quien
+  tenga el enlace puede fijar la contraseña: envíelo solo a esa persona.
+  Hace falta el permiso **Editar usuarios**, y no se puede con una cuenta
+  cuyo rol tenga permisos que el suyo no tiene.
+- **Si tampoco llega ese correo,** es un problema del envío: copie el enlace
+  como arriba y avise al administrador técnico (RUNBOOK §3.5).
 
 **Si el correo de alta no salió,** la aplicación lo avisa al crear la cuenta,
-con un aviso amarillo en lugar del de éxito. La cuenta queda creada igual: hay
-que decirle a la persona que use **¿Olvidó su contraseña?** como arriba. No
-hace falta borrar la cuenta y crearla otra vez. Si el aviso aparece en todas
+con un aviso amarillo en lugar del de éxito. La cuenta queda creada igual: use
+**Reenviar enlace de activación** como arriba y copie el enlace. No hace falta
+borrar la cuenta y crearla otra vez. Si el aviso aparece en todas
 las altas, el envío de correo está caído: avisar al administrador técnico
 (RUNBOOK §3.5).
 
