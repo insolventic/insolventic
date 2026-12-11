@@ -46,9 +46,12 @@ describe('src/lib/email.ts — superficie de nodemailer (GHSA-8m3c-c648-2xjj)', 
   });
 
   it('solo usa createTransport y sendMail', () => {
-    const llamadas = [...fuente.matchAll(/nodemailer\.(\w+)/g)].map((m) => m[1]);
-    // `createTransport` para construirlo y `Transporter` como tipo.
-    expect(new Set(llamadas)).toEqual(new Set(['createTransport', 'Transporter']));
+    const llamadas = [...fuente.matchAll(/nodemailer\.(\w+)/g)].map(
+      (m) => m[1],
+    );
+    // `createTransport` para construirlo. El tipo `Transporter` entra como
+    // `import type`, sin pasar por el namespace.
+    expect(new Set(llamadas)).toEqual(new Set(['createTransport']));
     expect(fuente).toContain('sendMail(');
   });
 
@@ -60,7 +63,12 @@ describe('src/lib/email.ts — superficie de nodemailer (GHSA-8m3c-c648-2xjj)', 
     for (const clave of ['from', 'to', 'subject', 'text', 'html']) {
       expect(cuerpo).toContain(clave);
     }
-    for (const prohibida of ['attachments', 'alternatives', 'raw', 'icalEvent']) {
+    for (const prohibida of [
+      'attachments',
+      'alternatives',
+      'raw',
+      'icalEvent',
+    ]) {
       expect(cuerpo).not.toContain(prohibida);
     }
   });

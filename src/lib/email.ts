@@ -1,10 +1,9 @@
 import 'dotenv/config';
 import nodemailer from 'nodemailer';
-
-// nodemailer 10 trae sus propios tipos y ya no expone el namespace
-// `nodemailer.Transporter` de @types/nodemailer: se toma el tipo de lo que
-// devuelve `createTransport`, que no depende de cómo los nombre cada versión.
-type Transporter = ReturnType<typeof nodemailer.createTransport>;
+// nodemailer 10 trae sus propios tipos: `Transporter` es un export con nombre
+// (el acceso por namespace de @types/nodemailer ya no existe). Con él, el
+// `info` de `sendMail` queda tipado.
+import type { Transporter } from 'nodemailer';
 
 import { escapePlaceholder } from '@/features/document/placeholders/escape';
 
