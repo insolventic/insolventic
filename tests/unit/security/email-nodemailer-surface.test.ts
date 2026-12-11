@@ -55,6 +55,48 @@ describe('src/lib/email.ts — superficie de nodemailer (GHSA-8m3c-c648-2xjj)', 
     expect(fuente).toContain('sendMail(');
   });
 
+  it('de nodemailer solo importa el default y tipos', () => {
+    // El chequeo de arriba mira los accesos `nodemailer.X`; una función
+    // importada con nombre (`import { createTestAccount } from 'nodemailer'`)
+    // o un submódulo se lo saltaría.
+    const imports = [
+      ...fuente.matchAll(
+        /import\s+([^;]*?)\s+from\s+['"](nodemailer[^'"]*)['"]/g,
+      ),
+    ];
+    expect(imports.length).toBeGreaterThan(0);
+    for (const [, clausula, modulo] of imports) {
+      expect(modulo).toBe('nodemailer');
+      const esDefault = clausula.trim() === 'nodemailer';
+      const esSoloTipos = /^type\s*\{[^}]*\}$/.test(clausula.trim());
+      expect({ clausula, valida: esDefault || esSoloTipos }).toEqual({
+        clausula,
+        valida: true,
+      });
+    }
+    expect(fuente).not.toMatch(/require\(\s*['"]nodemailer/);
+    expect(fuente).not.toMatch(/import\(\s*['"]nodemailer/);
+  });
+
+  it('del transporte solo usa sendMail y verify', () => {
+    // `use()` (plugins de compilación), `set()`, eventos... cambiarían qué
+    // hace nodemailer con el mensaje. El transporte se pide siempre con
+    // `this.getTransporter()` y se usa en la misma expresión: guardarlo en
+    // una variable dejaría sus métodos fuera de este chequeo.
+    const metodos = [
+      ...fuente.matchAll(
+        /(?:this\.getTransporter\(\)|this\.transporter)\s*\??\.\s*(\w+)/g,
+      ),
+    ].map((m) => m[1]);
+    expect(new Set(metodos)).toEqual(new Set(['sendMail', 'verify']));
+
+    const usos = [...fuente.matchAll(/this\.getTransporter\(\)(.{0,12})/g)];
+    expect(usos.length).toBeGreaterThan(0);
+    for (const [, siguiente] of usos) {
+      expect(siguiente).toMatch(/^\.(sendMail|verify)\(/);
+    }
+  });
+
   it('el cuerpo del mensaje son solo los campos de texto', () => {
     // El objeto que se le pasa a sendMail: from / to / subject / text / html.
     // Nada que nodemailer tenga que "resolver" leyendo del disco o de la red.
