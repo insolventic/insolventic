@@ -22,6 +22,10 @@ permissions:
 
 jobs:
   quality-checks:
+    # `ubuntu-latest` a propósito, a diferencia de e2e.yml (fijado a 24.04 el
+    # 2026-11-28): este job no instala paquetes del sistema ni usa servicios de
+    # la imagen, solo Node (setup-node) y npm, así que el rollout de 26.04 no
+    # lo afecta.
     runs-on: ubuntu-latest
     env:
       DEPLOY_ENV: ${{ github.base_ref == 'main' && 'production' || 'development' }}
