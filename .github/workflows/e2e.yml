@@ -13,7 +13,19 @@ permissions:
 
 jobs:
   playwright:
-    runs-on: ubuntu-latest
+    # Fijado a 24.04, no `ubuntu-latest` (2026-11-28). Durante el rollout de
+    # Ubuntu 26.04, `ubuntu-latest` cae a veces en una imagen 26.04 y el paso
+    # "Install Playwright browsers" muere con:
+    #
+    #   ERROR: Playwright does not support chromium on ubuntu26.04-x64
+    #
+    # @playwright/test 1.58.x no conoce 26.04 (el soporte llega en 1.61.0).
+    # Además este job depende de la imagen en otro punto: arranca el PostgreSQL
+    # preinstalado y asume que es el 16 (ver abajo). Antes de volver a
+    # `ubuntu-latest`: subir Playwright a >= 1.61 y comprobar qué major de
+    # PostgreSQL trae la imagen nueva. Ojo: la clave del cache de navegadores
+    # usa `runner.os` ("Linux" en las dos), no la versión de Ubuntu.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     # SIN service container a propósito. Antes este job levantaba
@@ -33,7 +45,8 @@ jobs:
     # La imagen de Ubuntu del runner ya trae PostgreSQL instalado, así que
     # usarlo elimina la dependencia de registries externos y de secretos nuevos.
     # Verificado contra `actions/runner-images` el 2026-10-09:
-    # `ubuntu-latest` → Ubuntu 24.04, con **PostgreSQL 16.15** — el mismo major
+    # `ubuntu-latest` (hoy fijado como `ubuntu-24.04`) → Ubuntu 24.04, con
+    # **PostgreSQL 16.15** — el mismo major
     # que el `postgres:16-alpine` que reemplaza, y las migraciones no usan
     # ninguna extensión ni nada posterior a 16 (solo `IF EXISTS`, `DO $$`,
     # `information_schema` y un índice único parcial).
