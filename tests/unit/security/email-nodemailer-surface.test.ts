@@ -17,6 +17,11 @@
  * Es un test de superficie, no de comportamiento: lee el código fuente. Esa
  * es la única forma de afirmar "no usamos esta API" sin montar un servidor
  * SMTP.
+ *
+ * Si cambiás cómo se crea o se pide el transporte (otro método que lo
+ * construya, otro nombre para `getTransporter`), este test va a fallar a
+ * propósito: revisá que lo nuevo siga usando solo `sendMail` y `verify`, y
+ * ajustá las regex a esa forma, no las aflojes.
  */
 
 import { readFileSync } from 'node:fs';
@@ -106,9 +111,10 @@ describe('src/lib/email.ts — superficie de nodemailer (GHSA-8m3c-c648-2xjj)', 
     // variable, ni al crearlo ni al usarlo: va directo a un campo de la clase
     // y se usa en la misma expresión, así sus métodos quedan a la vista.
     expect(codigo.match(/createTransport\b/g)).toHaveLength(1);
-    const campo = /this\.(\w+)\s*=\s*nodemailer\.createTransport\(/.exec(
-      codigo,
-    )?.[1];
+    const campo =
+      /this\.(\w+)\s*(?:\?\?)?=\s*nodemailer\.createTransport\(/.exec(
+        codigo,
+      )?.[1];
     expect(campo).toBeDefined();
 
     const metodos = [
@@ -124,6 +130,16 @@ describe('src/lib/email.ts — superficie de nodemailer (GHSA-8m3c-c648-2xjj)', 
     expect(codigo).toMatch(/this\.getTransporter\(\)/);
     expect(codigo).not.toMatch(
       /this\.getTransporter\(\)(?!\s*\.\s*(?:sendMail|verify)\()/,
+    );
+  });
+
+  it('no llama a los métodos que alteran el envío', () => {
+    // Los de `Mail` que cambian qué hace nodemailer con el mensaje: plugins
+    // (`use`), opciones (`set`), eventos, proxy. No depende de por dónde
+    // pase el transporte, así que atrapa también `createTransport(…).use(…)`
+    // encadenado. Hoy `email.ts` no tiene ninguna de estas llamadas.
+    expect(codigo).not.toMatch(
+      /\.\s*(?:use|set|on|once|close|setupProxy)\s*\(/,
     );
   });
 
