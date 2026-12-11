@@ -48,9 +48,11 @@ jobs:
             exit 1
           fi
 
+      # La versión sale de `engines.node` (package.json), la misma que usa
+      # Vercel: CI y producción se suben juntos cambiando un solo lugar.
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version-file: package.json
           cache: npm
 
       - run: npm ci --ignore-scripts

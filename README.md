@@ -113,7 +113,7 @@ flowchart LR
 
 ### Prerrequisitos
 
-- Node.js **24.x** — es la versión que usan `pr.yml`, `e2e.yml` y Vercel. `package.json` no declara `engines`, así que nada lo fuerza en local: una versión distinta compila y puede fallar solo en CI
+- Node.js **24.x** — la fija `engines.node` en `package.json`, y de ahí la toman `pr.yml`, `e2e.yml` (`node-version-file`) y Vercel. En local npm solo avisa (`EBADENGINE`), no lo fuerza: una versión distinta compila y puede fallar solo en CI
 - **Una sola** base PostgreSQL: el aislamiento entre centros es lógico (`tenantId` en cada query), no una base por centro. Hacen falta dos connection strings a la misma base: `DATABASE_URL` (con pooler, la que usa la app) y `DIRECT_URL` (sin pooler, la que usan las migraciones)
 - Cuenta de Google Cloud con Drive API habilitada y credenciales OAuth2
 
