@@ -17,6 +17,12 @@ const casePhaseEnum = z.enum(CASE_PHASE_VALUES as [string, ...string[]], {
   message: 'Fase de expediente desconocida',
 });
 
+// La clave TIENE que venir: desde zod 4.6 un `z.any()` con la clave ausente
+// falla con «expected nonoptional» (en 4.1 pasaba y daba `NaN`). Hoy cada
+// `parse` recibe filas completas o literales que nombran cada campo; un `select`
+// que omita una columna decimal, o una entrada parcial, ahora se rechaza. Volverlo
+// `.optional()` cambiaría el tipo a `number | undefined` en todos los consumidores.
+// Lo fija `tests/unit/cases/claves-ausentes-zod.test.ts`.
 const decimalToNumber = z.any().transform((val) => {
   if (val && typeof val === 'object' && 'toNumber' in val) {
     return val.toNumber();
