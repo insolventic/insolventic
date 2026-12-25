@@ -47,7 +47,7 @@ export function TaskSelector() {
 
       permission: P.VER_CASOS,
       helpText:
-        'Administra los procesos de insolvencia, crea nuevos casos, consulta su estado y realiza el seguimiento completo de cada expediente.',
+        'Administra los casos de insolvencia, conciliación y acuerdos de apoyo, crea nuevos casos, consulta su estado y realiza el seguimiento completo de cada expediente.',
     },
     {
       id: 2,
@@ -78,7 +78,7 @@ export function TaskSelector() {
     {
       id: 4,
       title: 'Gestión de Deudores',
-      description: 'Personas en proceso de insolvencia',
+      description: 'Solicitantes de los trámites',
       icon: Users,
       href: '/debtors',
       color: 'bg-orange-100',
@@ -99,7 +99,7 @@ export function TaskSelector() {
 
       permission: P.VER_DOCUMENTOS,
       helpText:
-        'Genera, consulta y administra los documentos legales asociados a cada proceso de insolvencia.',
+        'Genera, consulta y administra los documentos legales asociados a cada expediente.',
     },
     {
       id: 8,
