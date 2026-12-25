@@ -421,6 +421,7 @@ describe('Auth Actions — src/features/auth/actions.ts', () => {
   describe('resetPassword', () => {
     it('should reset password with valid token', async () => {
       const validToken = {
+        id: 'token-1',
         token: 'valid-uuid-token',
         email: 'admin@test.com',
         tenantId: TENANT.id,
@@ -432,7 +433,7 @@ describe('Auth Actions — src/features/auth/actions.ts', () => {
       mockPrisma.passwordResetToken.findUnique.mockResolvedValue(validToken);
       mockPrisma.user.findUnique.mockResolvedValue(ADMIN_USER);
       mockPrisma.user.update.mockResolvedValue(ADMIN_USER);
-      mockPrisma.passwordResetToken.update.mockResolvedValue({});
+      mockPrisma.passwordResetToken.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await resetPassword({
         token: 'valid-uuid-token',
@@ -442,10 +443,39 @@ describe('Auth Actions — src/features/auth/actions.ts', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(mockPrisma.passwordResetToken.update).toHaveBeenCalledWith({
-        where: { token: 'valid-uuid-token' },
+      // Se consume con una escritura condicional (tokens-de-enlace.ts).
+      expect(mockPrisma.passwordResetToken.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'token-1',
+          used: false,
+          expiresAt: { gt: expect.any(Date) },
+        },
         data: { used: true },
       });
+    });
+
+    it('si otro envío del mismo enlace lo consumió primero, no cambia la contraseña', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue(TENANT);
+      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
+        id: 'token-1',
+        token: 'huella',
+        email: 'admin@test.com',
+        tenantId: TENANT.id,
+        used: false,
+        expiresAt: new Date(Date.now() + 1800000),
+      });
+      mockPrisma.user.findUnique.mockResolvedValue(ADMIN_USER);
+      mockPrisma.passwordResetToken.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await resetPassword({
+        token: 'cualquiera',
+        password: STRONG_PASSWORD,
+        confirmPassword: STRONG_PASSWORD,
+        tenantId: 'test-tenant',
+      });
+
+      expect(result.success).toBe(false);
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
 
     it('should reject expired token', async () => {

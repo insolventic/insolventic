@@ -39,7 +39,10 @@ const CENTROS = [
 ];
 jest.mock('@/lib/prisma', () => ({
   __esModule: true,
-  default: { tenant: { findMany: jest.fn() } },
+  default: {
+    tenant: { findMany: jest.fn() },
+    passwordResetToken: { deleteMany: jest.fn() },
+  },
 }));
 
 // Keep the scanners under control — we don't want to re-exercise their full
@@ -58,6 +61,8 @@ import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 
 const mockedTenants = prisma.tenant.findMany as unknown as jest.Mock;
+const mockedPurga = prisma.passwordResetToken
+  .deleteMany as unknown as jest.Mock;
 
 const mockedHearings = scanUpcomingHearings as jest.MockedFunction<
   typeof scanUpcomingHearings
@@ -78,6 +83,7 @@ describe('cron alerts route', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedTenants.mockResolvedValue(CENTROS);
+    mockedPurga.mockResolvedValue({ count: 0 });
     mockedHearings.mockResolvedValue({
       tenantId: 'armonia',
       created: 0,
@@ -187,6 +193,49 @@ describe('cron alerts route', () => {
     expect(tenantIdsUsados).not.toContain('constructores-paz');
   });
 
+  it('purga los enlaces vencidos de cada centro, por su id', async () => {
+    process.env.CRON_SECRET = 'test-cron-secret';
+    mockedPurga.mockResolvedValueOnce({ count: 2 }).mockResolvedValueOnce({
+      count: 0,
+    });
+
+    const body = await (await GET(req('Bearer test-cron-secret'))).json();
+
+    expect(mockedPurga).toHaveBeenCalledTimes(2);
+    for (const centro of CENTROS) {
+      expect(mockedPurga).toHaveBeenCalledWith({
+        where: { tenantId: centro.id, expiresAt: { lt: expect.any(Date) } },
+      });
+    }
+    expect(body.tokens).toEqual([
+      { tenantId: CENTROS[0].id, deleted: 2 },
+      { tenantId: CENTROS[1].id, deleted: 0 },
+    ]);
+  });
+
+  it('si la purga de un centro falla, sigue con el otro y no lo cuenta como aviso fallido', async () => {
+    process.env.CRON_SECRET = 'test-cron-secret';
+    mockedPurga
+      .mockRejectedValueOnce(new Error('base caída'))
+      .mockResolvedValueOnce({ count: 1 });
+
+    const body = await (await GET(req('Bearer test-cron-secret'))).json();
+
+    expect(body.tokens).toEqual([
+      { tenantId: CENTROS[0].id, deleted: -1 },
+      { tenantId: CENTROS[1].id, deleted: 1 },
+    ]);
+    expect(body.totalErrors).toBe(0);
+    expect(logger.error).toHaveBeenCalledWith(
+      'Cron de alertas: falló la purga de enlaces vencidos',
+      expect.any(Error),
+      expect.objectContaining({
+        action: 'cron.alerts.purgarTokensDeEnlaceVencidos',
+        tenantId: CENTROS[0].id,
+      }),
+    );
+  });
+
   it('isolates per-tenant failures — one tenant failing does not break the others', async () => {
     process.env.CRON_SECRET = 'test-cron-secret';
 
@@ -257,6 +306,7 @@ describe('cron alerts route — presupuesto de ejecución', () => {
     process.env.CRON_SECRET = 'test-cron-secret';
     clock = 0;
     mockedTenants.mockResolvedValue(CENTROS);
+    mockedPurga.mockResolvedValue({ count: 0 });
     nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => clock);
     // `clearAllMocks` no borra implementaciones: las fijamos aquí para no
     // heredar la del test anterior (una que mueve el reloj lo cambiaría todo).

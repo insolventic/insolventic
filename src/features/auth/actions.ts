@@ -4,7 +4,6 @@ import { revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcrypt';
 import { cookies } from 'next/headers';
-import { randomUUID } from 'crypto';
 
 import { emailService } from '@/lib/email';
 import { logger } from '@/lib/logger';
@@ -24,6 +23,12 @@ import {
 } from '@/lib/rate-limit';
 
 import prisma from '@/lib/prisma';
+import {
+  buscarTokenDeEnlace,
+  consumirTokenDeEnlace,
+  emitirTokenDeEnlace,
+  enlaceDeNuevaContrasena,
+} from './tokens-de-enlace';
 import type { TenantId } from '@/lib/prisma';
 import {
   createAccessToken,
@@ -672,23 +677,18 @@ export async function forgotPassword(
       };
     }
 
-    // Generate reset token
-    const resetToken = randomUUID();
+    // 30 minutos. Se guarda la huella y el pedido anula los enlaces
+    // anteriores de esta cuenta (tokens-de-enlace.ts).
     const expiresAt = new Date();
-    expiresAt.setMinutes(expiresAt.getMinutes() + 30); // Token expires in 30 minutes
-
-    // Store reset token
-    await prisma.passwordResetToken.create({
-      data: {
-        email,
-        token: resetToken,
-        tenantId: tenant.id,
-        expiresAt,
-      },
+    expiresAt.setMinutes(expiresAt.getMinutes() + 30);
+    const resetToken = await emitirTokenDeEnlace({
+      email,
+      tenantId: tenant.id,
+      expiresAt,
     });
 
     // Send password reset email
-    const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}&db=${tenantIdValue}`;
+    const resetUrl = enlaceDeNuevaContrasena(resetToken, tenantIdValue);
 
     const emailSent = await emailService.sendPasswordResetEmail(email, {
       name: user.name,
@@ -757,9 +757,7 @@ export async function resetPassword(
     }
 
     // Find and validate reset token
-    const resetTokenRecord = await prisma.passwordResetToken.findUnique({
-      where: { token },
-    });
+    const resetTokenRecord = await buscarTokenDeEnlace(token);
 
     if (
       !resetTokenRecord ||
@@ -803,14 +801,30 @@ export async function resetPassword(
     // A-6: incrementa tokenVersion — invalida cualquier JWT emitido antes de
     // este reseteo (quien lo pidió no tenía ninguna sesión vigente que
     // preservar: llegó por el enlace del correo, no logueado).
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        password: hashedPassword,
-        mustChangePassword: false,
-        tokenVersion: { increment: 1 },
-      },
+    //
+    // El token se consume primero y en la misma transacción: si otro envío
+    // del mismo enlace ya lo usó, no se cambia nada. Antes se marcaba usado
+    // al final, y dos envíos simultáneos cambiaban la contraseña los dos.
+    const consumido = await prisma.$transaction(async (tx) => {
+      if (!(await consumirTokenDeEnlace(resetTokenRecord.id, tx))) {
+        return false;
+      }
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          password: hashedPassword,
+          mustChangePassword: false,
+          tokenVersion: { increment: 1 },
+        },
+      });
+      return true;
     });
+    if (!consumido) {
+      return {
+        success: false,
+        message: 'Token de recuperación inválido o expirado.',
+      };
+    }
 
     // Justo después del update: lo que venga puede fallar, y la contraseña ya
     // cambió. Si el registro no se escribe, el reseteo sigue: recuperar el acceso
@@ -833,12 +847,6 @@ export async function resetPassword(
         changedFields: 'password, mustChangePassword, tokenVersion',
         via: 'enlace por correo, sin sesión',
       },
-    });
-
-    // Mark token as used
-    await prisma.passwordResetToken.update({
-      where: { token },
-      data: { used: true },
     });
 
     return {

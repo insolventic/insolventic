@@ -1,6 +1,6 @@
 'use client';
 
-import { Search, Filter, Eye, Edit, Trash2 } from 'lucide-react';
+import { Search, Filter, Eye, Edit, Trash2, MailPlus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -34,6 +34,7 @@ import { P } from '@/lib/permissions';
 import { CreateUserButton } from './create-user-button';
 import { EditUserDialog } from './edit-user-dialog';
 import { DeleteUserDialog } from './delete-user-dialog';
+import { ReenviarActivacionDialog } from './reenviar-activacion-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
 import {
   EstadoTerminosCelda,
@@ -62,6 +63,7 @@ export function UsersTable({
   const [viewingUser, setViewingUser] = useState<User | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
+  const [activandoUser, setActivandoUser] = useState<User | null>(null);
 
   const { checkPermission } = useAuth();
 
@@ -158,9 +160,11 @@ export function UsersTable({
                     <TableCell>{user.assignedCases.length}</TableCell>
                     <TableCell>
                       <span className="text-sm">
-                        {!user.lastLogin
-                          ? 'Nunca'
-                          : new Date(user.lastLogin).toLocaleString('es-CO')}
+                        {user.pendienteDeActivar
+                          ? 'Sin activar'
+                          : !user.lastLogin
+                            ? 'Nunca'
+                            : new Date(user.lastLogin).toLocaleString('es-CO')}
                       </span>
                     </TableCell>
                     <TableCell>{user.professionalCard}</TableCell>
@@ -199,6 +203,18 @@ export function UsersTable({
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
+                        {user.pendienteDeActivar && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setActivandoUser(user)}
+                            title="Reenviar enlace de activación"
+                            aria-label={`Reenviar enlace de activación a ${user.name}`}
+                            disabled={!canEditUsers}
+                          >
+                            <MailPlus className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -231,6 +247,14 @@ export function UsersTable({
           user={deletingUser}
           open={!!deletingUser}
           onOpenChange={(open) => !open && setDeletingUser(null)}
+        />
+      )}
+
+      {activandoUser && (
+        <ReenviarActivacionDialog
+          user={activandoUser}
+          open={!!activandoUser}
+          onOpenChange={(open) => !open && setActivandoUser(null)}
         />
       )}
     </>

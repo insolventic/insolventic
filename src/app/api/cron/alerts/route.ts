@@ -25,6 +25,7 @@ import {
   type AlertScanResult,
 } from '@/features/notification/alerts';
 import { sweepStaleGenerationRequests } from '@/features/document/generation-request';
+import { purgarTokensDeEnlaceVencidos } from '@/features/auth/tokens-de-enlace';
 import { cronCheckInFinish, cronCheckInStart } from '@/lib/cron-monitor';
 
 // Node runtime — Prisma can't run on the Edge.
@@ -110,6 +111,8 @@ async function run(authHeader: string | null): Promise<NextResponse> {
   const hearings: AlertScanResult[] = [];
   const payments: AlertScanResult[] = [];
   const generations: { tenantId: string; released: number }[] = [];
+  // `deleted: -1` = la purga de ese centro falló (queda en el logger).
+  const tokens: { tenantId: string; deleted: number }[] = [];
   let timedOut = false;
 
   for (const tenant of tenants) {
@@ -184,6 +187,27 @@ async function run(authHeader: string | null): Promise<NextResponse> {
       );
       generations.push({ tenantId: tenant.id, released: -1 });
     }
+
+    // Enlaces de activación y recuperación vencidos hace más de una semana.
+    // Un fallo acá no cuenta en `totalErrors`: no deja ningún aviso sin
+    // mandar, la próxima corrida los borra igual.
+    try {
+      tokens.push({
+        tenantId: tenant.id,
+        deleted: await purgarTokensDeEnlaceVencidos({ tenantId: tenant.id }),
+      });
+    } catch (error) {
+      logger.error(
+        'Cron de alertas: falló la purga de enlaces vencidos',
+        error,
+        {
+          action: 'cron.alerts.purgarTokensDeEnlaceVencidos',
+          tenantId: tenant.id,
+          requestId,
+        },
+      );
+      tokens.push({ tenantId: tenant.id, deleted: -1 });
+    }
   }
 
   const durationMs = Date.now() - startedAt;
@@ -219,6 +243,7 @@ async function run(authHeader: string | null): Promise<NextResponse> {
     hearings,
     payments,
     generations,
+    tokens,
   });
 }
 

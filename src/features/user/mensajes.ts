@@ -10,8 +10,14 @@
  * el correo la persona no tiene cómo entrar si nadie le avisa.
  */
 export function avisoCorreoDeActivacionNoEnviado(email: string): string {
-  return `No se pudo enviar el correo de activación a ${email}. Pídale que entre a la aplicación, elija su centro y use «¿Olvidó su contraseña?» con ese correo. Si tampoco le llega ese correo, avise al soporte técnico.`;
+  return `No se pudo enviar el correo de activación a ${email}. En la lista de usuarios, use «Reenviar enlace de activación» en esa cuenta: lo puede copiar y hacérselo llegar por otro medio. Si el correo sigue sin salir, avise al soporte técnico.`;
 }
+
+export const SIN_PERMISO_PARA_ACTIVAR =
+  'No tiene permiso para reenviar enlaces de activación (Editar usuarios).';
+
+export const CUENTA_YA_ACTIVADA =
+  'Esta cuenta ya está activada. Si la persona no recuerda su contraseña, puede usar «¿Olvidó su contraseña?» al iniciar sesión.';
 
 /**
  * Por qué no se puede eliminar a quien opera casos, y qué hacer. Los de la
