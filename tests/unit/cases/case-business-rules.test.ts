@@ -78,6 +78,15 @@ describe('SMMLV por año (C-2) — PENDIENTE DE VALIDACIÓN JURÍDICA', () => {
     expect(getSmmlv(2025)).toBe(1_423_500);
     // Decreto 0159 de 2026 (norma operativa tras la suspensión del 1469/2025).
     expect(getSmmlv(2026)).toBe(1_750_905);
+    // Decreto 1985 de 2026.
+    expect(getSmmlv(2027)).toBe(1_927_746);
+  });
+
+  it('en 2027 la mínima cuantía son 40 SMMLV de 2027, no de 2026', () => {
+    // 40 × 1.927.746 = 77.109.840. Con la base de 2026 (70.036.200) se exigía
+    // apoderado a una deuda que no lo requiere.
+    expect(validateMinimaCuantia(77_109_840, false, 2027)).toHaveLength(0);
+    expect(validateMinimaCuantia(77_109_841, false, 2027)).not.toHaveLength(0);
   });
 
   it('2026 ya NO degrada al valor de 2025', () => {
@@ -85,7 +94,7 @@ describe('SMMLV por año (C-2) — PENDIENTE DE VALIDACIÓN JURÍDICA', () => {
     // 2026 se calculaba sobre la base de 2025.
     expect(isSmmlvYearConfirmed(2026)).toBe(true);
     expect(getSmmlv(2026)).not.toBe(getSmmlv(2025));
-    expect(LATEST_SMMLV_YEAR).toBe(2026);
+    expect(LATEST_SMMLV_YEAR).toBe(2027);
   });
 
   it('el incremento 2025→2026 es el 23% que declara el decreto', () => {
@@ -96,8 +105,8 @@ describe('SMMLV por año (C-2) — PENDIENTE DE VALIDACIÓN JURÍDICA', () => {
   it('marca como no confirmado un año sin decreto cargado', () => {
     expect(isSmmlvYearConfirmed(2024)).toBe(true);
     expect(isSmmlvYearConfirmed(2026)).toBe(true);
-    // 2027 aún no tiene decreto: no se inventa la base de un umbral legal.
-    expect(isSmmlvYearConfirmed(2027)).toBe(false);
+    // 2028 aún no tiene decreto: no se inventa la base de un umbral legal.
+    expect(isSmmlvYearConfirmed(2028)).toBe(false);
   });
 
   it('degrada al último año conocido en vez de lanzar', () => {
