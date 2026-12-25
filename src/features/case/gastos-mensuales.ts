@@ -559,12 +559,10 @@ export function calcularGastos(
   return { ok: true, detalle: { version: 1, conceptos, otros, total } };
 }
 
-const valorDeEntrada = z.union([
-  z.string(),
-  z.number(),
-  z.null(),
-  z.undefined(),
-]);
+// `.optional()` y no `z.undefined()` en la unión: desde zod 4.6 una clave
+// ausente solo se acepta si el esquema se declara opcional (ver
+// `entradaDeMonto` en schemas.ts y `claves-ausentes-zod.test.ts`).
+const valorDeEntrada = z.union([z.string(), z.number(), z.null()]).optional();
 
 /**
  * Schema de borde (server actions y resolver del formulario) para el bloque de
