@@ -284,6 +284,8 @@ const documentForCaseSchema = z.object({
   url: z.string(),
   caseId: z.string(),
   isGenerated: z.boolean().optional(),
+  /** La revisión que reemplazó a esta; null si es la vigente. */
+  supersededById: z.string().nullable().optional(),
 });
 
 const debtForCaseSchema = z.object({

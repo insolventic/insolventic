@@ -40,6 +40,9 @@
 
 import fs from 'fs';
 import path from 'path';
+// Las versiones congeladas (`<Nombre>@<versión>.html`) no se recorren: no se
+// corrigen, las cubre tests/unit/documents/versiones-lock.test.ts.
+import { esVersionArchivada } from '@/features/document/template-versions';
 
 const ARCHIVO_MAPPER = path.join(
   process.cwd(),
@@ -61,7 +64,8 @@ function listarHtml(dir: string): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, entry.name);
     if (entry.isDirectory()) out = out.concat(listarHtml(p));
-    else if (entry.name.endsWith('.html')) out.push(p);
+    else if (entry.name.endsWith('.html') && !esVersionArchivada(entry.name))
+      out.push(p);
   }
   return out;
 }
@@ -104,7 +108,9 @@ function extraerMapaDeCampos(fuente: string): Map<string, string> {
   const plano = cuerpoFn.replace(/\n/g, ' ');
 
   const varAcampo = new Map<string, string>();
-  for (const m of plano.matchAll(/const\s+(\w+)\s*=\s*\(raw\.(conc[A-Za-z0-9]+)/g)) {
+  for (const m of plano.matchAll(
+    /const\s+(\w+)\s*=\s*\(raw\.(conc[A-Za-z0-9]+)/g,
+  )) {
     varAcampo.set(m[1], m[2]);
   }
 
@@ -129,7 +135,9 @@ function extraerMapaDeCampos(fuente: string): Map<string, string> {
   return keyACampo;
 }
 
-const KEY_A_CAMPO = extraerMapaDeCampos(fs.readFileSync(ARCHIVO_MAPPER, 'utf8'));
+const KEY_A_CAMPO = extraerMapaDeCampos(
+  fs.readFileSync(ARCHIVO_MAPPER, 'utf8'),
+);
 
 /**
  * Placeholders que `mapConciliationFields` produce SIN leer ningún campo
@@ -231,7 +239,8 @@ const PENDIENTES_POR_CAMPO: Readonly<Record<string, string>> = {
   concNombreMenor: 'columna muerta — legacy de concMenoresAlimentos/Union',
   concNumeroClausula: 'columna muerta — legacy de concClausulasAcuerdo',
   concTextoClausula: 'columna muerta',
-  concNumeroClausulaAdicional: 'columna muerta — legacy de concClausulasAdicionales*',
+  concNumeroClausulaAdicional:
+    'columna muerta — legacy de concClausulasAdicionales*',
   concTextoClausulaAdicional: 'columna muerta',
 };
 

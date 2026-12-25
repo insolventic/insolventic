@@ -70,6 +70,8 @@ jest.mock('@/features/document/prepare-template', () => ({
     coveragePercentage: 100,
     missing: [],
     empty: [],
+    procedencia: jest.requireActual('../../helpers/procedencia')
+      .PROCEDENCIA_DE_PRUEBA,
   }),
   variantDisplayName: (template: { name: string }) => template.name,
   SIN_VARIANTE: { suffix: '', label: '', overlay: {} },
@@ -166,6 +168,12 @@ describe('batchGenerateDocuments — troceo en tandas (GD-A1)', () => {
       legalProcesses: [],
       operator: ADMIN_USER,
     });
+    // El registro de emisión guarda los datos usados antes de la fila.
+    mockPrisma.documentDataSnapshot.upsert.mockResolvedValue({ id: 'snap-1' });
+    // `registrarEmision` comprueba que el caso sea del centro antes de escribir.
+    mockPrisma.case.findFirst.mockImplementation(async ({ where }: any) => ({
+      id: where.id,
+    }));
     mockPrisma.document.create.mockImplementation(({ data }: any) =>
       Promise.resolve({ id: `doc-${data.name}`, ...data }),
     );

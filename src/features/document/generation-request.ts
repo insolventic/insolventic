@@ -421,6 +421,9 @@ export async function finalizeBatchGenerationRequest(
  * Compartido por la generación manual (actions-generation.ts) y por la
  * generación disparada por cambio de fase (features/case/actions.ts) — de
  * ahí que viva en este módulo sin 'use server' en vez de en uno de los dos.
+ *
+ * `produce` recibe el id de la solicitud para que cada documento que registre
+ * quede asociado a ella (`Document.generationRequestId`).
  */
 export async function runWithGenerationLock(
   params: {
@@ -429,7 +432,7 @@ export async function runWithGenerationLock(
     kind: GenerationKind;
     userId: string;
   },
-  produce: () => Promise<GeneratedDocument[]>,
+  produce: (requestId: string) => Promise<GeneratedDocument[]>,
 ): Promise<
   | { ok: true; requestId: string; documents: GeneratedDocument[] }
   | { ok: false; requestId: string; error: string }
@@ -452,7 +455,7 @@ export async function runWithGenerationLock(
   const requestId = claim.request.id;
   try {
     await markGenerationProcessing(requestId);
-    const documents = await produce();
+    const documents = await produce(requestId);
     const success = documents.filter((d) => d.status === 'success').length;
     const errors = documents.filter((d) => d.status === 'error').length;
     await completeGenerationRequest(requestId, {

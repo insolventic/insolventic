@@ -33,12 +33,20 @@ import { promises as fs } from 'fs';
 
 import { logger } from '@/lib/logger';
 
+import { datosDeEmision } from './datos-de-emision';
+import type { ProcedenciaDeEmision } from './emision';
+import { huellaDeContenido, huellaDePresentacion } from './huella-plantilla';
 import {
   renderDocumentHtml,
   validatePlaceholderCoverage,
 } from './placeholder-mapper';
-import { getTemplatePath, type DocumentTemplate } from './templates-config';
+import {
+  getTemplateAssetsBaseDir,
+  getTemplatePath,
+  type DocumentTemplate,
+} from './templates-config';
 import type { TemplateVariant } from './template-variants';
+import { versionDePlantilla } from './template-versions';
 
 /**
  * La variante vacía: una plantilla que produce un solo documento.
@@ -67,6 +75,29 @@ export interface PreparedTemplate {
   missing: string[];
   /** Claves que el mapper produjo, pero vacías. */
   empty: string[];
+  /**
+   * De dónde sale el documento: plantilla, variante, versión elegida por la
+   * fecha de vigencia, huellas del contenido y de la presentación
+   * (`huella-plantilla.ts`) y los datos que recibió el render
+   * (`datos-de-emision.ts`). Cada ruta le agrega la huella del archivo que
+   * produce y lo registra con `registrarEmision` (`emision.ts`).
+   */
+  procedencia: ProcedenciaDeEmision;
+}
+
+/**
+ * Directorios contra los que se resuelven los assets de una plantilla: los
+ * mismos que reciben `htmlToPdf` / `inlineAssets` en las dos rutas.
+ */
+export function directoriosDeAssets(template: DocumentTemplate): {
+  assetsBaseDir: string;
+  docDir: string;
+} {
+  const raiz = process.cwd();
+  return {
+    assetsBaseDir: path.join(raiz, getTemplateAssetsBaseDir(template)),
+    docDir: path.dirname(path.join(raiz, getTemplatePath(template))),
+  };
 }
 
 /**
@@ -82,9 +113,18 @@ export function variantDisplayName(
   return variant.label ? `${template.name} — ${variant.label}` : template.name;
 }
 
-/** Datos del expediente para ubicar un fallo de lectura en los logs. */
+/** Datos del expediente que la Fase 1 necesita además de los placeholders. */
 export interface ContextoDePlantilla {
+  /** Para ubicar un fallo de lectura en los logs. */
   caseId?: string;
+  /**
+   * Fecha (`YYYY-MM-DD`) que elige la versión de la plantilla: la de
+   * `fechaDeReferenciaDeVigencia(caso)`. Obligatoria a propósito: una ruta
+   * que la olvidara generaría con la versión de hoy sin avisar, que es lo que
+   * el registro de versiones existe para evitar. Quien de verdad quiera la de
+   * hoy la pide: `fechaDeReferenciaDeVigencia({})`.
+   */
+  fechaVigencia: string;
 }
 
 /**
@@ -143,7 +183,7 @@ function codigoDeError(error: unknown): string | undefined {
  */
 export async function readTemplateFile(
   template: DocumentTemplate,
-  contexto: ContextoDePlantilla = {},
+  contexto: Pick<Partial<ContextoDePlantilla>, 'caseId'> = {},
 ): Promise<string> {
   const templatePath = getTemplatePath(template);
   const resolvedPath = path.join(process.cwd(), templatePath);
@@ -186,9 +226,17 @@ export async function prepareTemplate(
   placeholders: Record<string, string>,
   extraContext: Record<string, unknown> | undefined,
   variant: TemplateVariant,
-  contexto: ContextoDePlantilla = {},
+  contexto: ContextoDePlantilla,
 ): Promise<PreparedTemplate> {
-  const htmlContent = await readTemplateFile(template, contexto);
+  // La versión vigente para el expediente decide qué archivo se lee. Mientras
+  // una plantilla no tenga más de una versión, es su archivo de siempre.
+  const vigenciaFecha = contexto.fechaVigencia;
+  const version = versionDePlantilla(template, vigenciaFecha);
+  const plantillaVigente =
+    version.archivo === template.fileName
+      ? template
+      : { ...template, fileName: version.archivo };
+  const htmlContent = await readTemplateFile(plantillaVigente, contexto);
 
   const variantPlaceholders =
     Object.keys(variant.overlay).length > 0
@@ -213,5 +261,48 @@ export async function prepareTemplate(
     coveragePercentage: coverage.coveragePercentage,
     missing: coverage.missing,
     empty: coverage.empty,
+    procedencia: procedenciaDeEmision(
+      plantillaVigente,
+      htmlContent,
+      variant,
+      version.version,
+      vigenciaFecha,
+      datosDeEmision({
+        placeholders: variantPlaceholders,
+        contexto: extraContext,
+      }),
+    ),
+  };
+}
+
+function procedenciaDeEmision(
+  template: DocumentTemplate,
+  htmlContent: string,
+  variant: TemplateVariant,
+  templateVersion: string,
+  vigenciaFecha: string,
+  datos: ProcedenciaDeEmision['datos'],
+): ProcedenciaDeEmision {
+  const huellas = huellasDePlantilla(template, htmlContent);
+  return {
+    templateKey: template.id,
+    variantKey: variant.suffix,
+    templateVersion,
+    vigenciaFecha,
+    templateContentSha256: huellas.contenido,
+    templatePresentationSha256: huellas.presentacion,
+    datos,
+  };
+}
+
+/** Huellas de contenido y presentación de la plantilla leída. */
+export function huellasDePlantilla(
+  template: DocumentTemplate,
+  htmlContent: string,
+): { contenido: string; presentacion: string } {
+  const { assetsBaseDir, docDir } = directoriosDeAssets(template);
+  return {
+    contenido: huellaDeContenido(htmlContent),
+    presentacion: huellaDePresentacion(htmlContent, assetsBaseDir, docDir),
   };
 }

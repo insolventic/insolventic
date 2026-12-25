@@ -177,6 +177,10 @@ describe('ruta manual (/documents): la Designación sin el cargo del director', 
       user: { ...ADMIN_USER, permissions: Object.values(P) },
       tenantId: TENANT_ID,
     });
+    // `registrarEmision` comprueba que el caso sea del centro antes de escribir.
+    mockPrisma.case.findFirst.mockImplementation(async ({ where }: any) => ({
+      id: where.id,
+    }));
     mockPrisma.case.findUnique.mockResolvedValue({
       ...(makeCase({ type: 'INSOLVENCY' }) as object),
       id: 'case-1',

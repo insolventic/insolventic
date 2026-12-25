@@ -1,10 +1,12 @@
 /**
  * Storage Helpers — sectioned-layout (v1) utilities.
  *
- * Three independent helpers, all opt-in / no-op for legacy cases:
- *   1. archiveSupersededDocument: move regenerated doc to 04-Historial/ + DB link
- *   2. migrateLegacyCaseToV1: lazy on-demand migrator for layout v0 cases
- *   3. resolveConciliationCenter: DB-first center lookup with hard-coded fallback
+ * Independent helpers, all opt-in / no-op for legacy cases:
+ *   - migrateLegacyCaseToV1: lazy on-demand migrator for layout v0 cases
+ *   - resolveConciliationCenter: DB-first center lookup with hard-coded fallback
+ *
+ * El archivo de revisiones reemplazadas en 04-Historial/ vive en
+ * `historial.ts`, conectado al registro de emisión (`emision.ts`).
  */
 
 import prisma from '@/lib/prisma';
@@ -21,87 +23,7 @@ export type DocumentSection =
   | 'HISTORIAL';
 
 // ---------------------------------------------------------------------------
-// 1. Archive superseded document into 04-Historial/{categoria}/
-// ---------------------------------------------------------------------------
-
-/**
- * When a generated document is regenerated, move the previous Drive file
- * into the case's 04-Historial/ folder and persist the supersededBy link.
- *
- * Safe no-op when the case is on layout v0 (legacy) — historial only exists in v1.
- */
-export async function archiveSupersededDocument(params: {
-  tenantId: string;
-  caseId: string;
-  caseFolderId: string | null;
-  layoutVersion: number;
-  templateId: string;
-  newDocumentId: string;
-  category?: string;
-}): Promise<void> {
-  const {
-    tenantId,
-    caseId,
-    caseFolderId,
-    layoutVersion,
-    templateId,
-    newDocumentId,
-    category,
-  } = params;
-
-  if (layoutVersion < 1 || !caseFolderId) return;
-
-  const previous = await prisma.document.findFirst({
-    where: {
-      tenantId,
-      caseId,
-      templateId,
-      isGenerated: true,
-      supersededById: null,
-      id: { not: newDocumentId },
-    },
-    orderBy: { uploadDate: 'desc' },
-    select: { id: true, googleDriveId: true, fileName: true },
-  });
-
-  if (!previous?.googleDriveId) return;
-
-  try {
-    const historialPath = category
-      ? ['04-Historial', category]
-      : ['04-Historial'];
-    const historialFolderId = await googleDriveService.createFolderHierarchy(
-      historialPath,
-      caseFolderId,
-    );
-
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const ext = previous.fileName?.match(/\.(pdf|html|docx)$/i)?.[0] ?? '';
-    const baseName =
-      previous.fileName?.replace(/\.(pdf|html|docx)$/i, '') ?? 'archived';
-    const archivedName = `${baseName}__v${stamp}${ext}`;
-
-    await googleDriveService.moveFile(
-      previous.googleDriveId,
-      historialFolderId,
-      archivedName,
-    );
-  } catch (err) {
-    // Drive failure must not break document generation; just log.
-    console.warn('archiveSupersededDocument: Drive move failed', err);
-  }
-
-  await prisma.document.update({
-    where: { id: previous.id },
-    data: {
-      supersededById: newDocumentId,
-      section: 'HISTORIAL',
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 2. Lazy migrator: legacy v0 case → v1 sectioned layout
+// Lazy migrator: legacy v0 case → v1 sectioned layout
 // ---------------------------------------------------------------------------
 
 /**
@@ -203,7 +125,7 @@ export async function migrateLegacyCaseToV1(
 }
 
 // ---------------------------------------------------------------------------
-// 3. ConciliationCenter — DB-first lookup with hard-coded fallback
+// ConciliationCenter — DB-first lookup with hard-coded fallback
 // ---------------------------------------------------------------------------
 
 /**

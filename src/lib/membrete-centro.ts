@@ -154,6 +154,12 @@ export interface MembreteCentro {
   operadorNombre: string;
   /** El mismo nombre con tilde, como lo imprimen algunas plantillas. */
   operadorNombreTilde: string;
+  /**
+   * El nombre con el segundo apellido abreviado, como lo imprimen las cartas
+   * a pagadores y a empresas de servicios: "BEATRIZ HELENA MALAVERA L.".
+   * Antes estaba escrito en esas dos plantillas.
+   */
+  operadorNombreAbreviado: string;
   /** "Operadora de Insolvencia" */
   operadorCargo: string;
   /** "OPERADORA DE INSOLVENCIA" */
@@ -257,6 +263,7 @@ const MEMBRETE_POR_TENANT: Record<TenantId, MembreteParcial> = {
     resolucionInsolvenciaNumeroCorto: '001',
     operadorNombre: 'BEATRIZ HELENA MALAVERA LOPEZ',
     operadorNombreTilde: 'BEATRIZ HELENA MALAVERA LÓPEZ',
+    operadorNombreAbreviado: 'BEATRIZ HELENA MALAVERA L.',
     operadorCargo: 'Operadora de Insolvencia',
     operadorCargoMayus: 'OPERADORA DE INSOLVENCIA',
     // El valor que la Designación del Conciliador ya imprimía, sin cambios:
@@ -330,6 +337,7 @@ const MEMBRETE_POR_TENANT: Record<TenantId, MembreteParcial> = {
     // plantilla no pasa por estos campos.)
     operadorNombre: 'BEATRIZ HELENA MALAVERA LOPEZ',
     operadorNombreTilde: 'BEATRIZ HELENA MALAVERA LÓPEZ',
+    operadorNombreAbreviado: 'BEATRIZ HELENA MALAVERA L.',
     operadorCargo: 'Operadora de Insolvencia',
     operadorCargoMayus: 'OPERADORA DE INSOLVENCIA',
     // Director de Armonía, confirmado el 2026-11-24.
@@ -386,6 +394,7 @@ export const ETIQUETA_CAMPO_MEMBRETE: Record<keyof MembreteCentro, string> = {
     'la resolución de habilitación como operador de insolvencia',
   operadorNombre: 'el nombre del operador',
   operadorNombreTilde: 'el nombre del operador',
+  operadorNombreAbreviado: 'el nombre del operador',
   operadorCargo: 'el cargo del operador',
   operadorCargoMayus: 'el cargo del operador',
   directorNombre: 'el nombre del director',

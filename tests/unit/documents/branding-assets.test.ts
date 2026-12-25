@@ -35,6 +35,9 @@ import { inlineAssets } from '@/lib/html-to-pdf';
 import { CENTROS_CON_SELLO, imagenPrivadaRef } from '@/lib/imagenes-privadas';
 import type { CaseWithRelations } from '@/features/case/schemas';
 import { SCENARIOS } from '../../helpers/mapper-scenarios';
+// Las versiones congeladas (`<Nombre>@<versión>.html`) no se recorren: no se
+// corrigen, las cubre tests/unit/documents/versiones-lock.test.ts.
+import { esVersionArchivada } from '@/features/document/template-versions';
 
 /**
  * Caso de un centro con la forma de **producción**: `tenantId` es el cuid del
@@ -274,7 +277,8 @@ describe('5. el fallback de assets no puede llegar a un documento real', () => {
     for (const e of fsSync.readdirSync(dir, { withFileTypes: true })) {
       const p = pathJoin(dir, e.name);
       if (e.isDirectory()) plantillas(p, out);
-      else if (e.name.endsWith('.html')) out.push(p);
+      else if (e.name.endsWith('.html') && !esVersionArchivada(e.name))
+        out.push(p);
     }
     return out;
   }

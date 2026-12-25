@@ -58,6 +58,15 @@ Dos rutas de disparo:
 
 Orquestación de lotes: `generation-request.ts` → `generation-job.ts` → `batch-tandas.ts`. Persistencia en `persistence.ts`, subida en `storage-helpers.ts`. Config de qué plantilla aplica a qué: `templates-config.ts`.
 
+**Procedencia y revisiones (2026-12-07)** — qué se usó para cada documento emitido y cómo convive con sus regeneraciones:
+
+- `template-versions.ts` — versiones de cada plantilla con su vigencia; `fechaDeReferenciaDeVigencia` es la regla (radicación, y sin ella creación). Lock de huellas: `templates/versiones.lock.json` (`npm run templates:versiones`).
+- `huella-plantilla.ts` — sha256 del contenido de la plantilla y de su presentación (CSS), en LF; commit del deploy.
+- `datos-de-emision.ts` — los datos que recibió el render, en JSON canónico comprimido (`DocumentDataSnapshot`).
+- `emision.ts` — `registrarEmision`: fila `Document` con procedencia y cadena de revisiones (`currentKey` único, `supersededById`).
+- `historial.ts` — mueve el archivo de la revisión reemplazada a `04-Historial/` en Drive.
+- `revisiones.ts` — agrupa por cadena para la lista del caso.
+
 **`placeholders/` (14 archivos)** — un módulo por grupo de placeholders: `apoyo.ts`, `assets-debts.ts`, `branding.ts`, `case-lists.ts`, `conciliacion.ts`, `escape.ts`, `fechas-entidades-fracaso.ts`, `format.ts`, `html-builders.ts`, `income.ts`, `membrete.ts`, `solicitante-acuerdo.ts`, `tablas-dinamicas-pagos.ts`, `tenant-slug.ts`.
 
 Diccionario de qué significa cada placeholder: `docs/DICCIONARIO_PLACEHOLDERS.md`.

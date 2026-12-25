@@ -24,6 +24,9 @@ import {
 import { htmlToDocx } from '@/lib/html-to-docx';
 import { CENTROS_CON_SELLO } from '@/lib/imagenes-privadas';
 import { pngEnBlanco } from '../../helpers/png-en-blanco';
+// Las versiones congeladas (`<Nombre>@<versión>.html`) no se recorren: no se
+// corrigen, las cubre tests/unit/documents/versiones-lock.test.ts.
+import { esVersionArchivada } from '@/features/document/template-versions';
 
 const BRANDING = path.join(process.cwd(), 'templates/branding');
 const CENTROS = ['armonia', 'constructores-paz'] as const;
@@ -241,7 +244,7 @@ describe('todas las plantillas: cada logo de branding tiene su tope para DOCX', 
     for (const e of fs.readdirSync(dir)) {
       const ruta = path.join(dir, e);
       if (fs.statSync(ruta).isDirectory()) plantillas(ruta, acc);
-      else if (e.endsWith('.html')) acc.push(ruta);
+      else if (e.endsWith('.html') && !esVersionArchivada(e)) acc.push(ruta);
     }
     return acc;
   }

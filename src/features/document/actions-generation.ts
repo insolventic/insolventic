@@ -28,7 +28,6 @@ import {
   asCaseWithRelations,
   fetchCaseForGeneration,
   persistGeneratedDocuments,
-  inferMimeType,
 } from './persistence';
 import {
   getGenerationRequests,
@@ -98,7 +97,14 @@ export async function getDocumentTemplates(): Promise<{
 }
 
 /**
- * Regenerate a specific document for a case
+ * Regenera un documento suelto de un caso.
+ *
+ * Hoy ninguna pantalla la llama (solo los tests): las regeneraciones reales
+ * salen del lote de /documents y de las rutas por fase. Se conserva porque
+ * registra como las demás (`registrarEmision`). Si se le pone UI, ojo: no
+ * recibe variante y registra con `variantKey` vacío, así que en una plantilla
+ * con variantes (un oficio por juzgado) no se encadena con las que generó la
+ * ruta automática.
  */
 export async function regenerateCaseDocument(input: {
   caseId: string;
@@ -163,46 +169,11 @@ export async function regenerateCaseDocument(input: {
       carpeta.folderId,
     );
 
-    if (result.status === 'success' && result.googleDriveId) {
-      // Update or create document record in database
-      const existingDoc = await prisma.document.findFirst({
-        where: {
-          caseId,
-          tenantId,
-          name: result.templateName,
-          isGenerated: true,
-        },
-      });
-
-      if (existingDoc) {
-        await prisma.document.update({
-          where: { id: existingDoc.id, tenantId },
-          data: {
-            url: result.googleDriveUrl,
-            googleDriveId: result.googleDriveId,
-            fileName: result.fileName,
-            mimeType: inferMimeType(result.fileName),
-            uploadDate: new Date(),
-          },
-        });
-      } else {
-        await prisma.document.create({
-          data: {
-            name: result.templateName,
-            type: 'generated',
-            status: 'completed',
-            url: result.googleDriveUrl,
-            caseId,
-            tenantId,
-            googleDriveId: result.googleDriveId,
-            fileName: result.fileName,
-            mimeType: inferMimeType(result.fileName),
-            isGenerated: true,
-            section: 'GENERADO',
-          },
-        });
-      }
-    }
+    // Regenerar no pisa la fila anterior: registra una revisión nueva y la
+    // anterior queda enlazada (`supersededById`) con su PDF. Ver `emision.ts`.
+    await persistGeneratedDocuments([result], caseId, tenantId, {
+      generatedById: user.id,
+    });
 
     return { success: true, data: result };
   } catch (error) {
@@ -278,7 +249,7 @@ export async function generateInitialDocuments(caseId: string): Promise<{
     let folderInfo = { caseFolderId: '', caseFolderUrl: '' };
     const lock = await runWithGenerationLock(
       { tenantId, caseId, kind: 'INITIAL', userId: user.id },
-      async () => {
+      async (requestId) => {
         // La carpeta (y su layoutVersion) la resuelve y la guarda
         // resolveCaseFolder. Antes aquí se guardaba driveFolderId sin
         // layoutVersion, pisando la carpeta que el caso ya tuviera.
@@ -293,7 +264,10 @@ export async function generateInitialDocuments(caseId: string): Promise<{
         };
 
         // Create document records
-        await persistGeneratedDocuments(result.documents, caseId, tenantId);
+        await persistGeneratedDocuments(result.documents, caseId, tenantId, {
+          generatedById: user.id,
+          generationRequestId: requestId,
+        });
         return result.documents;
       },
     );
@@ -357,12 +331,15 @@ export async function generateAdmissionDocuments(caseId: string): Promise<{
     const driveFolderId = carpeta.folderId;
     const lock = await runWithGenerationLock(
       { tenantId, caseId, kind: 'ADMISSION', userId: user.id },
-      async () => {
+      async (requestId) => {
         const result = await generateDocumentsForAdmission(
           asCaseWithRelations(caseData),
           driveFolderId,
         );
-        await persistGeneratedDocuments(result, caseId, tenantId);
+        await persistGeneratedDocuments(result, caseId, tenantId, {
+          generatedById: user.id,
+          generationRequestId: requestId,
+        });
         return result;
       },
     );
@@ -424,12 +401,15 @@ export async function generateAgreementDocuments(caseId: string): Promise<{
     const driveFolderId = carpeta.folderId;
     const lock = await runWithGenerationLock(
       { tenantId, caseId, kind: 'AGREEMENT', userId: user.id },
-      async () => {
+      async (requestId) => {
         const result = await generateDocumentsForAgreement(
           asCaseWithRelations(caseData),
           driveFolderId,
         );
-        await persistGeneratedDocuments(result, caseId, tenantId);
+        await persistGeneratedDocuments(result, caseId, tenantId, {
+          generatedById: user.id,
+          generationRequestId: requestId,
+        });
         return result;
       },
     );
@@ -494,13 +474,16 @@ export async function generateFailureDocuments(
     const driveFolderId = carpeta.folderId;
     const lock = await runWithGenerationLock(
       { tenantId, caseId, kind: 'FAILURE', userId: user.id },
-      async () => {
+      async (requestId) => {
         const result = await generateDocumentsForFailure(
           asCaseWithRelations(caseData),
           driveFolderId,
           failureType,
         );
-        await persistGeneratedDocuments(result, caseId, tenantId);
+        await persistGeneratedDocuments(result, caseId, tenantId, {
+          generatedById: user.id,
+          generationRequestId: requestId,
+        });
         return result;
       },
     );
@@ -589,10 +572,12 @@ export async function getCaseDocumentStatus(caseId: string): Promise<{
           orderBy: { uploadDate: 'desc' },
           take: 1,
         },
+        // Solo las revisiones vigentes: regenerar agrega una fila y deja la
+        // anterior enlazada, pero sigue siendo un solo documento.
         _count: {
           select: {
             documents: {
-              where: { isGenerated: true },
+              where: { isGenerated: true, supersededById: null },
             },
           },
         },

@@ -78,6 +78,7 @@ const CLAVE_POR_CAMPO: Record<keyof MembreteCentro, string> = {
   resolucionInsolvenciaNumeroCorto: 'CENTRO_RES_INSOLVENCIA_NUMERO_CORTO',
   operadorNombre: 'OPERADOR_NOMBRE',
   operadorNombreTilde: 'OPERADOR_NOMBRE_TILDE',
+  operadorNombreAbreviado: 'OPERADOR_NOMBRE_ABREVIADO',
   operadorCargo: 'OPERADOR_CARGO',
   operadorCargoMayus: 'OPERADOR_CARGO_MAYUS',
   directorNombre: 'DIRECTOR_NOMBRE',

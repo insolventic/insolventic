@@ -30,7 +30,14 @@ import {
   prepareTemplate,
   variantDisplayName,
   SIN_VARIANTE,
+  type ContextoDePlantilla,
 } from './prepare-template';
+import { fechaDeReferenciaDeVigencia } from './template-versions';
+import {
+  procedenciaConSalida,
+  type ProcedenciaConSalida,
+  type ProcedenciaDeEmision,
+} from './emision';
 import {
   getTemplatesForCaseCreation,
   getTemplatesForAdmission,
@@ -76,6 +83,22 @@ function firmasDelCentro(
 }
 
 /**
+ * Lo que la Fase 1 necesita del expediente además de sus placeholders: el id
+ * para los logs y la fecha que elige la versión de cada plantilla.
+ */
+function contextoDePlantilla(caseData: CaseWithRelations): ContextoDePlantilla {
+  return {
+    caseId: caseData.id,
+    fechaVigencia: fechaDeReferenciaDeVigencia(caseData),
+  };
+}
+
+/** Esta ruta sube PDF o, si `generatePdf` es falso, el HTML tal cual. */
+function formatoPorMime(mimeType: string): 'pdf' | 'html' {
+  return mimeType === 'application/pdf' ? 'pdf' : 'html';
+}
+
+/**
  * Result of document generation
  */
 export interface GeneratedDocument {
@@ -97,6 +120,12 @@ export interface GeneratedDocument {
    * filas. Ausente = se usa `templateName`, el comportamiento de siempre.
    */
   displayName?: string;
+  /**
+   * Con qué plantilla, versión y datos se produjo, y la huella del archivo
+   * subido. Solo en los `success` que salen de una plantilla;
+   * `persistGeneratedDocuments` la registra con `registrarEmision`.
+   */
+  procedencia?: ProcedenciaConSalida;
 }
 
 /**
@@ -383,7 +412,7 @@ async function generateDocument(
       placeholders,
       buildTemplateContext(caseData),
       SIN_VARIANTE,
-      { caseId: caseData.id },
+      contextoDePlantilla(caseData),
     );
     const { html: filledHtml, unresolved } = coverage;
 
@@ -502,6 +531,11 @@ async function generateDocument(
       coveragePercentage: coverage.coveragePercentage,
       missingVariables:
         coverage.missing.length > 0 ? coverage.missing : undefined,
+      procedencia: procedenciaConSalida(
+        coverage.procedencia,
+        formatoPorMime(mimeType),
+        fileBuffer,
+      ),
     };
   } catch (error) {
     logger.error('Error generating document', error, {
@@ -537,6 +571,7 @@ interface PreparedDocument {
   fileName: string;
   coveragePercentage: number;
   missingVariables?: string[];
+  procedencia: ProcedenciaDeEmision;
 }
 
 function isPreparedDocument(
@@ -596,7 +631,7 @@ async function prepareDocument(
       placeholders,
       extraContext,
       variant,
-      { caseId: caseData.id },
+      contextoDePlantilla(caseData),
     );
   } catch (error) {
     return {
@@ -673,6 +708,7 @@ async function prepareDocument(
     coveragePercentage: prepared.coveragePercentage,
     missingVariables:
       prepared.missing.length > 0 ? prepared.missing : undefined,
+    procedencia: prepared.procedencia,
   };
 }
 
@@ -739,6 +775,11 @@ async function uploadGeneratedDocument(
       status: 'success',
       coveragePercentage: prepared.coveragePercentage,
       missingVariables: prepared.missingVariables,
+      procedencia: procedenciaConSalida(
+        prepared.procedencia,
+        formatoPorMime(mimeType),
+        fileBuffer,
+      ),
     };
   } catch (error) {
     logger.error('Error generating document', error, {
@@ -1156,7 +1197,7 @@ export async function previewDocument(
     placeholders,
     buildTemplateContext(caseData),
     SIN_VARIANTE,
-    { caseId: caseData.id },
+    contextoDePlantilla(caseData),
   );
 
   // C-3: mismo bloqueo que en la generación por lotes — regenerar no puede

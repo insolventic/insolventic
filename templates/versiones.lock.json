@@ -1,0 +1,200 @@
+{
+  "descripcion": "Huella sha256 (finales de línea en LF) de cada versión de cada plantilla. Solo se agregan entradas, con `npm run templates:versiones`; ver src/features/document/template-versions.ts.",
+  "plantillas": {
+    "aceptacion-cargo": {
+      "1.0.0": "e03a770a39d7fcc022814f639077b661d894ec3a7ae330858c60fe760400ece2"
+    },
+    "acuerdo-bilateral": {
+      "1.0.0": "669afb58189b54290b714e1edca3c30725558d23b2ec8807cb5100dc98139508"
+    },
+    "acuerdo-pago": {
+      "1.0.0": "c2bd6a73a85b1d836e15ef7ae0422ad1ffbaf0415c4ee143eba5a7200405bdb9"
+    },
+    "apoyo-acuerdo": {
+      "1.0.0": "75863fb4782d8e43248215b4203950da077d6397217962af47a7a1b570df651d"
+    },
+    "apoyo-incumplimiento": {
+      "1.0.0": "7db1487e61a9126dcb7340df14fcf90475ab7e1c67db8842d88af7f65265f86a"
+    },
+    "apoyo-solicitud": {
+      "1.0.0": "c5a9fd6cdbcee68a4ebccdd29dafa05c7d17f7aba80a9741661f2e5e110c6d85"
+    },
+    "auto-admision": {
+      "1.0.0": "3b0ef17b539710523e82aa5427f547ec8d0c9d2011673cc9f3028dbd09a54b53"
+    },
+    "certificado-ingresos": {
+      "1.0.0": "f9690989255451b3ac214c5444de8c5712c1b04f8265c40d945a0a8072b0a9ef"
+    },
+    "check-list": {
+      "1.0.0": "de0f08ab1ad857454264318cae0640dcd24511a9d2050458a9c64ca2915976bc"
+    },
+    "conc-aclaracion-acta": {
+      "1.0.0": "9beed0c7922bbf6efa91b8c3a4e76aabda7bf9dbc4b5359f8df186eb8943e477"
+    },
+    "conc-acta-alimentos": {
+      "1.0.0": "50c38ce58b8d2b7f8d0b5cc673cc017657727be9c3edc77cb1a8fbdcd641eaad"
+    },
+    "conc-acta-disolucion-union": {
+      "1.0.0": "64bc6ad3468986dfeac5fb6feb3cc735f3380a7131be58dd0375120fadea0abe"
+    },
+    "conc-acta-general": {
+      "1.0.0": "34b7849e983f737775b17a0d5058d2a394e45d6e9ef46acb3a8a25b4e2e8a6aa"
+    },
+    "conc-acta-union-marital": {
+      "1.0.0": "bcd698d6b26a4034a56ca44b72900122d40408585e29114cdcbb71f4f325eee4"
+    },
+    "conc-constancia-inasistencia": {
+      "1.0.0": "440b37b124e0375e46cac0bf911608b951f72bba357fa55340322b3eecf546d4"
+    },
+    "conc-constancia-no-acuerdo": {
+      "1.0.0": "b00bced8328fc6be402894b056b703f339ddac483903f28463b7cc79aab44d56"
+    },
+    "conc-desistimiento": {
+      "1.0.0": "dfb8a6c807bd3f95863efd64938998ceb3dc753b15909b21e744e08a808b8781"
+    },
+    "conc-informe-conciliador": {
+      "1.0.0": "81b141e1f6a3a18259182a036b8280dfb455528dc20d66eff7d2a0cb28f31ae4"
+    },
+    "conc-notificacion-convocatoria": {
+      "1.0.0": "e88daee02132754adb2fc43b82baa7b4858a29a505de5406b85711ed35e6ef1e"
+    },
+    "conc-solicitud": {
+      "1.0.0": "b002e299079b61658f4148cd6f47d56a12c4b2006350f3d92caf01f495b18ba4"
+    },
+    "conc-terminacion-anormal": {
+      "1.0.0": "0dfb44459298c5e3dd05bb263610d198418dfd4d8c050cb098f2673d94ccef51"
+    },
+    "cyg-tramite": {
+      "1.0.0": "41dfcbcac75a533f9ce7850aa4772feb70fbdd18e5a19197a9d2a28a4666c794"
+    },
+    "declaracion-juramentada-domicilio": {
+      "1.0.0": "e61ca5ee9662443da43e871ff659866ae4b64b98fd247e2ef5a3cbfcdc724df9"
+    },
+    "designacion-conciliador": {
+      "1.0.0": "c6cde53e9f485a61b22525c2da38593b123e9440fb0d224d3a811024315908ea"
+    },
+    "desistimiento": {
+      "1.0.0": "799aeb87db94629ce3c6d0ba6091263e78fd263f48583a275f3f6cb6006173c7"
+    },
+    "edicto-emplazatorio": {
+      "1.0.0": "8fb9930e2b0e78b1c152a9dbd8e5bbb6089cc758997b6829e73efa375b9dd2d5"
+    },
+    "envio-pagador-suspension": {
+      "1.0.0": "d3433442088a1339be8b6a4b4333e8552d4084aa34548e648dad106c60c5d91e"
+    },
+    "fracaso-acuerdo-bilateral": {
+      "1.0.0": "dd7c1ed428df5c87d1bb18608023120e3053a7789e7f41f8345166c8a558be47"
+    },
+    "fracaso-falta-pago-gastos": {
+      "1.0.0": "9f8d0d81c5411401c3c09c890c219d4859daad013083709ea7a9d063088aa240"
+    },
+    "fracaso-impugnacion": {
+      "1.0.0": "ea80728b028a5f32743962d2f83811c3b913f7d1a5f3db9d9a9d060cf5810ee4"
+    },
+    "fracaso-inasistencia-animo": {
+      "1.0.0": "a40e1667c99cd5d278dfe898f98f5bf8455ca38d6c2c697fbfa720193ed1af42"
+    },
+    "fracaso-inasistencia-vencimiento": {
+      "1.0.0": "ff56bee96d36d7dc031d8f6deaffc8e82362f91131413006bd5b23e7051f52f6"
+    },
+    "fracaso-incumplimiento": {
+      "1.0.0": "e02b7daf9244e37b7c4c2dd381da8cb5ee171a3f9834fa3f614e241db61849fe"
+    },
+    "fracaso-muerte-deudor": {
+      "1.0.0": "3e589670944f453b3595396ac4c9e219f31e7e3abd9b85681b1ac96a78c81b8d"
+    },
+    "fracaso-propuesta-mala": {
+      "1.0.0": "304637f0c59e023bc1feefe6f788893afcfedc1257b5d1b4c6e1122f1793e36e"
+    },
+    "fracaso-propuesta-quorum": {
+      "1.0.0": "b14938cff4579789bd2d61fb5131424e9cd9f4dd3062c219daaf69d37c17479c"
+    },
+    "fracaso-propuesta-vencimiento": {
+      "1.0.0": "9f0cc398fd4f64f55ea940bd6db17c387d0346e472a484f6a0ab626ad9354a24"
+    },
+    "fracaso-reforma-acuerdo": {
+      "1.0.0": "0b14cded4d4382c894f042593850ca8bbf0c5d20d2dcba6dba7a904f50d5aff1"
+    },
+    "fracaso-vencimiento-terminos": {
+      "1.0.0": "cff3fe8d3431f367903e33ceab015e41aecde2fb216081eaefe086a858481a23"
+    },
+    "hoja-guia": {
+      "1.0.0": "e6de58dfc1f124de9a90c0da159b8d316cb16068e99ce8f784e008694ae5a5c0"
+    },
+    "inadmision": {
+      "1.0.0": "375c1de0ca859e23f50950f441891ca3bcd342c70344bd80ece7939ca16f0ffc"
+    },
+    "inasistencia-deudor": {
+      "1.0.0": "59d71334bde03d8c58c244bfa8c8f91221d4dde3be1458e0d508711f752585a4"
+    },
+    "notificacion-acreedores": {
+      "1.0.0": "8a480004ed0e2c402ce444188700289b716bc7c184ccd6b7864af8a171cac82d"
+    },
+    "reforma-acuerdo": {
+      "1.0.0": "1fee5fd0bc453ee3ffa7bf2874703837034574c682e68e9c7aa5e58528595039"
+    },
+    "remision-juzgado-acuerdo-bilateral": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-falta-pago-gastos": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-impugnacion": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-inasistencia-animo": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-inasistencia-vencimiento": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-incumplimiento": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-muerte-deudor": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-propuesta-mala": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-propuesta-quorum": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-propuesta-vencimiento": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-reforma-acuerdo": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-juzgado-vencimiento-terminos": {
+      "1.0.0": "23f72c7845780fbe6c9f484d12bd03f5005275e73cee40d0f7f1687c15203f47"
+    },
+    "remision-resultado": {
+      "1.0.0": "230eaf83c1aa864aaaaeed7afc7e9fd9799c998137853bda6a097e7e6ebe2e3a"
+    },
+    "restablecimiento-servicios": {
+      "1.0.0": "80ce2416e23628886916d0e07febc2b798401a0bdf87de395855a8cb98c1f05d"
+    },
+    "sentido-voto": {
+      "1.0.0": "71f000ba6a9a6f2d76ecd22e0bbadd9aee456f6eaf08dcd028fe8850b03a128a"
+    },
+    "solicitud-incumplimiento": {
+      "1.0.0": "7a85884cdabe88588ef7f842e3fbd2f04767f01a0c943239bf2f144b59122f5b"
+    },
+    "solicitud-insolvencia": {
+      "1.0.0": "5a9e90af6f2724ff29a08b0fd4e2d7a2c8549f87df7756506fc4a181d9110c75"
+    },
+    "solicitud-reforma": {
+      "1.0.0": "8a1b02f4e485ff0622d3e73c5c0f83204feffd2a83c0c5ba28719dd339411040"
+    },
+    "suspension-garantia-mobiliaria": {
+      "1.0.0": "b9c995b3e3316537e587b39822f07e0b27405197dd7bbb1963336ab78ed6f862"
+    },
+    "suspension-juzgados": {
+      "1.0.0": "da7b5fea0ee62ce521ec0e290cc1ec9d661f770967592a8527bbdbdc3ce51980"
+    },
+    "tramite-audiencia": {
+      "1.0.0": "3c36e0fc81ab5336d5bd0554443637b58d6bf93e2ff97cf27ade495982bf3685"
+    }
+  }
+}

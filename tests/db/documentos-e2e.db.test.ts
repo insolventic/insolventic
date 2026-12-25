@@ -75,6 +75,7 @@ import { brandingRef } from '@/lib/branding-assets';
 import { imagenPrivadaRef } from '@/lib/imagenes-privadas';
 import { mapBrandingAssets } from '@/features/document/placeholders/branding';
 import { mapMembreteCentro } from '@/features/document/placeholders/membrete';
+import { CONTEXTO_DE_PRUEBA } from '../helpers/procedencia';
 
 const TAG = `e2edocs-${Date.now().toString(36)}`;
 
@@ -219,6 +220,7 @@ beforeAll(async () => {
           placeholders,
           extraContext,
           variant,
+          CONTEXTO_DE_PRUEBA,
         );
         documentos.push({
           key: jobKey(template, variant),

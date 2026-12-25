@@ -26,6 +26,7 @@ import { buildTemplateContext } from '@/features/document/placeholder-mapper';
 import { MOVABLE_ASSET_TYPES } from '@/features/case/asset-category-types';
 import type { CaseWithRelations } from '@/features/case/schemas';
 import { SCENARIOS } from '../../helpers/mapper-scenarios';
+import { CONTEXTO_DE_PRUEBA } from '../../helpers/procedencia';
 
 const UN_BIEN_POR_TIPO = [
   {
@@ -59,7 +60,11 @@ function casoDelCentro(
 }
 
 const FILAS_DE_LA_TABLA: Array<[string, string, string]> = [
-  ['Equipo Eléctrico y Electrónico', 'MUEBLE_ELECTRONICO_DESC', 'MUEBLE_ELECTRONICO_VALOR'],
+  [
+    'Equipo Eléctrico y Electrónico',
+    'MUEBLE_ELECTRONICO_DESC',
+    'MUEBLE_ELECTRONICO_VALOR',
+  ],
   ['Muebles', 'MUEBLE_ENSERES_DESC', 'MUEBLE_ENSERES_VALOR'],
   ['Vehículos', 'MUEBLE_VEHICULO_DESC', 'MUEBLE_VEHICULO_VALOR'],
   ['Joyas', 'MUEBLE_JOYAS_DESC', 'MUEBLE_JOYAS_VALOR'],
@@ -87,6 +92,7 @@ describe('Solicitud de Insolvencia — tabla de bienes, un bien de cada tipo', (
         placeholders,
         extraContext,
         variant,
+        CONTEXTO_DE_PRUEBA,
       );
 
       // El inmueble.
@@ -108,7 +114,9 @@ describe('Solicitud de Insolvencia — tabla de bienes, un bien de cada tipo', (
       // Pero SÍ cuenta en el total.
       expect(placeholders.CANTIDAD_MUEBLES).toBe('8');
 
-      console.log(`\n[TAREA 5 — ${slug}] Tabla de bienes muebles (${getTemplatePath(template!)}):`);
+      console.log(
+        `\n[TAREA 5 — ${slug}] Tabla de bienes muebles (${getTemplatePath(template!)}):`,
+      );
       for (const [etiqueta, claveDesc, claveValor] of FILAS_DE_LA_TABLA) {
         console.log(
           `  ${etiqueta}: ${placeholders[claveDesc]} — ${placeholders[claveValor]}`,

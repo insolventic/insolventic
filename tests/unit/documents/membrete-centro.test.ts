@@ -43,6 +43,9 @@ import {
 } from '@/features/document/placeholders/tenant-slug';
 import type { CaseWithRelations } from '@/features/case/schemas';
 import { SCENARIOS } from '../../helpers/mapper-scenarios';
+// Las versiones congeladas (`<Nombre>@<versión>.html`) no se recorren: no se
+// corrigen, las cubre tests/unit/documents/versiones-lock.test.ts.
+import { esVersionArchivada } from '@/features/document/template-versions';
 
 /** Caso base del golden, con overrides puntuales. */
 function caso(overrides: Record<string, unknown> = {}): CaseWithRelations {
@@ -348,7 +351,8 @@ describe('3. GUARDIÁN: las plantillas ya no tienen estos datos a mano', () => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) plantillas(p, out);
-      else if (e.name.endsWith('.html')) out.push(p);
+      else if (e.name.endsWith('.html') && !esVersionArchivada(e.name))
+        out.push(p);
     }
     return out;
   }

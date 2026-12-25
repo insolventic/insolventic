@@ -34,6 +34,8 @@ import {
 } from '@/features/document/resumen-generacion';
 
 import type { CaseWithRelations } from '@/features/case/schemas';
+import { agruparRevisiones } from '@/features/document/revisiones';
+import { formatDateColombia } from '@/lib/date-colombia';
 import { PreGenerationForm } from './pre-generation-form';
 import { PoderCard } from './poder-card';
 import { estadoDelPoder } from '@/features/case/poder';
@@ -113,8 +115,11 @@ export function DocumentsSection({
   const [showPreGenForm, setShowPreGenForm] = useState(false);
   const [preGenPackage, setPreGenPackage] = useState<2 | 3>(2);
 
-  const generatedDocuments =
-    caseData.documents?.filter((d) => d.isGenerated) || [];
+  // Cada documento una vez: su revisión vigente, con las anteriores debajo.
+  // Regenerar agrega una fila y deja la anterior enlazada (`emision.ts`).
+  const generatedDocuments = agruparRevisiones(
+    caseData.documents?.filter((d) => d.isGenerated) || [],
+  );
   // Anexos subidos (no generados). El estado del Poder se muestra si el caso
   // tiene apoderado o si ya hay alguna pieza del poder cargada.
   const anexosSubidos = caseData.documents?.filter((d) => !d.isGenerated) || [];
@@ -514,23 +519,61 @@ export function DocumentsSection({
           </CardHeader>
           <CardContent>
             <div className="max-h-96 space-y-2 overflow-y-auto">
-              {generatedDocuments.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex items-center justify-between rounded border p-2"
-                >
-                  <div className="flex items-center gap-2">
-                    <FileText className="text-primary h-4 w-4" />
-                    <span className="text-sm">{doc.name}</span>
+              {generatedDocuments.map(({ vigente: doc, anteriores }) => (
+                <div key={doc.id} className="rounded border p-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <FileText className="text-primary h-4 w-4" />
+                      <span className="text-sm">{doc.name}</span>
+                    </div>
+                    {doc.url && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => window.open(doc.url!, '_blank')}
+                      >
+                        Ver
+                      </Button>
+                    )}
                   </div>
-                  {doc.url && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => window.open(doc.url!, '_blank')}
-                    >
-                      Ver
-                    </Button>
+                  {anteriores.length > 0 && (
+                    <details className="mt-1 ml-6">
+                      <summary className="text-muted-foreground cursor-pointer text-xs">
+                        {anteriores.length === 1
+                          ? '1 versión anterior'
+                          : `${anteriores.length} versiones anteriores`}
+                      </summary>
+                      <ul className="mt-1 space-y-1">
+                        {anteriores.map((anterior) => (
+                          <li
+                            key={anterior.id}
+                            className="text-muted-foreground flex items-center justify-between text-xs"
+                          >
+                            <span>
+                              Generada el{' '}
+                              {formatDateColombia(anterior.uploadDate, {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            {anterior.url && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  window.open(anterior.url!, '_blank')
+                                }
+                              >
+                                Ver
+                              </Button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
                 </div>
               ))}
