@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Salario mínimo de 2027** ($1.927.746, Decreto 1985 de 2026). Los expedientes radicados en 2027 se juzgaban con el valor de 2026, que exigía apoderado desde $70.036.200 en vez de $77.109.840.
+
 ## [1.0.0] - 2026-12-09
 
 Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3), siguiendo el procedimiento de release del §8.
