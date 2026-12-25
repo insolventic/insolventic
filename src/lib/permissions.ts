@@ -29,6 +29,12 @@ export const P = {
   VER_CASOS: 'Ver casos',
   CREAR_CASOS: 'Crear casos',
   EDITAR_CASOS: 'Editar casos',
+  // Mover un caso entre fases dispara la generación de documentos y deja
+  // rastro en el expediente: es una decisión del trámite, no una edición de
+  // datos. Separado de `EDITAR_CASOS` el 2026-12-09 (N-A1-14). La migración
+  // 20261209000000_permiso_cambiar_fase se lo dio a todo rol que ya tenía
+  // `EDITAR_CASOS`, así que nadie perdió acceso; desde ahí cada centro decide.
+  CAMBIAR_FASE_CASOS: 'Cambiar fase de casos',
   ELIMINAR_CASOS: 'Eliminar casos',
   // Borrado físico desde la papelera. Solo Administrador (migración
   // 20261109000000_case_papelera). `ELIMINAR_CASOS` manda a la papelera y
@@ -102,6 +108,7 @@ export const MODULES = {
       P.VER_CASOS,
       P.CREAR_CASOS,
       P.EDITAR_CASOS,
+      P.CAMBIAR_FASE_CASOS,
       P.ELIMINAR_CASOS,
       P.ELIMINAR_CASOS_DEFINITIVAMENTE,
       P.VER_TODOS_CASOS,

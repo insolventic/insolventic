@@ -136,17 +136,17 @@ aplicar sobre un centro que ya existe.
 
 ### 2.2 Los permisos
 
-Son 33, agrupados por módulo (`src/lib/permissions.ts`):
+Son 34, agrupados por módulo (`src/lib/permissions.ts`):
 
-| Módulo           | Permisos                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Usuarios y roles | Ver, Crear, Editar y Eliminar usuarios; Ver, Crear, Editar y Eliminar roles                                                             |
-| Casos            | Ver, Crear, Editar y Eliminar casos; **Eliminar casos definitivamente**; Ver todos los casos; Ver casos propios; Ver casos como cliente |
-| Acreedores       | Ver, Crear, Editar y Eliminar acreedores                                                                                                |
-| Deudores         | Ver, Crear, Editar y Eliminar deudores                                                                                                  |
-| Documentos       | Ver documentos; Generar documentos                                                                                                      |
-| Notificaciones   | Ver, Editar y Gestionar notificaciones                                                                                                  |
-| Otros            | Ver auditoría; Ver calendario; Ver reportes; Registrar pagos                                                                            |
+| Módulo           | Permisos                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Usuarios y roles | Ver, Crear, Editar y Eliminar usuarios; Ver, Crear, Editar y Eliminar roles                                                                                        |
+| Casos            | Ver, Crear, Editar y Eliminar casos; **Cambiar fase de casos**; **Eliminar casos definitivamente**; Ver todos los casos; Ver casos propios; Ver casos como cliente |
+| Acreedores       | Ver, Crear, Editar y Eliminar acreedores                                                                                                                           |
+| Deudores         | Ver, Crear, Editar y Eliminar deudores                                                                                                                             |
+| Documentos       | Ver documentos; Generar documentos                                                                                                                                 |
+| Notificaciones   | Ver, Editar y Gestionar notificaciones                                                                                                                             |
+| Otros            | Ver auditoría; Ver calendario; Ver reportes; Registrar pagos                                                                                                       |
 
 Lo que no se deduce del nombre:
 
@@ -163,6 +163,12 @@ Lo que no se deduce del nombre:
 - **Editar casos** incluye programar, reprogramar y cancelar audiencias, y
   da acceso al calendario aunque el rol no tenga `Ver calendario`. Lo que ve
   ahí queda limitado a los casos que ya puede ver.
+- **Cambiar fase de casos** mueve un caso de una fase a otra (Admisión,
+  Acuerdo, Fracaso…). Cada cambio puede generar documentos y queda en la
+  auditoría del caso. Hasta la versión 1.0.0 lo daba **Editar casos**; al
+  actualizar, todo rol que tenía **Editar casos** recibió también este
+  permiso, así que nadie lo perdió. Quítelo de los roles que deban corregir
+  datos sin mover el trámite.
 - **Eliminar casos** manda a la papelera y restaura. **Eliminar casos
   definitivamente** borra desde la papelera y no tiene vuelta atrás: déjelo
   solo en el rol Administrador (§3).

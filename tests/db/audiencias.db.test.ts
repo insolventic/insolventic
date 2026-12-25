@@ -36,7 +36,14 @@ import {
 } from './helpers/tenant';
 
 const TAG = `e2eaud-${Date.now().toString(36)}`;
-const CRUD = [P.VER_CASOS, P.EDITAR_CASOS, P.VER_CALENDARIO];
+// `CAMBIAR_FASE_CASOS` va con `EDITAR_CASOS`, como en la migración que lo
+// creó: los tests de fase de abajo lo necesitan.
+const CRUD = [
+  P.VER_CASOS,
+  P.EDITAR_CASOS,
+  P.CAMBIAR_FASE_CASOS,
+  P.VER_CALENDARIO,
+];
 
 let centro: TenantDePrueba;
 let otroCentro: TenantDePrueba;

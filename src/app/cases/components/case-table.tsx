@@ -55,6 +55,7 @@ export function CaseTable({
 
   const canViewCases = checkPermission(P.VER_CASOS);
   const canEditCases = checkPermission(P.EDITAR_CASOS);
+  const canChangePhase = checkPermission(P.CAMBIAR_FASE_CASOS);
   const canDeleteCases = checkPermission(P.ELIMINAR_CASOS);
 
   const getTypeColor = (type: string) => {
@@ -220,7 +221,7 @@ export function CaseTable({
                       size="sm"
                       onClick={() => onChangePhase(caseItem)}
                       title="Cambiar fase"
-                      disabled={!canEditCases}
+                      disabled={!canChangePhase}
                     >
                       <ArrowRightLeft className="h-4 w-4" />
                     </Button>

@@ -3148,8 +3148,11 @@ export async function updateCasePhase(input: {
   try {
     const { user, tenantId } = await authenticateUser();
 
-    if (!user.permissions.includes(P.EDITAR_CASOS)) {
-      return { success: false, error: 'No tienes permisos para editar casos' };
+    if (!user.permissions.includes(P.CAMBIAR_FASE_CASOS)) {
+      return {
+        success: false,
+        error: 'No tienes permiso para cambiar la fase de los casos',
+      };
     }
 
     const { caseId, newPhase, subtype, resultDate } =
