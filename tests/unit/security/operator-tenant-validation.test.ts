@@ -124,6 +124,8 @@ describe('createCase — valida el operador antes de crear', () => {
     creditors: 0,
     operatorId: OPERADOR_AJENO,
     causes: [],
+    concConvocadoName: 'Ana Ruiz',
+    concConvocadoId: '1020304050',
   };
 
   it('un operador de otro centro aborta la creación y no escribe nada', async () => {

@@ -109,6 +109,9 @@ beforeAll(async () => {
       totalDebt: '0',
       creditors: 0,
       causes: [],
+      // Obligatorios de conciliación (obligatorios-por-tipo.ts).
+      concConvocadoName: 'Convocado de prueba',
+      concConvocadoId: '900000000-1',
     }) as never,
   );
   if (!creado.success || !creado.data) {

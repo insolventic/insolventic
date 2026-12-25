@@ -107,6 +107,7 @@ const SENSITIVE_TEXT_KEYS = new Set(
     'concApoderadoConvocadoName',
     'concApoderadoConvocadoCorreo',
     'concConciliadoraName',
+    'concConciliadoraCC',
     'concNombreMenor',
     'demandanteNombre',
     'demandadoNombre',

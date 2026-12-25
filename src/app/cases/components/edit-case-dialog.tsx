@@ -36,7 +36,7 @@ import {
   subirDocumentosDelCaso,
 } from './create-case-dialog/subir-documentos';
 import {
-  updateCaseFormSchema,
+  updateCaseFormSchemaValidado,
   type UpdateCaseFormData,
   type CaseListItem,
   type DebtorOption,
@@ -121,7 +121,7 @@ export function EditCaseDialog({
   >([]);
 
   const form = useForm({
-    resolver: zodResolver(updateCaseFormSchema),
+    resolver: zodResolver(updateCaseFormSchemaValidado),
     defaultValues: {
       id: caseData.id,
       debtorId: caseData.debtorId,

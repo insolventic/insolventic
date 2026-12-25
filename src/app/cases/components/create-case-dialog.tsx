@@ -35,6 +35,7 @@ import { getAssignableOperators } from '@/features/user/actions';
 import type { AssignableOperator } from '@/features/user/schemas';
 import {
   createCaseFormSchema,
+  createCaseFormSchemaValidado,
   type CreateCaseFormData,
   type DebtorOption,
 } from '@/features/case/schemas';
@@ -213,6 +214,13 @@ const TYPE_FIELD_TAB_MAP: Record<string, string> = {
   concClausulasAdicionalesUnion: 'conc-details',
   concClausulasAdicionalesDisolucion: 'conc-details',
   apoyoClausulas: 'apoyo-details',
+  // Obligatorios por tipo (obligatorios-por-tipo.ts).
+  concConvocadoName: 'conc-parties',
+  concConvocadoId: 'conc-parties',
+  apoyoBeneficiarioName: 'apoyo-parties',
+  apoyoBeneficiarioId: 'apoyo-parties',
+  apoyoPrestadorName: 'apoyo-parties',
+  apoyoPrestadorId: 'apoyo-parties',
 };
 
 function getTabForField(fieldName: string): string | null {
@@ -290,7 +298,7 @@ export function CreateCaseWizard({
   >([]);
 
   const form = useForm({
-    resolver: zodResolver(createCaseFormSchema),
+    resolver: zodResolver(createCaseFormSchemaValidado),
     // Regla de producto: los errores se muestran solo después de una acción
     // del usuario. 'onTouched' valida un campo la primera vez que el usuario
     // sale de él (y desde ahí en cada cambio); el resto lo destapan

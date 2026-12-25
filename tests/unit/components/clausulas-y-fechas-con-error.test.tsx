@@ -152,6 +152,7 @@ Element.prototype.scrollTo = function scrollTo() {};
 Element.prototype.scrollIntoView = function scrollIntoView() {};
 
 import { CreateCaseDialog } from '@/app/cases/components/create-case-dialog';
+import { llenarPartesObligatoriasVisibles } from '../../helpers/partes-obligatorias';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -196,6 +197,7 @@ async function hastaLaUltimaPestana(tipo: Tipo) {
   await elegir('deudor-1');
   await elegir('operador-1');
   while (screen.queryByRole('button', { name: 'Siguiente' })) {
+    await llenarPartesObligatoriasVisibles();
     await pulsar(screen.getByRole('button', { name: 'Siguiente' }));
   }
 }

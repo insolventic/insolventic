@@ -440,10 +440,12 @@ describe('CreateCaseDialog — "Siguiente" pasa, "Crear Caso" bloquea (3 wizards
       await waitFor(() => expect(toastsDeCamposIncompletos()).toHaveLength(1));
       expect(mockCreateCase).not.toHaveBeenCalled();
       expect(pestanaActiva()).toBe('1. Solicitante');
+      // Conciliación y apoyo marcan además «2. Partes»: el convocado y las
+      // partes del apoyo son obligatorios (obligatorios-por-tipo.ts).
       expect(pestanasConError()).toEqual(
         tipo === 'INSOLVENCY'
           ? ['1. Solicitante', '3. Acreedores']
-          : ['1. Solicitante'],
+          : ['1. Solicitante', '2. Partes'],
       );
       // El primer campo con error de "1. Solicitante" es el selector de deudor.
       const selectorDeudor = screen.getAllByRole('combobox')[0];

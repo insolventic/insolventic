@@ -104,7 +104,9 @@ function extraerMapaDeCampos(fuente: string): Map<string, string> {
   const plano = cuerpoFn.replace(/\n/g, ' ');
 
   const varAcampo = new Map<string, string>();
-  for (const m of plano.matchAll(/const\s+(\w+)\s*=\s*\(raw\.(conc[A-Za-z0-9]+)/g)) {
+  for (const m of plano.matchAll(
+    /const\s+(\w+)\s*=\s*\(raw\.(conc[A-Za-z0-9]+)/g,
+  )) {
     varAcampo.set(m[1], m[2]);
   }
 
@@ -129,7 +131,9 @@ function extraerMapaDeCampos(fuente: string): Map<string, string> {
   return keyACampo;
 }
 
-const KEY_A_CAMPO = extraerMapaDeCampos(fs.readFileSync(ARCHIVO_MAPPER, 'utf8'));
+const KEY_A_CAMPO = extraerMapaDeCampos(
+  fs.readFileSync(ARCHIVO_MAPPER, 'utf8'),
+);
 
 /**
  * Placeholders que `mapConciliationFields` produce SIN leer ningún campo
@@ -211,14 +215,9 @@ const PENDIENTES_POR_CAMPO: Readonly<Record<string, string>> = {
   concConvocanteCorreo: 'por diseño — deriva de debtor.email',
   concConvocanteCel: 'por diseño — deriva de debtor.phone',
 
-  // --- Conciliadora: CON columna, 2 de 3 derivan del operador; CC sin respaldo
-  // (hallazgo A6, documentado en conciliacion.ts:212-223): `User` no guarda
-  // ninguna identificación propia —solo tarjeta profesional—, así que no hay
-  // de dónde derivar la cédula sin imprimir el mismo número en dos renglones
-  // que dicen cosas distintas en un documento legal.
-  concConciliadoraName: 'por diseño — deriva de operator.name',
-  concConciliadoraTP: 'por diseño — deriva de operator.professionalCard',
-  concConciliadoraCC: 'A6 — sin respaldo; User no guarda cédula del operador',
+  // --- Conciliadora: desde el 2026-12-09 tiene campos en «Partes» (cerró
+  // A6: la cédula no tenía de dónde salir). Nombre y T.P. vacíos siguen
+  // derivando del operador asignado (conciliacion.ts).
 
   // --- Columnas muertas: los singulares legacy de los arreglos JSON ------
   // (mismo hallazgo que `rejection`/`withdrawal` y
@@ -231,7 +230,8 @@ const PENDIENTES_POR_CAMPO: Readonly<Record<string, string>> = {
   concNombreMenor: 'columna muerta — legacy de concMenoresAlimentos/Union',
   concNumeroClausula: 'columna muerta — legacy de concClausulasAcuerdo',
   concTextoClausula: 'columna muerta',
-  concNumeroClausulaAdicional: 'columna muerta — legacy de concClausulasAdicionales*',
+  concNumeroClausulaAdicional:
+    'columna muerta — legacy de concClausulasAdicionales*',
   concTextoClausulaAdicional: 'columna muerta',
 };
 

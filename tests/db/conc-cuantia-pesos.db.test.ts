@@ -83,6 +83,9 @@ describe('concCuantiaPesos — crear → editar → leer, coma decimal (Postgres
       totalDebt: '0',
       creditors: 0,
       causes: [],
+      // Obligatorios de conciliación (obligatorios-por-tipo.ts).
+      concConvocadoName: 'Convocado de prueba',
+      concConvocadoId: '900000000-1',
       concCuantiaPesos: '1.234,56',
     }) as never;
 

@@ -56,6 +56,7 @@ import {
   formatValidationErrors,
   smmlvYearForCase,
 } from './validation-rules';
+import { primerObligatorioIncumplido } from './obligatorios-por-tipo';
 import { createNotificationForAction } from '@/features/notification/actions';
 import { createAuditLog } from '@/features/audit-log/registro';
 import {
@@ -100,7 +101,9 @@ import {
 
 import {
   createCaseFormSchema,
+  createCaseFormSchemaValidado,
   updateCaseSchema,
+  updateCaseSchemaValidado,
   addDebtToCaseSchema,
   removeDebtFromCaseSchema,
   addLibranzaToCaseSchema,
@@ -508,7 +511,7 @@ export async function createCase(
       };
     }
 
-    const validatedInput = createCaseFormSchema.parse(input);
+    const validatedInput = createCaseFormSchemaValidado.parse(input);
 
     // GC-M2 — el operador se escribia con un `connect` a secas, y el `connect`
     // de Prisma solo exige que el id exista: bastaba mandar el id de un usuario
@@ -1059,7 +1062,7 @@ export async function updateCase(
       return { success: false, error: 'No tienes permisos para editar casos' };
     }
 
-    const validatedInput = updateCaseSchema.parse(input);
+    const validatedInput = updateCaseSchemaValidado.parse(input);
 
     // GC-A1 — visibilidad por fila antes de tocar nada. Va aquí y no dentro de
     // la transacción a propósito: un acceso denegado no debe abrir transacción.
@@ -1068,6 +1071,27 @@ export async function updateCase(
       user,
       tenantId,
     });
+
+    // Los obligatorios de conciliación y apoyo, con el tipo GUARDADO: el
+    // esquema ya los revisó, pero con el `type` que mandó el cliente, y un
+    // payload sin `type` (o con otro) dejaría vaciar el convocado. Se lee
+    // antes de la transacción porque el tipo de un caso no cambia, y se
+    // devuelve sin lanzar: es una respuesta esperada, no un fallo, y no tiene
+    // que llegar a Sentry por el `catch`. `findFirst` a propósito, no
+    // `findUnique`: `audit-log-await.test.ts` fija el orden de los
+    // `findUnique` de esta action (guard de acceso, después el «antes» del diff).
+    const guardado = await prisma.case.findFirst({
+      where: { id: validatedInput.id, tenantId },
+      select: { type: true },
+    });
+    const obligatorioVacio = primerObligatorioIncumplido(
+      validatedInput,
+      caseTypeFilterToColumn(guardado?.type ?? ''),
+      'edicion',
+    );
+    if (obligatorioVacio) {
+      return { success: false, error: obligatorioVacio.mensaje };
+    }
 
     // GC-M2 — solo cuando el payload lo trae: `operatorId` es opcional en la
     // edición y `pre-generation-form` manda ediciones sin él.

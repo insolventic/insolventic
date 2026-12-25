@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { conObligatoriosPorTipo } from './obligatorios-por-tipo';
+
 import { CASE_PHASE_VALUES } from '@/lib/case-phases';
 import { requiresOtherDetail } from '@/features/case/proceso-judicial-tipos';
 import { parsearMonto } from './monto';
@@ -2427,6 +2429,25 @@ export const updateCaseFormSchema = updateCaseSchema.extend({
   legalProcesses: z.array(legalProcessSchema).default([]).optional(),
   apoderados: z.array(apoderadoFormSchema).default([]).optional(),
 });
+
+/**
+ * Los mismos esquemas con los obligatorios de conciliación y de apoyo
+ * (`obligatorios-por-tipo.ts`). Son los que usan los formularios y las
+ * actions; los de arriba quedan sin reglas por tipo para `.shape` y
+ * `.extend`, que Zod 4 no permite sobre un esquema con refinamientos.
+ */
+export const createCaseFormSchemaValidado = conObligatoriosPorTipo(
+  createCaseFormSchema,
+  'alta',
+);
+export const updateCaseFormSchemaValidado = conObligatoriosPorTipo(
+  updateCaseFormSchema,
+  'edicion',
+);
+export const updateCaseSchemaValidado = conObligatoriosPorTipo(
+  updateCaseSchema,
+  'edicion',
+);
 
 export type CreateCaseFormData = z.infer<typeof createCaseFormSchema>;
 export type UpdateCaseFormData = z.infer<typeof updateCaseFormSchema>;
