@@ -85,6 +85,7 @@ const AssetItem = memo(function AssetItem({
           Bien #{index + 1} - {assetType || 'Sin tipo'}
         </h3>
         <Button
+          aria-label={`Quitar bien ${index + 1}`}
           type="button"
           variant="ghost"
           size="sm"

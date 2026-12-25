@@ -173,6 +173,7 @@ export function UsersTable({
                     <TableCell>
                       <div className="flex items-center space-x-2">
                         <Button
+                          aria-label="Ver detalles"
                           variant="ghost"
                           size="sm"
                           onClick={() => setViewingUser(user)}
@@ -182,6 +183,7 @@ export function UsersTable({
                           <Eye className="h-4 w-4" />
                         </Button>
                         <Button
+                          aria-label="Editar usuario"
                           variant="ghost"
                           size="sm"
                           onClick={() => setEditingUser(user)}
@@ -191,6 +193,7 @@ export function UsersTable({
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
+                          aria-label="Eliminar usuario"
                           variant="ghost"
                           size="sm"
                           onClick={() => setDeletingUser(user)}

@@ -143,6 +143,7 @@ export function DebtorSection({
                   caso, que pintaba errores en campos que nadie había tocado
                   (y en edición, guardaba). */}
               <Button
+                aria-label="Crear nuevo deudor"
                 type="button"
                 variant="outline"
                 size="icon"

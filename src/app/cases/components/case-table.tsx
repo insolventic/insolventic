@@ -185,6 +185,7 @@ export function CaseTable({
               <TableCell>
                 <div className="flex items-center space-x-2">
                   <Button
+                    aria-label="Ver detalles"
                     variant="ghost"
                     size="sm"
                     onClick={() => onViewDetails(caseItem)}
@@ -194,6 +195,7 @@ export function CaseTable({
                     <Eye className="h-4 w-4" />
                   </Button>
                   <Button
+                    aria-label="Editar caso"
                     variant="ghost"
                     size="sm"
                     onClick={() => onEdit(caseItem)}
@@ -216,6 +218,7 @@ export function CaseTable({
                   )}
                   {onChangePhase && (
                     <Button
+                      aria-label="Cambiar fase"
                       variant="ghost"
                       size="sm"
                       onClick={() => onChangePhase(caseItem)}
@@ -226,6 +229,7 @@ export function CaseTable({
                     </Button>
                   )}
                   <Button
+                    aria-label="Eliminar caso"
                     variant="ghost"
                     size="sm"
                     onClick={() => onDelete(caseItem)}

@@ -187,6 +187,7 @@ export function NotificationManagement() {
 
                       <div className="flex items-center gap-1">
                         <Button
+                          aria-label="Página anterior"
                           variant="outline"
                           size="sm"
                           onClick={() => goToPage(currentPage - 1)}
@@ -212,6 +213,7 @@ export function NotificationManagement() {
                         ))}
 
                         <Button
+                          aria-label="Página siguiente"
                           variant="outline"
                           size="sm"
                           onClick={() => goToPage(currentPage + 1)}

@@ -139,6 +139,7 @@ export function LibranzasTab({ caseId }: Readonly<LibranzasTabProps>) {
                 <div className="flex items-center justify-between">
                   <h4 className="font-medium">Libranza #{index + 1}</h4>
                   <Button
+                    aria-label="Quitar libranza"
                     type="button"
                     variant="destructive"
                     size="sm"
@@ -249,7 +250,12 @@ export function LibranzasTab({ caseId }: Readonly<LibranzasTabProps>) {
                 <Label htmlFor="deductedAmount">
                   Suma Descontada <span className="text-red-500">*</span>
                 </Label>
-                <MoneyInput name="deductedAmount" control={newLibranzaForm.control} id="deductedAmount" placeholder="0.00" />
+                <MoneyInput
+                  name="deductedAmount"
+                  control={newLibranzaForm.control}
+                  id="deductedAmount"
+                  placeholder="0.00"
+                />
                 {newLibranzaForm.formState.errors.deductedAmount && (
                   <p className="text-destructive text-sm">
                     {newLibranzaForm.formState.errors.deductedAmount.message}

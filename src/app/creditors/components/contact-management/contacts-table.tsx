@@ -155,6 +155,7 @@ export function ContactsTable({
                     <TableCell>
                       <div className="flex items-center justify-end gap-2">
                         <Button
+                          aria-label="Editar contacto"
                           type="button"
                           variant="ghost"
                           size="sm"
@@ -168,6 +169,7 @@ export function ContactsTable({
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
+                          aria-label="Eliminar contacto"
                           type="button"
                           variant="ghost"
                           size="sm"

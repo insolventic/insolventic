@@ -75,6 +75,7 @@ export function TablePagination({
 
         <div className="flex items-center gap-1">
           <Button
+            aria-label="Primera página"
             variant="outline"
             size="icon"
             className="h-8 w-8"
@@ -85,6 +86,7 @@ export function TablePagination({
             <ChevronsLeft className="h-4 w-4" />
           </Button>
           <Button
+            aria-label="Página anterior"
             variant="outline"
             size="icon"
             className="h-8 w-8"
@@ -100,6 +102,7 @@ export function TablePagination({
           </span>
 
           <Button
+            aria-label="Página siguiente"
             variant="outline"
             size="icon"
             className="h-8 w-8"
@@ -110,6 +113,7 @@ export function TablePagination({
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button
+            aria-label="Última página"
             variant="outline"
             size="icon"
             className="h-8 w-8"

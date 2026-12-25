@@ -100,6 +100,7 @@ export function CreditorsDetailedSection() {
                   Acreedor #{index + 1}
                 </h3>
                 <Button
+                  aria-label={`Quitar acreedor ${index + 1}`}
                   type="button"
                   variant="ghost"
                   size="sm"

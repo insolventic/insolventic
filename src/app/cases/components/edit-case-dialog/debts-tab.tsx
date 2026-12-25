@@ -182,6 +182,7 @@ export function DebtsTab({ caseId, creditors }: Readonly<DebtsTabProps>) {
               <div className="flex items-center justify-between">
                 <h4 className="font-medium">Acreedor #{index + 1}</h4>
                 <Button
+                  aria-label="Quitar acreedor"
                   type="button"
                   variant="destructive"
                   size="sm"
@@ -327,7 +328,12 @@ export function DebtsTab({ caseId, creditors }: Readonly<DebtsTabProps>) {
                 <Label htmlFor="amount">
                   Monto <span className="text-red-500">*</span>
                 </Label>
-                <MoneyInput name="amount" control={newDebtForm.control} id="amount" placeholder="0" />
+                <MoneyInput
+                  name="amount"
+                  control={newDebtForm.control}
+                  id="amount"
+                  placeholder="0"
+                />
                 {newDebtForm.formState.errors.amount && (
                   <p className="text-destructive text-sm">
                     {newDebtForm.formState.errors.amount.message}
@@ -337,12 +343,22 @@ export function DebtsTab({ caseId, creditors }: Readonly<DebtsTabProps>) {
 
               <div className="space-y-2">
                 <Label htmlFor="capitalAmount">Cuantía - Capital</Label>
-                <MoneyInput name="capitalAmount" control={newDebtForm.control} id="capitalAmount" placeholder="0" />
+                <MoneyInput
+                  name="capitalAmount"
+                  control={newDebtForm.control}
+                  id="capitalAmount"
+                  placeholder="0"
+                />
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="interestAmount">Cuantía - Intereses</Label>
-                <MoneyInput name="interestAmount" control={newDebtForm.control} id="interestAmount" placeholder="0" />
+                <MoneyInput
+                  name="interestAmount"
+                  control={newDebtForm.control}
+                  id="interestAmount"
+                  placeholder="0"
+                />
               </div>
 
               <div className="space-y-2">

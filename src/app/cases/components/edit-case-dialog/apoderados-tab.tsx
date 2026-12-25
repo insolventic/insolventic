@@ -148,6 +148,7 @@ export function ApoderadosTab({ caseId }: Readonly<ApoderadosTabProps>) {
                 <div className="flex items-center justify-between">
                   <h4 className="font-medium">Apoderado #{index + 1}</h4>
                   <Button
+                    aria-label="Quitar apoderado"
                     type="button"
                     variant="destructive"
                     size="sm"

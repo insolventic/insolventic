@@ -251,6 +251,7 @@ export function DocumentFileTree({
           <div className="flex items-center space-x-1">
             {isPreviewable(doc.mimeType, doc.fileName) && (
               <Button
+                aria-label="Vista previa"
                 variant="ghost"
                 size="sm"
                 onClick={() =>
@@ -267,6 +268,7 @@ export function DocumentFileTree({
               </Button>
             )}
             <Button
+              aria-label="Ver en Google Drive"
               variant="ghost"
               size="sm"
               onClick={() =>
@@ -352,6 +354,7 @@ export function DocumentFileTree({
             <DialogTitle className="flex items-center justify-between">
               <span className="truncate pr-4">{previewDoc?.name}</span>
               <Button
+                aria-label="Cerrar vista previa"
                 variant="ghost"
                 size="sm"
                 onClick={() => setPreviewDoc(null)}
