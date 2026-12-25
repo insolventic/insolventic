@@ -581,7 +581,10 @@ Check List de los documentos.
 Mientras el año no esté cargado, `getSmmlv` no falla: cae al último año
 conocido y lo registra con `logger.warn` (`action: 'smmlv'`), de modo que los
 centros pueden seguir radicando. Esa degradación es visible en los logs, y es
-la señal de que esta tarea quedó pendiente.
+la señal de que esta tarea quedó pendiente. Desde el 2026-12-09 también la ve
+quien da de alta un caso de insolvencia: el panel de advertencias del wizard
+dice qué año falta y con qué valor se calcula (`avisoSmmlvDeRespaldo`). Si un
+centro reporta ese aviso, es esta tarea.
 
 Qué hacer:
 

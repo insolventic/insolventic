@@ -22,6 +22,7 @@ import fs from 'fs';
 import path from 'path';
 
 import {
+  avisoSmmlvDeRespaldo,
   getSmmlv,
   smmlvYearForCase,
   validateMinimaCuantia,
@@ -234,6 +235,47 @@ describe('getSmmlv — año no cargado', () => {
       expect(getSmmlv(year)).toBe(SMMLV_BY_YEAR[year]);
     }
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('avisoSmmlvDeRespaldo — lo que ve el wizard', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('un año sin cargar lo dice, con el año y el valor que se usa', () => {
+    const sinCargar = LATEST_SMMLV_YEAR + 1;
+    const aviso = avisoSmmlvDeRespaldo(sinCargar);
+
+    expect(aviso?.type).toBe('warning');
+    expect(aviso?.message).toContain(String(sinCargar));
+    expect(aviso?.message).toContain(String(LATEST_SMMLV_YEAR));
+    expect(aviso?.message).toContain(
+      SMMLV_BY_YEAR[LATEST_SMMLV_YEAR].toLocaleString('es-CO'),
+    );
+  });
+
+  it('un año cargado no avisa', () => {
+    for (const year of Object.keys(SMMLV_BY_YEAR).map(Number)) {
+      expect(avisoSmmlvDeRespaldo(year)).toBeNull();
+    }
+  });
+
+  it('no registra nada: se llama en cada render del wizard', () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    avisoSmmlvDeRespaldo(LATEST_SMMLV_YEAR + 1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('el wizard lo muestra solo en insolvencia', () => {
+    const fuente = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        'src/app/cases/components/create-case-dialog.tsx',
+      ),
+      'utf8',
+    );
+    expect(fuente).toMatch(
+      /avisoSmmlvDeRespaldo\(smmlvYear\)[\s\S]{0,200}'INSOLVENCY'/,
+    );
   });
 });
 

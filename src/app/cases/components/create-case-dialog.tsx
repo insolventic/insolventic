@@ -44,6 +44,7 @@ import {
   validateDocumentsComplete,
   caseHasAttorney,
   validateMinimaCuantia,
+  avisoSmmlvDeRespaldo,
   smmlvYearForCase,
   type ValidationIssue,
 } from '@/features/case/validation-rules';
@@ -642,6 +643,13 @@ export function CreateCaseWizard({
         (issue) => ({ ...issue, type: 'warning' as const }),
       ),
     );
+    // Si el año no tiene SMMLV cargado, el umbral de arriba usa el de otro
+    // año: se dice (RUNBOOK §7.1). Solo en insolvencia, que es donde rige
+    // la mínima cuantía.
+    const smmlvDeRespaldo = avisoSmmlvDeRespaldo(smmlvYear);
+    if (smmlvDeRespaldo && (formData.type ?? 'INSOLVENCY') === 'INSOLVENCY') {
+      warnings.push(smmlvDeRespaldo);
+    }
 
     setValidationWarnings(warnings);
   };
