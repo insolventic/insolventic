@@ -23,6 +23,7 @@ import type {
   CreditorWithCases,
   CreditorSummaryData,
 } from './schemas';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 export async function getAllCreditors(): Promise<{
   success: boolean;
@@ -197,7 +198,9 @@ export async function getAllCreditors(): Promise<{
       data: validatedCreditors,
     };
   } catch (error) {
-    console.error('Error fetching creditors:', error);
+    registrarErrorDeAction('Error fetching creditors', error, {
+      action: 'get-all-creditors',
+    });
     return {
       success: false,
       error:
@@ -334,7 +337,9 @@ export async function getCreditorById(id: string): Promise<{
     // User doesn't have permission to view this creditor
     throw new Error('No tienes permisos para ver este acreedor');
   } catch (error) {
-    console.error('Error fetching creditor:', error);
+    registrarErrorDeAction('Error fetching creditor', error, {
+      action: 'get-creditor-by-id',
+    });
     return {
       success: false,
       error:
@@ -412,7 +417,9 @@ export async function createCreditor(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error creating creditor:', error);
+    registrarErrorDeAction('Error creating creditor', error, {
+      action: 'create-creditor',
+    });
     return {
       success: false,
       error:
@@ -492,7 +499,9 @@ export async function updateCreditor(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error updating creditor:', error);
+    registrarErrorDeAction('Error updating creditor', error, {
+      action: 'update-creditor',
+    });
     return {
       success: false,
       error:
@@ -572,7 +581,9 @@ export async function deleteCreditor(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error deleting creditor:', error);
+    registrarErrorDeAction('Error deleting creditor', error, {
+      action: 'delete-creditor',
+    });
     return {
       success: false,
       error:

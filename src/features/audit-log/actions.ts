@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma';
 import { authenticateUser } from '@/features/auth/actions';
 import { P } from '@/lib/permissions';
 import { COLOMBIA_TZ, rangoDeDiasColombia } from '@/lib/date-colombia';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 // ---------------------------------------------------------------------------
 // Query: getAuditLogs (paginated, filterable)
@@ -115,7 +116,9 @@ export async function getAuditLogs(
       },
     };
   } catch (error) {
-    console.error('Error getting audit logs:', error);
+    registrarErrorDeAction('Error getting audit logs', error, {
+      action: 'get-audit-logs',
+    });
     return {
       success: false,
       error:
@@ -149,7 +152,9 @@ export async function getAuditLogUsers() {
 
     return { success: true, data: users };
   } catch (error) {
-    console.error('Error getting audit log users:', error);
+    registrarErrorDeAction('Error getting audit log users', error, {
+      action: 'get-audit-log-users',
+    });
     return { success: false, error: 'Error al obtener usuarios' };
   }
 }
@@ -236,7 +241,9 @@ export async function exportAuditLogToExcel(
 
     return { success: true, data: base64 };
   } catch (error) {
-    console.error('Error exporting audit log:', error);
+    registrarErrorDeAction('Error exporting audit log', error, {
+      action: 'export-audit-log-to-excel',
+    });
     return {
       success: false,
       error:

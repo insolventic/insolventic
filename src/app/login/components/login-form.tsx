@@ -76,12 +76,7 @@ export function LoginForm() {
       if (success) {
         toast.success(message);
 
-        // Forzar inicialización del timeout después del login exitoso
-        // Eliminar esta inicialización forzada ya que useAuth ya la maneja
-        console.log(
-          '🚀 [LoginForm] Login successful, useAuth will handle session timeout initialization',
-        );
-
+        // El timeout de sesión lo inicializa useAuth.
         router.push('/dashboard');
       } else {
         setError(message);

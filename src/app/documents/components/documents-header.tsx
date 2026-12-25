@@ -29,23 +29,21 @@ export function DocumentsHeader({
   const [isPending, startTransition] = useTransition();
 
   const handleSyncAll = () => {
-    console.log('Starting sync process...');
     startTransition(async () => {
-      const { success: templatesSuccess, data: templatesData } =
+      const { success: templatesSuccess } =
         await syncTemplatesWithGoogleDrive();
 
       if (templatesSuccess) {
-        console.log('Templates sync successful:', templatesData);
         onTemplatesSynced();
       } else {
-        console.error('Templates sync error');
+        // Antes solo quedaba en la consola del navegador.
+        toast.error('No se pudieron sincronizar las plantillas con Drive');
       }
 
       const { success: documentsSuccess, data: documentsData } =
         await syncDocumentsWithGoogleDrive();
 
       if (documentsSuccess) {
-        console.log('Documents sync successful:', documentsData);
         // La sincronización lee Drive con un tope de tiempo: lo que no
         // alcanzó a leer queda para la próxima, que empieza por ahí.
         if (documentsData && documentsData.pendientes > 0) {
@@ -55,7 +53,7 @@ export function DocumentsHeader({
         }
         onDocumentsSynced();
       } else {
-        console.error('Documents sync error');
+        toast.error('No se pudieron sincronizar los documentos con Drive');
       }
     });
   };

@@ -24,6 +24,7 @@ import {
   resolveCaseVisibility,
   caseWhereOrNothing,
 } from '@/features/case/case-access';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -190,7 +191,9 @@ export async function getCaseStatusReport(
       },
     };
   } catch (error) {
-    console.error('Error getting case status report:', error);
+    registrarErrorDeAction('Error getting case status report', error, {
+      action: 'get-case-status-report',
+    });
     return {
       success: false,
       error:
@@ -325,7 +328,9 @@ export async function getFinancialReport() {
       },
     };
   } catch (error) {
-    console.error('Error getting financial report:', error);
+    registrarErrorDeAction('Error getting financial report', error, {
+      action: 'get-financial-report',
+    });
     return {
       success: false,
       error:
@@ -498,7 +503,9 @@ export async function exportCasesToExcel(
 
     return { success: true, data: base64 };
   } catch (error) {
-    console.error('Error exporting cases:', error);
+    registrarErrorDeAction('Error exporting cases', error, {
+      action: 'export-cases-to-excel',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al exportar casos',

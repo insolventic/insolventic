@@ -19,6 +19,7 @@ import {
 
 import { createRoleSchema, updateRoleSchema, roleSchema } from './schemas';
 import type { Role } from './schemas';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 export async function getAllRoles(): Promise<{
   success: boolean;
@@ -58,7 +59,9 @@ export async function getAllRoles(): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error fetching roles:', error);
+    registrarErrorDeAction('Error fetching roles', error, {
+      action: 'get-all-roles',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al obtener roles',
@@ -176,7 +179,9 @@ export async function createRole(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error creating role:', error);
+    registrarErrorDeAction('Error creating role', error, {
+      action: 'create-role',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al crear rol',
@@ -342,7 +347,9 @@ export async function updateRole(input: unknown): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error updating role:', error);
+    registrarErrorDeAction('Error updating role', error, {
+      action: 'update-role',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al actualizar rol',
@@ -444,7 +451,9 @@ export async function deleteRole(id: string): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error deleting role:', error);
+    registrarErrorDeAction('Error deleting role', error, {
+      action: 'delete-role',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al eliminar rol',

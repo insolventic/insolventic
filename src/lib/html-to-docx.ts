@@ -191,9 +191,12 @@ export async function htmlToDocx(
 
     return Buffer.from(docxBuffer);
   } catch (error) {
-    console.error('Error generating DOCX:', error);
+    // Sin registrar aquí: quien llama lo registra (batchHtmlToDocx), y
+    // registrarlo dos veces lo subía dos veces a Sentry. `cause` conserva la
+    // traza original.
     throw new Error(
       `Error al generar DOCX: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      { cause: error },
     );
   }
 }
@@ -219,9 +222,12 @@ export async function batchHtmlToDocx(
   for (let i = 0; i < documents.length; i++) {
     const doc = documents[i];
     try {
-      console.log(
-        `[batchHtmlToDocx] Processing ${i + 1}/${documents.length}: ${doc.filename}`,
-      );
+      logger.debug('Convirtiendo a DOCX', {
+        action: 'batch-html-to-docx',
+        indice: i + 1,
+        total: documents.length,
+        archivo: doc.filename,
+      });
 
       const buffer = await htmlToDocx(
         doc.html,
@@ -235,9 +241,15 @@ export async function batchHtmlToDocx(
         buffer,
       });
     } catch (error) {
-      console.error(
-        `[batchHtmlToDocx] FAILED for ${doc.filename} (${i + 1}/${documents.length}):`,
-        error instanceof Error ? error.message : error,
+      logger.error(
+        'Falló la conversión a DOCX de un documento del lote',
+        error,
+        {
+          action: 'batch-html-to-docx',
+          indice: i + 1,
+          total: documents.length,
+          archivo: doc.filename,
+        },
       );
       // Continue with other documents - don't break the batch
     }

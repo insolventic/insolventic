@@ -28,6 +28,7 @@ import {
   type Debtor,
   type DebtorSummaryData,
 } from './schemas';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 export async function getAllDebtors(): Promise<{
   success: boolean;
@@ -174,7 +175,9 @@ export async function getAllDebtors(): Promise<{
     const validated = getAllDebtorsSchema.parse(debtors);
     return { success: true, data: validated };
   } catch (error) {
-    console.error('Error in getAllDebtors:', error);
+    registrarErrorDeAction('Error in getAllDebtors', error, {
+      action: 'get-all-debtors',
+    });
     return {
       success: false,
       error:
@@ -266,7 +269,9 @@ export async function getDebtorById(id: string): Promise<{
     // User doesn't have permission to view this debtor
     throw new Error('No tienes permisos para ver este deudor');
   } catch (error) {
-    console.error('Error in getDebtorById:', error);
+    registrarErrorDeAction('Error in getDebtorById', error, {
+      action: 'get-debtor-by-id',
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Error al obtener deudor',
@@ -340,7 +345,9 @@ export async function createDebtor(input: unknown): Promise<{
     const validated = debtorSummarySchema.parse(debtor);
     return { success: true, data: validated };
   } catch (error) {
-    console.error('Error in createDebtor:', error);
+    registrarErrorDeAction('Error in createDebtor', error, {
+      action: 'create-debtor',
+    });
 
     const duplicado = mensajeDeDeudorDuplicado(error);
     if (duplicado) return { success: false, error: duplicado };
@@ -590,7 +597,9 @@ export async function deleteDebtor(id: string): Promise<{
     const validated = debtorSummarySchema.parse(deletedDebtor);
     return { success: true, data: validated };
   } catch (error) {
-    console.error('Error in deleteDebtor:', error);
+    registrarErrorDeAction('Error in deleteDebtor', error, {
+      action: 'delete-debtor',
+    });
     return {
       success: false,
       error:

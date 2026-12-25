@@ -5,6 +5,7 @@ import { P } from '@/lib/permissions';
 import { authenticateUser } from '@/features/auth/actions';
 import { getAllPermissionsSchema } from './schemas';
 import type { Permission } from './schemas';
+import { registrarErrorDeAction } from '@/lib/error-de-action';
 
 export async function getAllPermissions(): Promise<{
   success: boolean;
@@ -32,7 +33,9 @@ export async function getAllPermissions(): Promise<{
       data: validated,
     };
   } catch (error) {
-    console.error('Error fetching permissions:', error);
+    registrarErrorDeAction('Error fetching permissions', error, {
+      action: 'get-all-permissions',
+    });
     return {
       success: false,
       error:
