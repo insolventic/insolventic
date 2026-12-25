@@ -37,6 +37,14 @@ const config: Config = {
     'src/features/document/placeholder-mapper.ts',
     '!src/**/*.d.ts',
   ],
+  // Piso de cobertura de los archivos de arriba: falla si baja, no lo sube
+  // solo. Medido el 2026-12-10 (73 / 66,1 / 67,7 / 73,5): el piso queda un
+  // punto abajo para que un refactor que mueve líneas no lo rompa por ruido.
+  // Si la cobertura sube, subí el piso en el mismo cambio. Lo aplica pr.yml
+  // (`jest --ci --coverage`); sin `--coverage` no se mide.
+  coverageThreshold: {
+    global: { statements: 72, branches: 65, functions: 66, lines: 72 },
+  },
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'text-summary', 'lcov'],
   verbose: true,

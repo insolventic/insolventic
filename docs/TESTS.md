@@ -25,7 +25,7 @@
 npm test                  # toda la suite (jest --verbose)
 npm run test:unit         # solo unit tests
 npm run test:integration  # solo integración
-npm run test:coverage     # con reporte de cobertura
+npm run test:coverage     # con reporte de cobertura; pr.yml aplica el piso de jest.config.ts
 npm run test:e2e          # Playwright (pendiente CI)
 npm run test:db           # smoke contra Postgres REAL (ver §2.1); NO forma parte de `npm test`
 npm run test:handles      # la suite con --detectOpenHandles, para el aviso de abajo
