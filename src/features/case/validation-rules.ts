@@ -67,6 +67,10 @@ function sumarDeudas(
 // de compilación.
 //
 // Fuentes normativas (verificadas contra las compilaciones oficiales):
+//   2027 → $1.927.746. Decreto 1985 del 23-dic-2026 (Ministerio del Trabajo),
+//          vigente desde el 1-ene-2027, según el acuerdo de la Comisión de
+//          Concertación del 15-dic-2026. Cifra confirmada por el
+//          dueño del proyecto sobre el PDF del decreto el 2026-12-25.
 //   2026 → $1.750.905. Fijado por el Decreto 1469 de 2025 (29-dic-2025, vigente
 //          desde el 1-ene-2026), PERO ese decreto fue suspendido
 //          provisionalmente por el Consejo de Estado el 12-feb-2026. La norma
@@ -115,6 +119,7 @@ export const SMMLV_BY_YEAR: Readonly<Record<number, number>> = {
   // ⚠️ TRANSITORIO — Decreto 0159 de 2026. Ver el TODO(legal) de arriba antes
   // de dar este valor por bueno en una revisión de este archivo.
   2026: 1_750_905,
+  2027: 1_927_746,
 };
 
 /** Último año con SMMLV cargado en la tabla. */
@@ -130,7 +135,7 @@ export function isSmmlvYearConfirmed(year: number): boolean {
 /**
  * SMMLV aplicable a un año de radicación.
  *
- * Si el año no está en la tabla (a partir de 2027, mientras no se cargue el
+ * Si el año no está en la tabla (a partir de 2028, mientras no se cargue el
  * decreto correspondiente) cae al último año conocido en vez de lanzar: dejar a
  * los dos centros sin poder radicar un expediente sería peor que calcular el
  * umbral con una base conservadora.

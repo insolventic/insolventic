@@ -15,7 +15,7 @@ Sistema web full-stack de gestión de expedientes de insolvencia (proyecto de te
 
 ```bash
 npm run dev            # dev server (turbopack)
-npm test               # suite completa (283 suites / 3855 tests — medido el 2026-12-08; excluye tests/db y tests/e2e)
+npm test               # suite completa (283 suites / 3856 tests — medido el 2026-12-25; excluye tests/db y tests/e2e)
 npx tsc --noEmit       # type-check
 npm run lint           # eslint
 npm run db:migrate     # prisma migrate dev

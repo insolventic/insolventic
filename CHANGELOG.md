@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-09
+## [1.0.0] - 2026-12-29
 
 Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay que cargar las firmas de cada centro (`docs/RUNBOOK.md` §7.3), siguiendo el procedimiento de release del §8.
 
@@ -73,6 +73,7 @@ Este release trae siete migraciones, todas aditivas. Antes de desplegarlo hay qu
 
 ### Fixed
 
+- **Salario mínimo de 2027** ($1.927.746, Decreto 1985 de 2026). Los expedientes radicados en 2027 se juzgaban con el valor de 2026, que exigía apoderado desde $70.036.200 en vez de $77.109.840.
 - **El enlace de activación de las cuentas nuevas funciona.** Identificaba al centro por su identificador interno y la pantalla de contraseña solo reconoce el nombre corto del centro, así que no servía en un navegador sin el centro guardado. Quien no pudo activar su cuenta antes de esta versión fija su contraseña con «¿Olvidó su contraseña?» desde la pantalla de inicio. (#237)
 - **Alta y baja de usuarios** (#239):
   - Si el correo de activación no sale, la cuenta se crea igual y quien la creó ve un aviso con qué hacer. Antes la pantalla decía que el correo se había enviado, y si el envío fallaba con una excepción, el alta ya hecha se informaba como error.
