@@ -8,15 +8,25 @@
 // Las formas reales de Next, no fabricadas a mano: si una actualización cambia
 // el formato del digest, estos tests avisan.
 import { getRedirectError } from 'next/dist/client/components/redirect';
+import { RedirectType } from 'next/dist/client/components/redirect-error';
 
 import { isNextRedirectError } from '@/lib/next-redirect';
 
 describe('isNextRedirectError', () => {
   describe('es una redirección', () => {
     it.each([
-      ['redirect() push', () => getRedirectError('/dashboard', 'push', 307)],
-      ['redirect() replace', () => getRedirectError('/login', 'replace', 307)],
-      ['permanentRedirect()', () => getRedirectError('/nuevo', 'push', 308)],
+      [
+        'redirect() push',
+        () => getRedirectError('/dashboard', RedirectType.push, 307),
+      ],
+      [
+        'redirect() replace',
+        () => getRedirectError('/login', RedirectType.replace, 307),
+      ],
+      [
+        'permanentRedirect()',
+        () => getRedirectError('/nuevo', RedirectType.push, 308),
+      ],
     ])('%s', (_label, make) => {
       expect(isNextRedirectError(make())).toBe(true);
     });

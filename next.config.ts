@@ -17,6 +17,9 @@ const ignoreOptionalEncodingRequire: NonNullable<NextConfig['webpack']> = (
 };
 
 const nextConfig: NextConfig = {
+  // Sin `X-Powered-By: Next.js`: no le sirve a ningún cliente y le dice a
+  // cualquiera qué framework atacar.
+  poweredByHeader: false,
   // @opentelemetry/api is reached via logger.ts's dynamic
   // `import('@sentry/nextjs')`; without withSentryConfig() wiring up file
   // tracing for it, @vercel/nft misses one of its internal files

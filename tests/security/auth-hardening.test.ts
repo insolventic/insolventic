@@ -12,7 +12,9 @@ import {
   isTokenExpired,
 } from '@/lib/auth';
 
-const TEST_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'test-secret');
+const TEST_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || 'test-secret',
+);
 const WRONG_SECRET = new TextEncoder().encode('wrong-secret-key-for-testing');
 
 const VALID_PAYLOAD = {
@@ -25,6 +27,7 @@ const VALID_PAYLOAD = {
   tenantId: 'tenant-1',
   tenantName: 'Test Tenant',
   lastLogin: new Date('2025-01-01T12:00:00Z'),
+  tokenVersion: 0,
 };
 
 describe('Auth Hardening — JWT Security', () => {
@@ -46,6 +49,7 @@ describe('Auth Hardening — JWT Security', () => {
       const token = await createRefreshToken({
         userId: 'user-1',
         tenantId: 'tenant-1',
+        tokenVersion: 0,
       });
       expect(token).toBeTruthy();
 
@@ -159,6 +163,7 @@ describe('Auth Hardening — JWT Security', () => {
         tenantId: 'tenant-1',
         tenantName: 'Test',
         lastLogin: new Date(),
+        tokenVersion: 0,
         iat: Math.floor(Date.now() / 1000) - 86400 * 2,
         exp: Math.floor(Date.now() / 1000) - 86400, // expired
       };

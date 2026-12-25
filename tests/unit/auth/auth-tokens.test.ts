@@ -81,6 +81,7 @@ describe('Auth Tokens — src/lib/auth.ts', () => {
       const token = await createRefreshToken({
         userId: ADMIN_USER.id,
         tenantId: TENANT.slug,
+        tokenVersion: 0,
       });
 
       expect(token).toBeDefined();
@@ -91,6 +92,7 @@ describe('Auth Tokens — src/lib/auth.ts', () => {
       const token = await createRefreshToken({
         userId: ADMIN_USER.id,
         tenantId: TENANT.slug,
+        tokenVersion: 0,
       });
 
       const decoded = await verifyRefreshToken(token);
@@ -104,6 +106,7 @@ describe('Auth Tokens — src/lib/auth.ts', () => {
       const token = await createRefreshToken({
         userId: ADMIN_USER.id,
         tenantId: TENANT.slug,
+        tokenVersion: 0,
       });
 
       const decoded = await verifyRefreshToken(token);
@@ -136,6 +139,7 @@ describe('Auth Tokens — src/lib/auth.ts', () => {
         tenantId: 'tenant',
         tenantName: 'Tenant',
         lastLogin: new Date().toISOString(),
+        tokenVersion: 0,
       })
         .setProtectedHeader({ alg: 'HS256' })
         .setIssuedAt(Math.floor(Date.now() / 1000) - 200000)
@@ -177,6 +181,7 @@ describe('Auth Tokens — src/lib/auth.ts', () => {
       const token = await createRefreshToken({
         userId: 'user-1',
         tenantId: 'tenant-1',
+        tokenVersion: 0,
       });
 
       const decoded = await verifyRefreshToken(token);
@@ -193,6 +198,7 @@ describe('Auth Tokens — src/lib/auth.ts', () => {
         iat: Math.floor(Date.now() / 1000) - 7200,
         userId: 'test',
         tenantId: 'test',
+        tokenVersion: 0,
       };
 
       expect(isTokenExpired(expiredData)).toBe(true);
@@ -204,6 +210,7 @@ describe('Auth Tokens — src/lib/auth.ts', () => {
         iat: Math.floor(Date.now() / 1000),
         userId: 'test',
         tenantId: 'test',
+        tokenVersion: 0,
       };
 
       expect(isTokenExpired(validData)).toBe(false);

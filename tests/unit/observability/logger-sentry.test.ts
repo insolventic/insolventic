@@ -258,3 +258,6 @@ describe('logger como único punto de reporte a Sentry', () => {
     jest.dontMock('@sentry/nextjs');
   });
 });
+
+// Módulo, no script: sin esto sus constantes chocan con las de otro test.
+export {};
