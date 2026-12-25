@@ -201,6 +201,7 @@ describe('updateCase — procesos judiciales', () => {
       tenantId: 'tenant-1',
       version: 3,
       phase: 'Inicial',
+      type: 'INSOLVENCY',
       filingDate: null,
       createdDate: new Date('2026-03-01T12:00:00Z'),
     });

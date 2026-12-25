@@ -97,6 +97,13 @@ import {
   mirrorPrincipalApoderado,
   cleanText,
 } from './apoderados';
+import {
+  ConflictoDeEscrituraError,
+  MENSAJE_CASO_MODIFICADO,
+  MENSAJE_FASE_CAMBIADA,
+  MENSAJE_TIPO_INMUTABLE,
+  esFilaQueYaNoCoincide,
+} from './concurrencia';
 
 import {
   createCaseFormSchema,
@@ -1131,7 +1138,10 @@ export async function updateCase(
     const tocaProcesos =
       legalProcesses !== undefined || idsEliminados.length > 0;
 
-    const safeRestUpdate = sanitizeJsonFields(rest);
+    // `type` nunca se escribe desde la edición (ver el guard dentro de la
+    // transacción): se valida y se descarta.
+    const { type: tipoEnviado, ...restSinTipo } = rest;
+    const safeRestUpdate = sanitizeJsonFields(restSinTipo);
     const gastos = gastosParaGuardar(gastosMensuales);
     // Gasto mensual del deudor (dato maestro): con detalle cargado manda su
     // total calculado, igual que en `createCase` (I-2, revisión 2026-11-28).
@@ -1214,6 +1224,7 @@ export async function updateCase(
         select: {
           version: true,
           phase: true,
+          type: true,
           filingDate: true,
           createdDate: true,
           ...selectDeCambios,
@@ -1223,14 +1234,26 @@ export async function updateCase(
         throw new Error('Caso no encontrado');
       }
 
-      // Optimistic lock check: if caller sends version, it must match current DB version
+      // Bloqueo optimista, primera mitad: si el cliente manda la versión que
+      // tenía en pantalla, tiene que ser la vigente. La segunda mitad está en
+      // el `update` de abajo, que solo escribe si la fila sigue en la versión
+      // leída aquí (lo que valida esta transacción).
       if (
         validatedInput.version !== undefined &&
         current.version !== validatedInput.version
       ) {
-        throw new Error(
-          'Este caso fue modificado por otro usuario. Recargue la página e intente de nuevo.',
-        );
+        throw new ConflictoDeEscrituraError(MENSAJE_CASO_MODIFICADO);
+      }
+
+      // El tipo decide fases, formularios y plantillas: la edición no lo
+      // cambia. El diálogo lo manda siempre (es el mismo); uno distinto solo
+      // llega de un cliente que no es la interfaz. Las filas viejas pueden
+      // guardarlo en español, por eso se normaliza antes de comparar.
+      if (
+        tipoEnviado !== undefined &&
+        caseTypeFilterToColumn(current.type) !== tipoEnviado
+      ) {
+        throw new ConflictoDeEscrituraError(MENSAJE_TIPO_INMUTABLE);
       }
 
       // Procesos judiciales: plan de cambios (crear / actualizar / eliminar)
@@ -1382,53 +1405,68 @@ export async function updateCase(
         }
       }
 
-      const actualizado = await tx.case.update({
-        where: { id, tenantId },
-        data: {
-          ...safeRestUpdate,
-          // Sin interruptor en la interfaz: la bandera refleja si quedan
-          // procesos después de la edición.
-          ...(planProcesos
-            ? { hasLegalProcesses: planProcesos.totalFinal > 0 }
-            : {}),
-          ...(gastos.enviado &&
-            escribirGastos && {
-              gastosMensualesDetalle: gastos.detalle ?? Prisma.DbNull,
-              totalGastosMensuales: gastos.detalle?.total ?? null,
-            }),
-          version: { increment: 1 },
-          // Condicional: el schema declara los dos ids como opcionales, pero el
-          // `connect` era incondicional, asi que CUALQUIER updateCase que no los
-          // reenviara fallaba. Es lo que hace pre-generation-form.tsx -manda
-          // solo {id} mas los campos del paquete-, de modo que el formulario de
-          // "Datos requeridos para Admision" no funcionaba nunca.
-          ...(debtorId ? { debtor: { connect: { id: debtorId } } } : {}),
-          ...(operatorId ? { operator: { connect: { id: operatorId } } } : {}),
-          hearingDate: parseDateOnly(hearingDate) ?? undefined,
-          filingDate: parseDateOnly(filingDate) ?? undefined,
-          designationDate: parseDateOnly(designationDate) ?? undefined,
-          positionAcceptanceDate:
-            parseDateOnly(positionAcceptanceDate) ?? undefined,
-          inadmissionDate: parseDateOnly(inadmissionDate) ?? undefined,
-          admissionDate: parseDateOnly(admissionDate) ?? undefined,
-          firstHearingDate: parseDateOnly(firstHearingDate) ?? undefined,
-          suspensionDate: parseDateOnly(suspensionDate) ?? undefined,
-          resultDeliveryDate: parseDateOnly(resultDeliveryDate) ?? undefined,
-          resultDate: parseDateOnly(resultDate) ?? undefined,
-          paymentStartDate: parseDateOnly(paymentStartDate) ?? undefined,
-          agreementValidityDate:
-            parseDateOnly(agreementValidityDate) ?? undefined,
-          failureDate: parseDateOnly(failureDate) ?? undefined,
-          concFechaSolicitud: parseDateOnly(concFechaSolicitud) ?? undefined,
-          concFechaCitacion: parseDateOnly(concFechaCitacion) ?? undefined,
-          concFechaDesistimiento:
-            parseDateOnly(concFechaDesistimiento) ?? undefined,
-          fechaCesacionPagos: parseDateOnly(fechaCesacionPagos) ?? undefined,
-          propuestaFechaInicioPago:
-            parseDateOnly(propuestaFechaInicioPago) ?? undefined,
-          fechaRadicacion: parseDateOnly(fechaRadicacion) ?? undefined,
-        },
-      });
+      // Bloqueo optimista, segunda mitad: la fila se escribe solo si sigue en
+      // la versión leída al principio de la transacción. Si otro la cambió en
+      // el intermedio, Prisma lanza P2025, la transacción entera se deshace
+      // (procesos y deudor incluidos) y el usuario recarga. Sin esta condición
+      // dos ediciones simultáneas pasaban las dos y la segunda pisaba a la
+      // primera sin aviso (C4 de la auditoría previa).
+      const actualizado = await tx.case
+        .update({
+          where: { id, tenantId, version: current.version },
+          data: {
+            ...safeRestUpdate,
+            // Sin interruptor en la interfaz: la bandera refleja si quedan
+            // procesos después de la edición.
+            ...(planProcesos
+              ? { hasLegalProcesses: planProcesos.totalFinal > 0 }
+              : {}),
+            ...(gastos.enviado &&
+              escribirGastos && {
+                gastosMensualesDetalle: gastos.detalle ?? Prisma.DbNull,
+                totalGastosMensuales: gastos.detalle?.total ?? null,
+              }),
+            version: { increment: 1 },
+            // Condicional: el schema declara los dos ids como opcionales, pero el
+            // `connect` era incondicional, asi que CUALQUIER updateCase que no los
+            // reenviara fallaba. Es lo que hace pre-generation-form.tsx -manda
+            // solo {id} mas los campos del paquete-, de modo que el formulario de
+            // "Datos requeridos para Admision" no funcionaba nunca.
+            ...(debtorId ? { debtor: { connect: { id: debtorId } } } : {}),
+            ...(operatorId
+              ? { operator: { connect: { id: operatorId } } }
+              : {}),
+            hearingDate: parseDateOnly(hearingDate) ?? undefined,
+            filingDate: parseDateOnly(filingDate) ?? undefined,
+            designationDate: parseDateOnly(designationDate) ?? undefined,
+            positionAcceptanceDate:
+              parseDateOnly(positionAcceptanceDate) ?? undefined,
+            inadmissionDate: parseDateOnly(inadmissionDate) ?? undefined,
+            admissionDate: parseDateOnly(admissionDate) ?? undefined,
+            firstHearingDate: parseDateOnly(firstHearingDate) ?? undefined,
+            suspensionDate: parseDateOnly(suspensionDate) ?? undefined,
+            resultDeliveryDate: parseDateOnly(resultDeliveryDate) ?? undefined,
+            resultDate: parseDateOnly(resultDate) ?? undefined,
+            paymentStartDate: parseDateOnly(paymentStartDate) ?? undefined,
+            agreementValidityDate:
+              parseDateOnly(agreementValidityDate) ?? undefined,
+            failureDate: parseDateOnly(failureDate) ?? undefined,
+            concFechaSolicitud: parseDateOnly(concFechaSolicitud) ?? undefined,
+            concFechaCitacion: parseDateOnly(concFechaCitacion) ?? undefined,
+            concFechaDesistimiento:
+              parseDateOnly(concFechaDesistimiento) ?? undefined,
+            fechaCesacionPagos: parseDateOnly(fechaCesacionPagos) ?? undefined,
+            propuestaFechaInicioPago:
+              parseDateOnly(propuestaFechaInicioPago) ?? undefined,
+            fechaRadicacion: parseDateOnly(fechaRadicacion) ?? undefined,
+          },
+        })
+        .catch((error: unknown) => {
+          if (esFilaQueYaNoCoincide(error)) {
+            throw new ConflictoDeEscrituraError(MENSAJE_CASO_MODIFICADO);
+          }
+          throw error;
+        });
 
       // GC-M4: `current` es el "antes" del diff; se devuelve junto con la fila
       // actualizada porque el audit log se escribe fuera de la transacción.
@@ -1511,7 +1549,15 @@ export async function updateCase(
     const result = caseSummarySchema.parse(updatedCase);
     return { success: true, data: result };
   } catch (error) {
-    console.error('Error updating case:', error);
+    if (error instanceof ConflictoDeEscrituraError) {
+      // Esperado: dos personas sobre el mismo caso. No es un error del sistema.
+      logger.info('Edición de caso rechazada por concurrencia o tipo', {
+        action: 'update-case',
+        reason: error.message,
+      });
+      return { success: false, error: error.message };
+    }
+    logger.error('Error updating case', error, { action: 'update-case' });
     return {
       success: false,
       error:
@@ -3242,10 +3288,19 @@ export async function updateCasePhase(input: {
           ? { phase: newPhase, resultType: subtype, resultDate: resultDate }
           : { phase: newPhase };
 
-    await prisma.case.update({
-      where: { id: caseId, tenantId },
-      data: phaseUpdateData,
+    // La transición se validó contra la fase leída arriba: se escribe solo si
+    // el caso sigue en ella. Sin esta condición, dos cambios simultáneos
+    // (p. ej. "Admisión" y "Desistimiento" desde dos pantallas) pasaban los dos
+    // y el último ganaba con una transición que el guard nunca vio
+    // (N-A1-04). Sube la versión: la edición abierta en otra pantalla se basa
+    // en datos viejos y el bloqueo optimista de `updateCase` lo detecta.
+    const { count } = await prisma.case.updateMany({
+      where: { id: caseId, tenantId, phase: existingCase.phase },
+      data: { ...phaseUpdateData, version: { increment: 1 } },
     });
+    if (count === 0) {
+      return { success: false, error: MENSAJE_FASE_CAMBIADA };
+    }
 
     revalidateTag('cases');
 

@@ -299,6 +299,9 @@ describe('updateCasePhase — server action (C-1)', () => {
     mockAuthenticateUser.mockReset();
     jest.clearAllMocks();
     authAsAdmin();
+    // El cambio de fase escribe con `updateMany` condicionado a la fase leída;
+    // `count: 1` es la fila que sigue en esa fase.
+    mockPrisma.case.updateMany.mockResolvedValue({ count: 1 });
   });
 
   const existing = (phase: string | null) => ({
@@ -317,10 +320,10 @@ describe('updateCasePhase — server action (C-1)', () => {
     });
 
     expect(result.success).toBe(true);
-    expect(mockPrisma.case.update).toHaveBeenCalledWith(
+    expect(mockPrisma.case.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'case-1', tenantId: TENANT.id },
-        data: { phase: 'Admisión' },
+        where: { id: 'case-1', tenantId: TENANT.id, phase: 'Inicial' },
+        data: { phase: 'Admisión', version: { increment: 1 } },
       }),
     );
   });
@@ -347,7 +350,7 @@ describe('updateCasePhase — server action (C-1)', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toContain('Transición no permitida');
-    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+    expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
   });
 
   it('BYPASS: rechaza una fase arbitraria sin escribir en BD', async () => {
@@ -359,7 +362,7 @@ describe('updateCasePhase — server action (C-1)', () => {
     });
 
     expect(result.success).toBe(false);
-    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+    expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
   });
 
   it('BYPASS: rechaza reabrir un expediente Terminado', async () => {
@@ -371,7 +374,7 @@ describe('updateCasePhase — server action (C-1)', () => {
     });
 
     expect(result.success).toBe(false);
-    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+    expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
   });
 
   it('no escribe ni audita cuando la fase no cambia (no-op)', async () => {
@@ -383,7 +386,7 @@ describe('updateCasePhase — server action (C-1)', () => {
     });
 
     expect(result.success).toBe(true);
-    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+    expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
   });
 
   it('deniega sin el permiso "Editar casos"', async () => {
@@ -399,7 +402,7 @@ describe('updateCasePhase — server action (C-1)', () => {
     });
 
     expect(result.success).toBe(false);
-    expect(mockPrisma.case.update).not.toHaveBeenCalled();
+    expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
   });
 
   it('devuelve error si el caso no existe en el tenant', async () => {
@@ -425,6 +428,9 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
     mockAuthenticateUser.mockReset();
     jest.clearAllMocks();
     authAsAdmin();
+    // El cambio de fase escribe con `updateMany` condicionado a la fase leída;
+    // `count: 1` es la fila que sigue en esa fase.
+    mockPrisma.case.updateMany.mockResolvedValue({ count: 1 });
   });
 
   const existingNoFolder = (phase: string) => ({
@@ -449,7 +455,7 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('subtipo es obligatorio');
-      expect(mockPrisma.case.update).not.toHaveBeenCalled();
+      expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
     });
 
     it('rechaza sin fecha, sin escribir en BD', async () => {
@@ -465,7 +471,7 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('fecha es obligatoria');
-      expect(mockPrisma.case.update).not.toHaveBeenCalled();
+      expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
     });
 
     it('rechaza un subtipo desconocido', async () => {
@@ -482,7 +488,7 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('Subtipo desconocido');
-      expect(mockPrisma.case.update).not.toHaveBeenCalled();
+      expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
     });
 
     it('acepta cualquiera de los 13 subtipos oficiales (incluye inasistencia-deudor)', async () => {
@@ -495,7 +501,7 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
         mockPrisma.case.findUnique.mockResolvedValue(
           existingNoFolder('En negociación'),
         );
-        mockPrisma.case.update.mockClear();
+        mockPrisma.case.updateMany.mockClear();
 
         const result = await updateCasePhase({
           caseId: 'case-1',
@@ -505,7 +511,7 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
         });
 
         expect(result.success).toBe(true);
-        expect(mockPrisma.case.update).toHaveBeenCalledWith(
+        expect(mockPrisma.case.updateMany).toHaveBeenCalledWith(
           expect.objectContaining({
             data: expect.objectContaining({ failureType: id }),
           }),
@@ -525,11 +531,12 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
         resultDate: '2026-03-01',
       });
 
-      const data = mockPrisma.case.update.mock.calls[0][0].data;
+      const data = mockPrisma.case.updateMany.mock.calls[0][0].data;
       expect(data).toEqual({
         phase: 'Fracaso',
         failureType: 'incumplimiento',
         failureDate: new Date('2026-03-01'),
+        version: { increment: 1 },
       });
     });
   });
@@ -548,7 +555,7 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('subtipo es obligatorio');
-      expect(mockPrisma.case.update).not.toHaveBeenCalled();
+      expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
     });
 
     it('rechaza un subtipo que no es ni "no-pago-tarifas" ni "abandono-total"', async () => {
@@ -565,7 +572,7 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('Subtipo desconocido');
-      expect(mockPrisma.case.update).not.toHaveBeenCalled();
+      expect(mockPrisma.case.updateMany).not.toHaveBeenCalled();
     });
 
     it.each(['no-pago-tarifas', 'abandono-total'])(
@@ -583,11 +590,12 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
         });
 
         expect(result.success).toBe(true);
-        const data = mockPrisma.case.update.mock.calls[0][0].data;
+        const data = mockPrisma.case.updateMany.mock.calls[0][0].data;
         expect(data).toEqual({
           phase: 'Desistimiento',
           resultType: subtype,
           resultDate: new Date('2026-03-01'),
+          version: { increment: 1 },
         });
       },
     );
@@ -602,8 +610,10 @@ describe('updateCasePhase — subtipo y fecha obligatorios (Fase 2 paso 3)', () 
     });
 
     expect(result.success).toBe(true);
-    expect(mockPrisma.case.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { phase: 'Admisión' } }),
+    expect(mockPrisma.case.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { phase: 'Admisión', version: { increment: 1 } },
+      }),
     );
   });
 });
@@ -624,6 +634,9 @@ describe('updateCasePhase — generación de documentos con lock (Fase 2 paso 2.
         ? { folderId: fila.driveFolderId, layoutVersion: 1, creada: false }
         : { folderId: 'carpeta-creada', layoutVersion: 1, creada: true };
     });
+    // El cambio de fase escribe con `updateMany` condicionado a la fase leída;
+    // `count: 1` es la fila que sigue en esa fase.
+    mockPrisma.case.updateMany.mockResolvedValue({ count: 1 });
   });
 
   const caseWithFolder = (
@@ -681,7 +694,7 @@ describe('updateCasePhase — generación de documentos con lock (Fase 2 paso 2.
       'drive-folder-1',
       'vencimiento-terminos',
     );
-    expect(mockPrisma.case.update).toHaveBeenCalledWith(
+    expect(mockPrisma.case.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           failureType: 'vencimiento-terminos',
@@ -727,8 +740,10 @@ describe('updateCasePhase — generación de documentos con lock (Fase 2 paso 2.
     });
 
     expect(result.success).toBe(true);
-    expect(mockPrisma.case.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { phase: 'Admisión' } }),
+    expect(mockPrisma.case.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { phase: 'Admisión', version: { increment: 1 } },
+      }),
     );
     expect(generateDocumentsForAdmission).not.toHaveBeenCalled();
   });
@@ -765,8 +780,10 @@ describe('updateCasePhase — generación de documentos con lock (Fase 2 paso 2.
     // La fase ya se persistió antes del bloque de documentos (antiguo bug:
     // el fire-and-forget no distinguía esto porque nunca se esperaba).
     expect(result.success).toBe(true);
-    expect(mockPrisma.case.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { phase: 'Admisión' } }),
+    expect(mockPrisma.case.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { phase: 'Admisión', version: { increment: 1 } },
+      }),
     );
   });
 });
