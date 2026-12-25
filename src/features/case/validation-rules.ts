@@ -69,9 +69,8 @@ function sumarDeudas(
 // Fuentes normativas (verificadas contra las compilaciones oficiales):
 //   2027 → $1.927.746. Decreto 1985 del 23-dic-2026 (Ministerio del Trabajo),
 //          vigente desde el 1-ene-2027, según el acuerdo de la Comisión de
-//          Concertación del 15-dic-2026. ⚠️ Cifra tomada del texto indexado
-//          del PDF de la Presidencia y del anuncio de la Unidad Solidaria; el
-//          PDF no se abrió directamente.
+//          Concertación del 15-dic-2026. Cifra confirmada por el
+//          dueño del proyecto sobre el PDF del decreto el 2026-12-25.
 //   2026 → $1.750.905. Fijado por el Decreto 1469 de 2025 (29-dic-2025, vigente
 //          desde el 1-ene-2026), PERO ese decreto fue suspendido
 //          provisionalmente por el Consejo de Estado el 12-feb-2026. La norma
